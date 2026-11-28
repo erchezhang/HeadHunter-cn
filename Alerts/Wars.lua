@@ -16,7 +16,7 @@
 -- the reload, or is closed at the next login; HeadHunter Sync sends only closed wars.
 --
 -- ns.db.wars (per home), oldest first, kept KEEP, at most MAX_WARS:
---   { id, by (our key), zone, started, ended (nil while open), lastHot, peak (1-3),
+--   { id, by (our key), zone, started, ended (nil while open), lastHot, peak (1-4),
 --     present (false until we were in the zone during the war; HH-140, author 2026-10-10:
 --     a war we only heard of from others must not list us as a fighter),
 --     layers = { layer ids }, kills, honor, deaths (ours in the war),

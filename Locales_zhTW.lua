@@ -369,6 +369,7 @@ local TW = {
     HOTSPOT_LEVEL_1 = "遭遇戰",
     HOTSPOT_LEVEL_2 = "戰鬥",
     HOTSPOT_LEVEL_3 = "戰區",
+    HOTSPOT_LEVEL_4 = "大戰",
 
     -- Tournaments: tab, create dialog and the selected tournament's buttons
     TOUR_IN_MIN = "%d 分鐘後",
@@ -412,6 +413,12 @@ local TW = {
     SET_RANGE_TIP = "相鄰區域：你所在區域及與之接壤的區域。整個大陸：更遠的區域也會提醒。",
     SET_CHOICE_ADJACENT = "相鄰區域",
     SET_CHOICE_CONTINENT = "整個大陸",
+    SET_HOTSPOT_CONTINENT = "PvP警報覆蓋整個大陸的起始等級",
+    SET_HOTSPOT_CONTINENT_TIP = "遭遇戰只在其所在區域提醒，戰鬥及以上也會在相鄰區域提醒。從這裡選擇的等級起，PvP警報會覆蓋整個大陸。大戰：雙方各至少15名玩家並持續10分鐘。",
+    SET_CHOICE_BATTLE = "戰鬥（2團火）",
+    SET_CHOICE_WARZONE = "戰區（3團火）",
+    SET_CHOICE_GREATWAR = "大戰（4團火）",
+    SET_CHOICE_NEVER = "從不",
     SET_WHISPER = "跨層時請求組隊邀請",
     SET_WHISPER_TIP = "加入追捕隊或點擊支援、而戰鬥在其他分層時，密語該玩家請求組隊邀請。對方收到下面的文字。",
     SET_WHISPER_TEXT = "密語內容",

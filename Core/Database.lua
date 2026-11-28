@@ -15,7 +15,7 @@ local addonName, ns = ...
 
 local DB = ns:RegisterModule("Database", {})
 
-DB.SCHEMA_VERSION = 6
+DB.SCHEMA_VERSION = 7
 
 -- Old saved data mixed every realm. On WoW Forever it goes to the PvP realm, where the
 -- author played most (author, 2026-09-29); Era takes the realm of the last character.
@@ -57,6 +57,8 @@ local DEFAULTS = {
             sound = true,
             popups = true,
             range = "adjacent", -- "adjacent" | "continent"
+            -- PvP alerts reach the whole continent from this level: "battle" | "warzone" | "greatwar" | "never"
+            hotspotContinent = "greatwar",
             whisperInvite = true, -- Join on another layer: whisper the victim for an invite
             shame = true, -- a Hall of Shame bully or Deadbeat in sight: center text and chat (author, 2026-09-28)
             glassPopup = true, -- Raise a glass when another HeadHunter busts a WANTED player (Barflies, author, 2026-10-04)
@@ -209,6 +211,13 @@ end
 -- orange chosen after that stays
 MIGRATIONS[6] = function(db)
     if type(db.settings) == "table" and db.settings.gangChatColor == "ff9f40" then db.settings.gangChatColor = "d4ffb6" end
+end
+
+-- PvP alerts reach the whole continent from a fire level since Great War came (author,
+-- 2026-11-28). A player who chose the whole continent for every alert keeps it from a Battle
+MIGRATIONS[7] = function(db)
+    local alerts = type(db.settings) == "table" and db.settings.alerts
+    if type(alerts) == "table" and alerts.range == "continent" then alerts.hotspotContinent = "battle" end
 end
 
 -- Use this home's data. Returns true when the home changed. A confirmed home keeps the

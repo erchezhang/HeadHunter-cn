@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: a 1 vs 1 shown as 2 vs 2.** Players who weren't in the fight were counted in PvP areas: an enemy who only had you targeted, a player of your faction fighting a mob nearby, and you twice after dying in the fight. Now only players fighting the other side count, and pets never did.
+- **Great War and how far PvP alerts go.** A fight of 15 or more on each side that lasts 10 minutes becomes a Great War (4 fires). A Skirmish is now said only in its own zone, a Battle or Warzone also in the zones bordering it, and the whole continent hears from a Great War. Choose from which level in Options > "PvP alerts reach the whole continent from". If you had chosen the whole continent, it starts from a Battle.
+- **1 vs 1 on the map.** A fight too small for a Skirmish, like a 1 vs 1, now shows on the zone map for the players in that zone, without an alert.
 - **Gang chat in your own colours.** Gang chat is now light green by default, and its colour is the gang channel's colour in the game's chat settings (right-click a chat tab, Settings, Channels): change it there and HeadHunter keeps it, even when the gang moves to a new channel after a kick. Names show in class colours; turn that off with the channel's "Color names by class" in the same place. `/hh gang color` still works and sets the same colour.
 - **`/gg` for gang chat.** `/gg hello` sends to your gang like `/gang hello`, and `/gg` and a space switches your chat box to gang chat. If another addon already uses `/gg`, HeadHunter leaves it to that addon and `/gang` still works.
 - **Write your own invite whisper.** When you join a posse or press Help on a fight on another layer, HeadHunter whispers that player for a group invite. Under "Ask for an invite on another layer" in Options there is now a text box with that whisper: change it to your own words, or clear it to go back to HeadHunter's. The box is greyed out while the option is off.

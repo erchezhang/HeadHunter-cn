@@ -34,7 +34,7 @@ MapMarkers.AREA_COLOR = { 1, 0.1, 0.05 }
 MapMarkers.SWORDS_ICON = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\swords"
 MapMarkers.SWORDS_SIZE = 18
 MapMarkers.LABEL_COLOR = { 1, 0.82, 0.4 }
-MapMarkers.AREA_ALPHA = { 0.22, 0.36, 0.52 } -- by fire level: darker = more PvP
+MapMarkers.AREA_ALPHA = { 0.22, 0.36, 0.52, 0.66 } -- by fire level: darker = more PvP
 MapMarkers.DUEL_COLOR = { 0.2, 0.55, 1 }
 MapMarkers.DUEL_ALPHA = 0.4
 MapMarkers.AREA_WIDTH = 0.10              -- diameter, as a share of the zone's width

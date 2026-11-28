@@ -11,13 +11,24 @@
 -- it is now (author, 2026-10-04: 2 enemies said 5); the levels use the whole WINDOW.
 -- Only HeadHunters (they send pings) are named with whisper links.
 -- Levels: >= 4 Skirmish (chat line), >= 10 Battle (popup + sound),
---         >= 20 Warzone (popup + sound + raid-warning text).
+--         >= 20 Warzone (popup + sound + raid-warning text), and Great War (as a
+--         Warzone): at least GREAT_WAR_SIDE players on each side for GREAT_WAR_HOLD
+--         (author, 2026-11-28: a long war, not 15 vs 15 passing on the way to a dungeon).
+-- A smaller fight of both sides (heat SMALL_HEAT, a 1 vs 1) is only a map mark for the
+-- players in its zone: no alert and no war (author, 2026-11-28).
+-- How far an alert goes (Reaches): a Skirmish only to its own zone, a Battle or more also
+-- to the zones bordering it, and to the rest of the continent from the level the setting
+-- alerts.hotspotContinent names (Great War by default). The map shows every area anywhere.
 --
 -- We count as "in PvP combat" while in combat with enemy players fighting our side
 -- around us (nameplates, target, focus, mouseover, group) in the last FIGHT_RECENT
--- seconds. An enemy fights our side when they target us or a player of our faction, or
--- when we or a group member in combat target them (author, 2026-10-09: being in combat
--- near us is not enough, both may be fighting NPCs). Then, at most every PING_INTERVAL seconds, a ping
+-- seconds. An enemy fights our side when, in combat (or the client hides it), they
+-- target us or a player of our faction, or we or a group member in combat target them
+-- (author, 2026-10-09: being in combat near us is not enough, both may be fighting NPCs;
+-- 2026-11-28: an onlooker who only targets us is no fighter). A player of our faction in
+-- combat is on our side only while fighting an enemy player: targeting one, or targeted
+-- by one fighting our side (2026-11-28: a 1 vs 1 showed 2 vs 2, a quester's mob counted).
+-- Then, at most every PING_INTERVAL seconds, a ping
 -- (protocol type P: map, time, position, short enemy ids) goes out on the
 -- automatic routes.
 -- We are in the fight ourselves only when an enemy is engaged with us or our group: it
@@ -69,6 +80,14 @@ Hotspots.LEVEL_THROTTLE = 300
 Hotspots.IGNORE_TIME = 600
 Hotspots.MAX_SKEW = 300
 Hotspots.LEVELS = { { heat = 20, id = 3 }, { heat = 10, id = 2 }, { heat = 4, id = 1 } }
+-- Great War: the level above Warzone, from players per side held over time, not heat
+Hotspots.GREAT_WAR = 4
+Hotspots.GREAT_WAR_SIDE = 15
+Hotspots.GREAT_WAR_HOLD = 600
+-- A fight of both sides below a Skirmish (1 vs 1): a map mark in its own zone only
+Hotspots.SMALL_HEAT = 2
+-- alerts.hotspotContinent: the lowest level whose alert reaches the whole continent
+Hotspots.CONTINENT_FROM = { battle = 2, warzone = 3, greatwar = 4 }
 -- From this level (Battle) a click on the map's PvP mark is Help (author, 2026-10-08):
 -- never for a Skirmish
 Hotspots.INVITE_LEVEL = 2
@@ -190,6 +209,19 @@ function Hotspots:FighterNames(area, now, links)
     return table.concat(parts, ", ")
 end
 
+-- Our own death: we were in that fight (a quick gank can end before our combat tick sees
+-- it), so we are a fighter there and are not alerted about it. We count once, among the
+-- allies like our pings name us, so a death after our ping is not a second player of our
+-- side (2026-11-28: a 1 vs 1 we lost showed 2 of us)
+local function OurDeath(data, t, x, y)
+    local U = ns.Utils
+    local me, guid = U.CompactName(U.UnitKey("player")), U.UnitGUID("player")
+    if not me then return end
+    local known = data.fighters[me]
+    if not known or known.t < t then data.fighters[me] = { t = t, x = x, y = y, allies = guid ~= nil or nil } end
+    if guid then Seen(data.allies, Hotspots.ShortId(guid), t, x, y) end
+end
+
 -- Reports keep the map the victim stood on (maybe a cave or a dungeon entrance); hotspots
 -- use the zone
 function Hotspots:AddDeath(report)
@@ -199,13 +231,7 @@ function Hotspots:AddDeath(report)
     local U = ns.Utils
     local t = report.t or U.ServerTime()
     data.deaths[report.id] = { t = t, killer = ns.RulesEngine.EnemyId(report.killer), x = x, y = y }
-    -- Our own death: we were in that fight (a quick gank can end before our combat
-    -- tick sees it), so we count as a HeadHunter there and are not alerted about it
-    if report.victim and U.SameCharacter(report.victim.key, U.UnitKey("player")) then
-        local me = U.CompactName(U.UnitKey("player"))
-        local known = me and data.fighters[me]
-        if me and (not known or known.t < t) then data.fighters[me] = { t = t, x = x, y = y } end
-    end
+    if report.victim and U.SameCharacter(report.victim.key, U.UnitKey("player")) then OurDeath(data, t, x, y) end
     return zone
 end
 
@@ -272,10 +298,14 @@ function Hotspots:Now(zone, now)
     return NowOf(zones[zone], now or ns.Utils.ServerTime())
 end
 
--- The zone's fire level (0-3) as the map sees it: 0 for a lone WANTED ganker
+-- The zone's fire level (0-4) as the map sees it: 0 for a lone WANTED ganker, Great War
+-- when one of its areas is one (wars keep it as their peak)
 function Hotspots:Level(zone, now)
     local _, level, a, e = self:Heat(zone, now)
-    if level > 0 and self:IsLoneOutlaw(zone, a, e) then return 0 end
+    if level == 0 or self:IsLoneOutlaw(zone, a, e) then return 0 end
+    for _, area in ipairs(self:Areas(zone, now)) do
+        if area.level == self.GREAT_WAR then return self.GREAT_WAR end
+    end
     return level
 end
 
@@ -522,6 +552,18 @@ local function Match(state, areas)
     end
 end
 
+-- Great War: the area has had GREAT_WAR_SIDE players on each side in its window since
+-- greatSince, for GREAT_WAR_HOLD or longer; dropping below forgets when it began
+local function GreatWar(area, now)
+    local entry = area.entry
+    if area.a < Hotspots.GREAT_WAR_SIDE or area.e < Hotspots.GREAT_WAR_SIDE then
+        entry.greatSince = nil
+        return
+    end
+    entry.greatSince = entry.greatSince or now
+    if now - entry.greatSince >= Hotspots.GREAT_WAR_HOLD then area.level = Hotspots.GREAT_WAR end
+end
+
 -- A zone's areas now, hottest first: each with heat, level, a, e, d (the window), id and
 -- entry (what it keeps between looks). Worked out once per zone change and second, so the
 -- map, the alerts and Help share one result. Areas quiet for AREA_MEMORY are forgotten;
@@ -544,6 +586,7 @@ function Hotspots:Areas(zone, now)
     local owner, current = {}, {}
     for _, area in ipairs(areas) do
         current[area.id] = true
+        GreatWar(area, now)
         local entry = area.entry
         entry.x, entry.y = area.x or entry.x, area.y or entry.y
         entry.t = math.max(entry.t or 0, area.t or 0)
@@ -615,14 +658,23 @@ local function IsLone(zone, area)
     return area.level > 0 and Hotspots:IsLoneOutlaw(zone, area.a, area.e, area)
 end
 
--- The area as it is now, if it burns (level 1+, and not a lone WANTED ganker):
---   { zone, id, level, heat, a, e, d, x, y, t = newest activity }. Also kept for the map.
+-- Both sides fighting, too few for a Skirmish (a 1 vs 1)
+local function IsSmall(area)
+    return area.level == 0 and area.heat >= Hotspots.SMALL_HEAT and area.a > 0 and area.e > 0
+end
+
+-- The area as it is now, if it burns (level 1+, and not a lone WANTED ganker) or is a
+-- small fight (small = true, shown as 1 fire) that never burned: what is left of a bigger
+-- fight stays on the map as it last burned.
+--   { zone, id, level, heat, a, e, d, x, y, t = newest activity, small }. Also kept for the map.
 local function Burning(zone, area, now)
-    if area.level == 0 or IsLone(zone, area) then return nil end
-    local a, e = NowOf(area, now)
     local entry = area.entry
-    local spot = { zone = zone, id = area.id, level = area.level, heat = area.heat, a = a, e = e, d = area.d,
-        x = area.x or entry.x, y = area.y or entry.y, t = area.t }
+    local small = IsSmall(area)
+    if (area.level == 0 and not small) or IsLone(zone, area) then return nil end
+    if small and entry.spot and not entry.spot.small then return nil end
+    local a, e = NowOf(area, now)
+    local spot = { zone = zone, id = area.id, level = math.max(area.level, 1), heat = area.heat, a = a, e = e,
+        d = area.d, x = area.x or entry.x, y = area.y or entry.y, t = area.t, small = small or nil }
     entry.spot = spot
     return spot
 end
@@ -660,9 +712,11 @@ end
 
 -- PvP areas for the map (HH-046), hottest first: each zone's hottest PerZone() areas
 -- (HH-163). x, y is the area's newest fight position (nil when none is known).
--- Lone-outlaw areas are left out: the WANTED skull pin already marks that ganker.
+-- Lone-outlaw areas are left out: the WANTED skull pin already marks that ganker. Small
+-- fights only in the zone we are in.
 function Hotspots:Active(now)
     now = now or ns.Utils.ServerTime()
+    local here = ns.Zones.ZoneOf(ns.Utils.PlayerMapID())
     local list, known, zoneList = {}, {}, {}
     for _, source in ipairs({ zones, areaState }) do
         for zone in pairs(source) do
@@ -674,9 +728,13 @@ function Hotspots:Active(now)
     end
     local limit = self.PerZone()
     for _, zone in ipairs(zoneList) do
-        for i, spot in ipairs(self:Spots(zone, now)) do
-            if i > limit then break end
-            list[#list + 1] = spot
+        local shown = 0
+        for _, spot in ipairs(self:Spots(zone, now)) do
+            if shown >= limit then break end
+            if not spot.small or zone == here then
+                shown = shown + 1
+                list[#list + 1] = spot
+            end
         end
     end
     table.sort(list, HottestOnMap)
@@ -844,8 +902,20 @@ function Hotspots:OnHelp(record, sender)
     ns.Events:Fire("HH_HELP_COMING", zone, sender)
 end
 
+-- Whether an alert at `level` about a fight in `zone` reaches us: a Skirmish only inside
+-- its zone, a Battle or more also from a bordering zone, and from farther on the
+-- continent from the level alerts.hotspotContinent names ("never": not at all)
+function Hotspots.Reaches(zone, level)
+    local distance = ns.Zones.Distance(zone, ns.Utils.PlayerMapID())
+    if distance == "zone" then return true end
+    if distance == "adjacent" then return level >= 2 end
+    if distance ~= "continent" then return false end
+    local from = Hotspots.CONTINENT_FROM[ns.Database:GetSetting("alerts.hotspotContinent")]
+    return from ~= nil and level >= from
+end
+
 -- One area's alert, when it climbs a level: never for our own fight there, nor while
--- [Ignore] mutes it or the zone is out of the alert range
+-- [Ignore] mutes it or the alert does not reach us (Reaches)
 local function AlertArea(zone, area, now, me)
     local entry, level, lone = area.entry, area.level, IsLone(zone, area)
     if (entry.announced or 0) >= level then return end
@@ -860,7 +930,7 @@ local function AlertArea(zone, area, now, me)
         entry.quietSince = nil
     end
     if entry.ignoredUntil and ns.Utils.Now() < entry.ignoredUntil then return end
-    if not ns.Zones.InRange(zone) then return end
+    if not Hotspots.Reaches(zone, level) then return end
     entry.announced = level
 
     local zoneName = ns.Utils.MapName(zone) or L.UNKNOWN_ZONE
@@ -988,7 +1058,7 @@ local function InCombat(unit)
     return value and true or false
 end
 
--- An enemy whose target is one of us is in the fight, whatever the combat flag says
+-- An enemy whose target is a player of our faction (in the fight when in combat)
 local function TargetsOurSide(unit, mine)
     local U = ns.Utils
     local target = unit .. "target"
@@ -1040,9 +1110,21 @@ local function OurTargets()
     return targets
 end
 
--- Players in the fight around us now: enemies fighting our side, and players of our
--- faction in combat (not us). Returns what it saw, for the debug log: enemies fighting,
--- enemies not, combat unknown, and enemies engaged with us or our group
+-- Players of our faction in combat (`candidates`: GUID -> unit) who fight an enemy player:
+-- they target one, or one fighting our side targets them (`targeted`: GUID -> true)
+local function AddFightingAllies(candidates, targeted, now)
+    local U = ns.Utils
+    for guid, unit in pairs(candidates) do
+        if targeted[guid] or U.UnitIsEnemyPlayer(unit .. "target") then
+            fightingAllies[guid] = now
+            allyInfo[guid] = PlayerInfo(unit, "ally") or allyInfo[guid]
+        end
+    end
+end
+
+-- Players in the fight around us now: enemies in combat fighting our side, and players of
+-- our faction fighting them (not us). Returns what it saw, for the debug log: enemies
+-- fighting, enemies not, combat unknown, and enemies engaged with us or our group
 function Hotspots.ScanFighters()
     local U = ns.Utils
     local now = U.Now()
@@ -1050,7 +1132,7 @@ function Hotspots.ScanFighters()
     local attacked = OurTargets()
     local ours = OurSide()
     local engaged = 0
-    local seen = {}
+    local seen, candidates, targeted = {}, {}, {}
     local fighting, idle, unknown = 0, 0, 0
     for _, unit in ipairs(SCAN_UNITS) do
         local guid = U.UnitGUID(unit)
@@ -1059,11 +1141,14 @@ function Hotspots.ScanFighters()
             local combat = InCombat(unit)
             if U.UnitIsEnemyPlayer(unit) then
                 if combat == nil then unknown = unknown + 1 end
-                local withUs = TargetsUs(unit, ours) or (combat ~= false and attacked[guid] == true)
-                if withUs or TargetsOurSide(unit, mine) then
+                local active = combat ~= false
+                local withUs = active and (TargetsUs(unit, ours) or attacked[guid] == true)
+                if withUs or (active and TargetsOurSide(unit, mine)) then
                     ns.EnemyCache:ObserveUnit(unit, "nameplate")
                     fightingEnemies[guid] = now
                     fighting = fighting + 1
+                    local victim = U.UnitGUID(unit .. "target")
+                    if victim then targeted[victim] = true end
                     if withUs then
                         engaged = engaged + 1
                         engagedAt = now
@@ -1072,11 +1157,11 @@ function Hotspots.ScanFighters()
                     idle = idle + 1
                 end
             elseif combat and mine and U.UnitFaction(unit) == mine then
-                fightingAllies[guid] = now
-                allyInfo[guid] = PlayerInfo(unit, "ally") or allyInfo[guid]
+                candidates[guid] = unit
             end
         end
     end
+    AddFightingAllies(candidates, targeted, now)
     return fighting, idle, unknown, engaged
 end
 

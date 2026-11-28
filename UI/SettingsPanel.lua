@@ -34,6 +34,8 @@ SettingsPanel.OPTIONS = {
     { key = "popups", kind = "toggle", path = "alerts.popups", label = "SET_POPUPS", tip = "SET_POPUPS_TIP" },
     { key = "range", kind = "choice", path = "alerts.range", label = "SET_RANGE", tip = "SET_RANGE_TIP",
         choices = { "adjacent", "continent" } },
+    { key = "hotspotContinent", kind = "choice", path = "alerts.hotspotContinent", label = "SET_HOTSPOT_CONTINENT",
+        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" } },
     { key = "whisper", kind = "toggle", path = "alerts.whisperInvite", label = "SET_WHISPER", tip = "SET_WHISPER_TIP" },
     { key = "whisperText", kind = "text", path = "alerts.whisperText", label = "SET_WHISPER_TEXT", tip = "SET_WHISPER_TEXT_TIP",
         enabledBy = "whisper", maxBytes = ns.Invites.TEXT_MAX,
