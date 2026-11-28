@@ -116,7 +116,8 @@ end
 function Wars:OnHotspot(zone, now)
     now = now or ns.Utils.ServerTime()
     local store = Store()
-    if not store or ns.Hotspots:Level(zone, now) == 0 then return nil end
+    local level = store and ns.Hotspots:Level(zone, now) or 0
+    if level == 0 then return nil end
     local war = self:Open(zone)
     if war and now - war.lastHot > self.END_AFTER then
         self:Close(war)
@@ -134,7 +135,7 @@ function Wars:OnHotspot(zone, now)
         ns.Events:Fire("HH_WAR_STARTED", war)
     end
     war.lastHot = math.max(war.lastHot, now)
-    war.peak = math.max(war.peak, ns.Hotspots:Level(zone, now))
+    war.peak = math.max(war.peak, level)
     MarkHere(war)
     return war
 end

@@ -153,6 +153,7 @@ local FR = {
     HELP_POSSE = "|cffffff00/hh posse|r : qui traque quel hors-la-loi",
 
     -- Hotspots
+    HOTSPOT_LEVEL_0 = "Petit combat",
     HOTSPOT_LEVEL_1 = "Escarmouche",
     HOTSPOT_LEVEL_2 = "Bataille",
     HOTSPOT_LEVEL_3 = "Zone de guerre",
@@ -393,11 +394,11 @@ local FR = {
     SET_POPUPS = "Fenêtres",
     SET_POPUPS_TIP = "Fenêtres Rejoindre la traque / Aider. Désactivé : seulement les lignes du chat et le texte au centre de l'écran.",
     SET_RANGE = "Portée des alertes",
-    SET_RANGE_TIP = "Zones voisines : votre zone et celles qui la bordent. Tout le continent : aussi les alertes plus lointaines.",
+    SET_RANGE_TIP = "Zones voisines : votre zone et celles qui la bordent. Tout le continent : aussi les alertes plus lointaines. Les zones JcJ ont leur propre réglage ci-dessous.",
     SET_CHOICE_ADJACENT = "Zones voisines",
     SET_CHOICE_CONTINENT = "Tout le continent",
     SET_HOTSPOT_CONTINENT = "Alertes JcJ sur tout le continent dès",
-    SET_HOTSPOT_CONTINENT_TIP = "Une escarmouche n'est signalée que dans sa zone, une bataille ou plus aussi dans les zones voisines. À partir du niveau choisi ici, les alertes JcJ atteignent tout le continent. Grande Guerre : au moins 15 joueurs de chaque côté pendant 10 minutes.",
+    SET_HOTSPOT_CONTINENT_TIP = "Une escarmouche n'est signalée que dans sa zone, une bataille ou plus aussi dans les zones voisines. À partir du niveau choisi ici, les alertes JcJ atteignent tout le continent. Grande Guerre : au moins %d joueurs de chaque côté pendant %d minutes.",
     SET_CHOICE_BATTLE = "Bataille (2 feux)",
     SET_CHOICE_WARZONE = "Zone de guerre (3 feux)",
     SET_CHOICE_GREATWAR = "Grande Guerre (4 feux)",

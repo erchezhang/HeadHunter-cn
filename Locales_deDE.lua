@@ -153,6 +153,7 @@ local DE = {
     HELP_POSSE = "|cffffff00/hh posse|r: wer welchen Gesetzlosen jagt",
 
     -- Hotspots
+    HOTSPOT_LEVEL_0 = "Kleiner Kampf",
     HOTSPOT_LEVEL_1 = "Scharmützel",
     HOTSPOT_LEVEL_2 = "Gefecht",
     HOTSPOT_LEVEL_3 = "Kriegsgebiet",
@@ -393,11 +394,11 @@ local DE = {
     SET_POPUPS = "Popups",
     SET_POPUPS_TIP = "Popups für Jagdtrupp beitreten / Helfen. Aus: nur Chatzeilen und Text in der Bildschirmmitte.",
     SET_RANGE = "Reichweite der Warnungen",
-    SET_RANGE_TIP = "Nachbargebiete: dein Gebiet und die angrenzenden. Ganzer Kontinent: auch weiter entfernte Warnungen.",
+    SET_RANGE_TIP = "Nachbargebiete: dein Gebiet und die angrenzenden. Ganzer Kontinent: auch weiter entfernte Warnungen. PvP-Gebiete haben unten eine eigene Einstellung.",
     SET_CHOICE_ADJACENT = "Nachbargebiete",
     SET_CHOICE_CONTINENT = "Ganzer Kontinent",
     SET_HOTSPOT_CONTINENT = "PvP-Warnungen auf dem ganzen Kontinent ab",
-    SET_HOTSPOT_CONTINENT_TIP = "Ein Scharmützel wird nur im eigenen Gebiet gemeldet, ein Gefecht oder mehr auch in den angrenzenden Gebieten. Ab der hier gewählten Stufe erreichen PvP-Warnungen den ganzen Kontinent. Großer Krieg: mindestens 15 Spieler auf jeder Seite für 10 Minuten.",
+    SET_HOTSPOT_CONTINENT_TIP = "Ein Scharmützel wird nur im eigenen Gebiet gemeldet, ein Gefecht oder mehr auch in den angrenzenden Gebieten. Ab der hier gewählten Stufe erreichen PvP-Warnungen den ganzen Kontinent. Großer Krieg: mindestens %d Spieler auf jeder Seite für %d Minuten.",
     SET_CHOICE_BATTLE = "Gefecht (2 Feuer)",
     SET_CHOICE_WARZONE = "Kriegsgebiet (3 Feuer)",
     SET_CHOICE_GREATWAR = "Großer Krieg (4 Feuer)",

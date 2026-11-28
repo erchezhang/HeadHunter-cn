@@ -154,6 +154,7 @@ local IT = {
     HELP_POSSE = "|cffffff00/hh posse|r: chi sta cacciando quale fuorilegge",
 
     -- Hotspots
+    HOTSPOT_LEVEL_0 = "Piccolo scontro",
     HOTSPOT_LEVEL_1 = "Schermaglia",
     HOTSPOT_LEVEL_2 = "Battaglia",
     HOTSPOT_LEVEL_3 = "Zona di guerra",
@@ -394,11 +395,11 @@ local IT = {
     SET_POPUPS = "Finestre",
     SET_POPUPS_TIP = "Finestre Unisciti alla caccia / Aiuta. Disattivato: solo righe in chat e testo al centro dello schermo.",
     SET_RANGE = "Raggio degli avvisi",
-    SET_RANGE_TIP = "Zone vicine: la tua zona e quelle confinanti. Tutto il continente: anche avvisi più lontani.",
+    SET_RANGE_TIP = "Zone vicine: la tua zona e quelle confinanti. Tutto il continente: anche avvisi più lontani. Le aree PvP hanno una propria impostazione qui sotto.",
     SET_CHOICE_ADJACENT = "Zone vicine",
     SET_CHOICE_CONTINENT = "Tutto il continente",
     SET_HOTSPOT_CONTINENT = "Avvisi PvP su tutto il continente da",
-    SET_HOTSPOT_CONTINENT_TIP = "Una schermaglia è segnalata solo nella sua zona, una battaglia o più anche nelle zone confinanti. Dal livello scelto qui, gli avvisi PvP raggiungono tutto il continente. Grande Guerra: almeno 15 giocatori per parte per 10 minuti.",
+    SET_HOTSPOT_CONTINENT_TIP = "Una schermaglia è segnalata solo nella sua zona, una battaglia o più anche nelle zone confinanti. Dal livello scelto qui, gli avvisi PvP raggiungono tutto il continente. Grande Guerra: almeno %d giocatori per parte per %d minuti.",
     SET_CHOICE_BATTLE = "Battaglia (2 fuochi)",
     SET_CHOICE_WARZONE = "Zona di guerra (3 fuochi)",
     SET_CHOICE_GREATWAR = "Grande Guerra (4 fuochi)",

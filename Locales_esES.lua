@@ -154,6 +154,7 @@ local ES = {
     HELP_POSSE = "|cffffff00/hh posse|r: quién caza a qué forajido",
 
     -- Hotspots
+    HOTSPOT_LEVEL_0 = "Pelea pequeña",
     HOTSPOT_LEVEL_1 = "Escaramuza",
     HOTSPOT_LEVEL_2 = "Batalla",
     HOTSPOT_LEVEL_3 = "Zona de guerra",
@@ -394,11 +395,11 @@ local ES = {
     SET_POPUPS = "Ventanas emergentes",
     SET_POPUPS_TIP = "Ventanas de Unirse a la cacería / Ayudar. Desactivado: solo líneas en el chat y texto en el centro de la pantalla.",
     SET_RANGE = "Alcance de alertas",
-    SET_RANGE_TIP = "Zonas vecinas: tu zona y las que limitan con ella. Todo el continente: también alertas más lejanas.",
+    SET_RANGE_TIP = "Zonas vecinas: tu zona y las que limitan con ella. Todo el continente: también alertas más lejanas. Las zonas JcJ tienen su propio ajuste abajo.",
     SET_CHOICE_ADJACENT = "Zonas vecinas",
     SET_CHOICE_CONTINENT = "Todo el continente",
     SET_HOTSPOT_CONTINENT = "Avisos JcJ a todo el continente desde",
-    SET_HOTSPOT_CONTINENT_TIP = "Una escaramuza solo se avisa en su zona, una batalla o más también en las zonas vecinas. Desde el nivel elegido aquí, los avisos JcJ llegan a todo el continente. Gran Guerra: al menos 15 jugadores por bando durante 10 minutos.",
+    SET_HOTSPOT_CONTINENT_TIP = "Una escaramuza solo se avisa en su zona, una batalla o más también en las zonas vecinas. Desde el nivel elegido aquí, los avisos JcJ llegan a todo el continente. Gran Guerra: al menos %d jugadores por bando durante %d minutos.",
     SET_CHOICE_BATTLE = "Batalla (2 fuegos)",
     SET_CHOICE_WARZONE = "Zona de guerra (3 fuegos)",
     SET_CHOICE_GREATWAR = "Gran Guerra (4 fuegos)",

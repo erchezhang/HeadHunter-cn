@@ -150,9 +150,9 @@ return function(T, H)
     T.case("a Skirmish is said only in its own zone", function()
         local ns = H.Boot({ client = "era" })
         ns.Database:SetSetting("alerts.hotspotContinent", "battle")
-        Ping(ns, 1436, "Alpha-Firemaw", Ids(1, 4)) -- Westfall borders Elwynn, heat 5
+        Ping(ns, 1436, "Alpha-Firemaw", Ids(1, 4))
         T.ok(not H.Printed("Skirmish"), "not from the zone next door")
-        Ping(ns, 1429, "Bravo-Firemaw", Ids(11, 14)) -- Elwynn, where we are
+        Ping(ns, 1429, "Bravo-Firemaw", Ids(11, 14))
         T.ok(H.Printed("Skirmish.*Elwynn"), "in our zone")
         T.noErrors()
     end)
@@ -161,11 +161,11 @@ return function(T, H)
         local ns = H.Boot({ client = "era" })
         ns.Database:SetSetting("alerts.hotspotContinent", "never")
         Ping(ns, 1434, "Alpha-Firemaw", Ids(1, 12))
-        Ping(ns, 1434, "Bravo-Firemaw", Ids(13, 25)) -- Stranglethorn, heat 27
+        Ping(ns, 1434, "Bravo-Firemaw", Ids(13, 25))
         T.eq(#H.centerTexts, 0, "no Warzone from across the continent")
         Ping(ns, 1436, "Charlie-Firemaw", Ids(30, 41))
         H.clock = H.clock + ns.Alerts.POPUP_GAP
-        Ping(ns, 1436, "Delta-Firemaw", Ids(42, 53)) -- Westfall, heat 26
+        Ping(ns, 1436, "Delta-Firemaw", Ids(42, 53))
         T.ok(H.centerTexts[#H.centerTexts]:find("Warzone", 1, true) ~= nil, "from the zone next door")
         T.noErrors()
     end)
@@ -714,6 +714,7 @@ return function(T, H)
         local spots = ns.Hotspots:Active()
         T.eq(#spots, 1, "marked in our zone")
         T.ok(spots[1].small, "as a small fight")
+        T.eq(spots[1].level, 0, "below a Skirmish")
         T.eq(spots[1].a .. " vs " .. spots[1].e, "1 vs 1", "1 vs 1")
         T.ok(not H.Printed("Skirmish"), "no chat line")
         T.eq(ns.Wars:Open(1429), nil, "no war")
@@ -728,7 +729,7 @@ return function(T, H)
     T.case("our own 1 vs 1 shows 1 vs 1 on our map, also after we die in it", function()
         local ns = H.Boot({ client = "forever" })
         OneOnOne()
-        H.Advance(5) -- tick: our ping
+        H.Advance(5)
         T.eq(table.concat({ ns.Hotspots:Now(1429) }, " vs "), "1 vs 1", "while fighting")
         local me = ns.Utils.UnitKey("player")
         H.serverTime = H.serverTime + 10
@@ -759,7 +760,7 @@ return function(T, H)
         H.units.nameplate2 = { name = "Quester", realm = "Reaper", level = 30, class = "MAGE", race = "Gnome",
             faction = "Alliance", isPlayer = true, guid = "Player-4613-00D00D00", inCombat = true }
         H.units.nameplate2target = { name = "Boar", level = 10, isPlayer = false, guid = "Creature-0-1-2-3-4-5" }
-        H.Advance(5) -- tick
+        H.Advance(5)
         T.eq(table.concat({ ns.Hotspots:Now(1429) }, " vs "), "1 vs 1", "the quester is not on our side")
         H.units.nameplate2target = H.units.nameplate1
         H.Advance(5)
@@ -783,6 +784,37 @@ return function(T, H)
         T.eq(ns.Hotspots:Areas(1434)[1].level, 4, "a Great War after 10 minutes")
         T.ok(H.centerTexts[#H.centerTexts]:find("Great War", 1, true) ~= nil, "said across the continent")
         T.eq(ns.Hotspots:Level(1434), 4, "the war's peak")
+        T.noErrors()
+    end)
+
+    T.case("Great War: two big fights coming together keep the older one's 10 minutes", function()
+        local ns = H.Boot({ client = "era" })
+        local function At(sender, x, enemies, allies, ago)
+            local record = ns.Protocol.EncodeHotspot(1434, H.serverTime - (ago or 5), x, 0.2, enemies, nil, nil, allies)
+            H.Deliver(ns.Protocol.Pack("A", "P", { record }), sender)
+        end
+        local function West()
+            At("Alpha-Firemaw", 0.22, Ids(1, 8), Ids(101, 108))
+            At("Bravo-Firemaw", 0.22, Ids(9, 15), Ids(109, 115))
+        end
+        local function East()
+            At("Charlie-Firemaw", 0.48, Ids(201, 212), Ids(301, 308))
+            At("Delta-Firemaw", 0.48, Ids(213, 224), Ids(309, 316))
+        end
+        West()
+        H.serverTime = H.serverTime + 200
+        West()
+        H.serverTime = H.serverTime + 200
+        West()
+        East()
+        T.eq(#ns.Hotspots:Areas(1434), 2, "two big fights")
+        H.serverTime = H.serverTime + 200
+        West()
+        East()
+        At("Echo-Firemaw", 0.35, Ids(400, 400), {}, 1)
+        local areas = ns.Hotspots:Areas(1434)
+        T.eq(#areas, 1, "one fight now")
+        T.eq(areas[1].level, 4, "a Great War: the west side held 15 vs 15 for 10 minutes")
         T.noErrors()
     end)
 

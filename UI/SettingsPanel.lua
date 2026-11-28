@@ -23,7 +23,8 @@ SettingsPanel.PAGES = {
     { id = "display", label = "SET_TAB_DISPLAY" },
 }
 
--- kind: "toggle" | "choice" | "number" | "text"; path: Database setting path. A section
+-- kind: "toggle" | "choice" | "number" | "text"; path: Database setting path; tipArgs: the
+-- values the tip's format codes take. A section
 -- starts a block of its page; the options after it belong to that page. enabledBy: the
 -- toggle that must be on for the option to be changed. A text option shows default() when
 -- unset, and saves nothing (back to the default) when cleared or set to it
@@ -35,7 +36,8 @@ SettingsPanel.OPTIONS = {
     { key = "range", kind = "choice", path = "alerts.range", label = "SET_RANGE", tip = "SET_RANGE_TIP",
         choices = { "adjacent", "continent" } },
     { key = "hotspotContinent", kind = "choice", path = "alerts.hotspotContinent", label = "SET_HOTSPOT_CONTINENT",
-        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" } },
+        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" },
+        tipArgs = function() return ns.Hotspots.GREAT_WAR_SIDE, ns.Hotspots.GREAT_WAR_HOLD / 60 end },
     { key = "whisper", kind = "toggle", path = "alerts.whisperInvite", label = "SET_WHISPER", tip = "SET_WHISPER_TIP" },
     { key = "whisperText", kind = "text", path = "alerts.whisperText", label = "SET_WHISPER_TEXT", tip = "SET_WHISPER_TEXT_TIP",
         enabledBy = "whisper", maxBytes = ns.Invites.TEXT_MAX,
@@ -141,7 +143,8 @@ local function ShowTip(owner, option)
     if not (GameTooltip and option.tip) then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(L[option.label])
-    GameTooltip:AddLine(L[option.tip], 1, 1, 1, true)
+    local tip = option.tipArgs and string.format(L[option.tip], option.tipArgs()) or L[option.tip]
+    GameTooltip:AddLine(tip, 1, 1, 1, true)
     GameTooltip:Show()
 end
 

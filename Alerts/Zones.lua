@@ -3,6 +3,8 @@
 -- Range setting (settings.alerts.range):
 --   "adjacent"  (default) the player's zone and the zones bordering it
 --   "continent" anywhere on the player's continent
+-- PvP areas do not use it: their reach goes by fire level (Hotspots.Reaches, setting
+-- alerts.hotspotContinent).
 --
 -- Classic uiMapIDs (Classic Era; Forever uses the same Vanilla maps). Borders follow
 -- Vanilla roads and paths; boats and flight paths do not count. Each border is listed once and made symmetric below. Confirm doubtful

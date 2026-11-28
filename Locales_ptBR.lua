@@ -153,6 +153,7 @@ local BR = {
     HELP_POSSE = "|cffffff00/hh posse|r: quem está caçando qual fora da lei",
 
     -- Hotspots
+    HOTSPOT_LEVEL_0 = "Luta pequena",
     HOTSPOT_LEVEL_1 = "Escaramuça",
     HOTSPOT_LEVEL_2 = "Batalha",
     HOTSPOT_LEVEL_3 = "Zona de Guerra",
@@ -393,11 +394,11 @@ local BR = {
     SET_POPUPS = "Janelas",
     SET_POPUPS_TIP = "Janelas de Entrar na caçada / Ajudar. Desligado: só linhas no chat e texto no centro da tela.",
     SET_RANGE = "Alcance dos alertas",
-    SET_RANGE_TIP = "Zonas vizinhas: sua zona e as que fazem fronteira com ela. Continente inteiro: alertas mais distantes também.",
+    SET_RANGE_TIP = "Zonas vizinhas: sua zona e as que fazem fronteira com ela. Continente inteiro: alertas mais distantes também. As áreas de PvP têm uma configuração própria abaixo.",
     SET_CHOICE_ADJACENT = "Zonas vizinhas",
     SET_CHOICE_CONTINENT = "Continente inteiro",
     SET_HOTSPOT_CONTINENT = "Alertas de PvP em todo o continente a partir de",
-    SET_HOTSPOT_CONTINENT_TIP = "Uma escaramuça só é avisada na própria zona, uma batalha ou mais também nas zonas vizinhas. A partir do nível escolhido aqui, os alertas de PvP chegam a todo o continente. Grande Guerra: pelo menos 15 jogadores de cada lado por 10 minutos.",
+    SET_HOTSPOT_CONTINENT_TIP = "Uma escaramuça só é avisada na própria zona, uma batalha ou mais também nas zonas vizinhas. A partir do nível escolhido aqui, os alertas de PvP chegam a todo o continente. Grande Guerra: pelo menos %d jogadores de cada lado por %d minutos.",
     SET_CHOICE_BATTLE = "Batalha (2 fogos)",
     SET_CHOICE_WARZONE = "Zona de Guerra (3 fogos)",
     SET_CHOICE_GREATWAR = "Grande Guerra (4 fogos)",

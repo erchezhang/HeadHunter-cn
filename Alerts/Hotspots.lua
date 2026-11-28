@@ -14,6 +14,8 @@
 --         >= 20 Warzone (popup + sound + raid-warning text), and Great War (as a
 --         Warzone): at least GREAT_WAR_SIDE players on each side for GREAT_WAR_HOLD
 --         (author, 2026-11-28: a long war, not 15 vs 15 passing on the way to a dungeon).
+--         A ping names at most 12 of each side (Sync/Protocol.lua), so others hear of a
+--         Great War only from several HeadHunters there; our own count has no such cap.
 -- A smaller fight of both sides (heat SMALL_HEAT, a 1 vs 1) is only a map mark for the
 -- players in its zone: no alert and no war (author, 2026-11-28).
 -- How far an alert goes (Reaches): a Skirmish only to its own zone, a Battle or more also
@@ -25,9 +27,10 @@
 -- seconds. An enemy fights our side when, in combat (or the client hides it), they
 -- target us or a player of our faction, or we or a group member in combat target them
 -- (author, 2026-10-09: being in combat near us is not enough, both may be fighting NPCs;
--- 2026-11-28: an onlooker who only targets us is no fighter). A player of our faction in
+-- author, 2026-11-28: an onlooker who only targets us is no fighter). A player of our faction in
 -- combat is on our side only while fighting an enemy player: targeting one, or targeted
--- by one fighting our side (2026-11-28: a 1 vs 1 showed 2 vs 2, a quester's mob counted).
+-- by one fighting our side (author, 2026-11-28: a 1 vs 1 showed 2 vs 2, a quester's mob
+-- counted).
 -- Then, at most every PING_INTERVAL seconds, a ping
 -- (protocol type P: map, time, position, short enemy ids) goes out on the
 -- automatic routes.
@@ -79,18 +82,23 @@ Hotspots.PING_INTERVAL = 30
 Hotspots.LEVEL_THROTTLE = 300
 Hotspots.IGNORE_TIME = 600
 Hotspots.MAX_SKEW = 300
-Hotspots.LEVELS = { { heat = 20, id = 3 }, { heat = 10, id = 2 }, { heat = 4, id = 1 } }
--- Great War: the level above Warzone, from players per side held over time, not heat
+-- The fire levels; Great War is the level above Warzone, from players per side held over
+-- time, not heat
+Hotspots.SKIRMISH = 1
+Hotspots.BATTLE = 2
+Hotspots.WARZONE = 3
 Hotspots.GREAT_WAR = 4
+Hotspots.LEVELS = { { heat = 20, id = Hotspots.WARZONE }, { heat = 10, id = Hotspots.BATTLE },
+    { heat = 4, id = Hotspots.SKIRMISH } }
 Hotspots.GREAT_WAR_SIDE = 15
 Hotspots.GREAT_WAR_HOLD = 600
 -- A fight of both sides below a Skirmish (1 vs 1): a map mark in its own zone only
 Hotspots.SMALL_HEAT = 2
 -- alerts.hotspotContinent: the lowest level whose alert reaches the whole continent
-Hotspots.CONTINENT_FROM = { battle = 2, warzone = 3, greatwar = 4 }
+Hotspots.CONTINENT_FROM = { battle = Hotspots.BATTLE, warzone = Hotspots.WARZONE, greatwar = Hotspots.GREAT_WAR }
 -- From this level (Battle) a click on the map's PvP mark is Help (author, 2026-10-08):
 -- never for a Skirmish
-Hotspots.INVITE_LEVEL = 2
+Hotspots.INVITE_LEVEL = Hotspots.BATTLE
 -- Help asks only a fighter whose newest ping is at most this old: still fighting there
 -- (pings go out every PING_INTERVAL while in combat). A player who won or left is not
 -- asked for an invite (author, 2026-11-16: a Horde who had won his 1 vs 1 was asked to
@@ -212,14 +220,16 @@ end
 -- Our own death: we were in that fight (a quick gank can end before our combat tick sees
 -- it), so we are a fighter there and are not alerted about it. We count once, among the
 -- allies like our pings name us, so a death after our ping is not a second player of our
--- side (2026-11-28: a 1 vs 1 we lost showed 2 of us)
+-- side (author, 2026-11-28: a 1 vs 1 we lost showed 2 of us)
 local function OurDeath(data, t, x, y)
     local U = ns.Utils
     local me, guid = U.CompactName(U.UnitKey("player")), U.UnitGUID("player")
     if not me then return end
     local known = data.fighters[me]
-    if not known or known.t < t then data.fighters[me] = { t = t, x = x, y = y, allies = guid ~= nil or nil } end
-    if guid then Seen(data.allies, Hotspots.ShortId(guid), t, x, y) end
+    if not known or known.t < t then data.fighters[me] = { t = t, x = x, y = y } end
+    if not guid then return end
+    data.fighters[me].allies = true
+    Seen(data.allies, Hotspots.ShortId(guid), t, x, y)
 end
 
 -- Reports keep the map the victim stood on (maybe a cave or a dungeon entrance); hotspots
@@ -506,12 +516,19 @@ local function Take(area, entry, taken)
     area.id, area.entry = entry.id, entry
 end
 
+-- The earlier of two times, either of which may be nil
+local function Earlier(a, b)
+    if a and b then return math.min(a, b) end
+    return a or b
+end
+
 -- An area keeps the id of the area seen before that held most of its activity, so it stays
 -- the same fight while it moves, grows or loses players (within AREA_MEMORY, also after a
 -- quiet spell). The hottest area chooses first. An area with none of an earlier area's
 -- players is the earlier area at about its place, if there is one (a regroup of others).
 -- An area seen before whose activity went mostly into another area merged into it: the
--- area keeps the highest alert level and the longest [Ignore], and its own level counts
+-- area keeps the highest alert level, the longest [Ignore] and the oldest Great War clock
+-- (a merge never restarts its 10 minutes), and its own level counts
 -- as said, so a merge never alerts. A new area split off from one seen before starts with
 -- that one's alert level and [Ignore], so a split never alerts either.
 local function Match(state, areas)
@@ -546,6 +563,7 @@ local function Match(state, areas)
             target.announced = math.max(target.announced or 0, entry.announced or 0, best.area.level)
             target.ignoredUntil = math.max(target.ignoredUntil or 0, entry.ignoredUntil or 0)
             target.quietSince = target.quietSince or entry.quietSince
+            target.greatSince = Earlier(target.greatSince, entry.greatSince)
             state.entries[id] = nil
             state.aliases[id] = target.id
         end
@@ -664,8 +682,8 @@ local function IsSmall(area)
 end
 
 -- The area as it is now, if it burns (level 1+, and not a lone WANTED ganker) or is a
--- small fight (small = true, shown as 1 fire) that never burned: what is left of a bigger
--- fight stays on the map as it last burned.
+-- small fight (level 0, small = true) that never burned: what is left of a bigger fight
+-- stays on the map as it last burned.
 --   { zone, id, level, heat, a, e, d, x, y, t = newest activity, small }. Also kept for the map.
 local function Burning(zone, area, now)
     local entry = area.entry
@@ -673,7 +691,7 @@ local function Burning(zone, area, now)
     if (area.level == 0 and not small) or IsLone(zone, area) then return nil end
     if small and entry.spot and not entry.spot.small then return nil end
     local a, e = NowOf(area, now)
-    local spot = { zone = zone, id = area.id, level = math.max(area.level, 1), heat = area.heat, a = a, e = e,
+    local spot = { zone = zone, id = area.id, level = area.level, heat = area.heat, a = a, e = e,
         d = area.d, x = area.x or entry.x, y = area.y or entry.y, t = area.t, small = small or nil }
     entry.spot = spot
     return spot
@@ -908,7 +926,7 @@ end
 function Hotspots.Reaches(zone, level)
     local distance = ns.Zones.Distance(zone, ns.Utils.PlayerMapID())
     if distance == "zone" then return true end
-    if distance == "adjacent" then return level >= 2 end
+    if distance == "adjacent" then return level >= Hotspots.BATTLE end
     if distance ~= "continent" then return false end
     local from = Hotspots.CONTINENT_FROM[ns.Database:GetSetting("alerts.hotspotContinent")]
     return from ~= nil and level >= from
@@ -951,7 +969,7 @@ local function AlertArea(zone, area, now, me)
         chat = chat,
     }
     local areaId = area.id
-    if level >= 2 and not lone then
+    if level >= Hotspots.BATTLE and not lone then
         alert.sound = true
         alert.popup = {
             dialog = ns.Alerts.HOTSPOT_POPUP,
@@ -962,7 +980,7 @@ local function AlertArea(zone, area, now, me)
             onDecline = function() Hotspots:IgnoreArea(zone, areaId) end,
         }
     end
-    if level >= 3 and not lone then
+    if level >= Hotspots.WARZONE and not lone then
         alert.text = string.format(L.HOTSPOT_CENTER, Fire(level), title, zoneName)
     end
     ns.Alerts:Show(alert)

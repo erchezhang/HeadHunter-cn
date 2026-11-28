@@ -153,6 +153,7 @@ local KR = {
     HELP_POSSE = "|cffffff00/hh posse|r: 누가 어떤 무법자를 쫓고 있는지",
 
     -- Hotspots
+    HOTSPOT_LEVEL_0 = "작은 싸움",
     HOTSPOT_LEVEL_1 = "소규모 교전",
     HOTSPOT_LEVEL_2 = "전투",
     HOTSPOT_LEVEL_3 = "전쟁터",
@@ -393,11 +394,11 @@ local KR = {
     SET_POPUPS = "팝업",
     SET_POPUPS_TIP = "추격대 참가 / 지원 팝업. 끄면 채팅 줄과 화면 중앙 문구만 표시됩니다.",
     SET_RANGE = "알림 범위",
-    SET_RANGE_TIP = "인접 지역: 내 지역과 맞닿은 지역. 대륙 전체: 더 먼 곳의 알림도 받습니다.",
+    SET_RANGE_TIP = "인접 지역: 내 지역과 맞닿은 지역. 대륙 전체: 더 먼 곳의 알림도 받습니다. PvP 지역은 아래에 별도 설정이 있습니다.",
     SET_CHOICE_ADJACENT = "인접 지역",
     SET_CHOICE_CONTINENT = "대륙 전체",
     SET_HOTSPOT_CONTINENT = "PvP 알림을 대륙 전체에 보낼 단계",
-    SET_HOTSPOT_CONTINENT_TIP = "소규모 교전은 해당 지역에만, 전투 이상은 인접 지역에도 알립니다. 여기서 고른 단계부터 PvP 알림이 대륙 전체에 전달됩니다. 대전쟁: 양측 각각 15명 이상이 10분 동안 싸울 때.",
+    SET_HOTSPOT_CONTINENT_TIP = "소규모 교전은 해당 지역에만, 전투 이상은 인접 지역에도 알립니다. 여기서 고른 단계부터 PvP 알림이 대륙 전체에 전달됩니다. 대전쟁: 양측 각각 %d명 이상이 %d분 동안 싸울 때.",
     SET_CHOICE_BATTLE = "전투 (불꽃 2개)",
     SET_CHOICE_WARZONE = "전쟁터 (불꽃 3개)",
     SET_CHOICE_GREATWAR = "대전쟁 (불꽃 4개)",
