@@ -408,6 +408,7 @@ return function(T, H)
 
     T.case("the map shows a zone's 3 hottest areas by default, down to 1 with the setting", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1436
         PingAt(ns, 1436, "Alpha-Firemaw", Ids(1, 12), 0.1, 0.1)
         PingAt(ns, 1436, "Bravo-Firemaw", Ids(20, 28), 0.9, 0.1)
         PingAt(ns, 1436, "Charlie-Firemaw", Ids(30, 35), 0.1, 0.9)

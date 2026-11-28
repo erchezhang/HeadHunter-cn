@@ -22,7 +22,8 @@
 -- players in its zone: no alert and no war (author, 2026-11-28).
 -- How far an alert goes (Reaches): a Skirmish only to its own zone, a Battle or more also
 -- to the zones bordering it, and to the rest of the continent from the level the setting
--- alerts.hotspotContinent names (Great War by default). The map shows every area anywhere.
+-- alerts.hotspotContinent names (Great War by default). The map shows a Skirmish only in our
+-- zone, a Battle also in the bordering zones, a Warzone or more anywhere (MapFrom).
 --
 -- We count as "in PvP combat" while in combat with enemy players fighting our side
 -- around us (nameplates, target, focus, mouseover, group) in the last FIGHT_RECENT
@@ -106,6 +107,9 @@ Hotspots.INVITE_LEVEL = Hotspots.BATTLE
 -- asked for an invite (author, 2026-11-16: a Horde who had won his 1 vs 1 was asked to
 -- invite). Two pings, so one missed or late ping does not drop a fighter.
 Hotspots.INVITE_RECENT = 2 * Hotspots.PING_INTERVAL
+-- The map mark only opens the whisper for the player to send, so it asks a fighter seen
+-- within the fight's window (author, 2026-11-29: a Warzone in a lull had nobody to ask)
+Hotspots.INVITE_MAP_RECENT = Hotspots.WINDOW
 -- HH-163: activity further than this from an area, as a share of the zone's width,
 -- starts another area in the same zone (author, 2026-11-15)
 Hotspots.AREA_RADIUS = 0.15
@@ -711,6 +715,20 @@ end
 -- small fight (level 0, small = true) that never burned: what is left of a bigger fight
 -- stays on the map as it last burned.
 --   { zone, id, level, heat, a, e, d, x, y, t = newest activity, small }. Also kept for the map.
+-- The layers the HeadHunters fighting in `area` said they were on within WINDOW, lowest first
+local function AreaLayers(area, now)
+    local since, seen, list = now - Hotspots.WINDOW, {}, {}
+    for _, fighter in pairs(area.fighters) do
+        local layer = fighter.layer
+        if layer and fighter.t >= since and not seen[layer] then
+            seen[layer] = true
+            list[#list + 1] = layer
+        end
+    end
+    table.sort(list)
+    return list
+end
+
 local function Burning(zone, area, now)
     local entry = area.entry
     local small = IsSmall(area)
@@ -718,7 +736,8 @@ local function Burning(zone, area, now)
     if small and entry.spot and not entry.spot.small then return nil end
     local a, e = NowOf(area, now)
     local spot = { zone = zone, id = area.id, level = area.level, heat = area.heat, a = a, e = e,
-        d = area.d, x = area.x or entry.x, y = area.y or entry.y, t = area.t, small = small or nil }
+        d = area.d, x = area.x or entry.x, y = area.y or entry.y, t = area.t, small = small or nil,
+        layers = AreaLayers(area, now) }
     entry.spot = spot
     return spot
 end
@@ -754,10 +773,20 @@ function Hotspots:Spots(zone, now)
     return ZoneSpots(zone, now or ns.Utils.ServerTime(), self.MapTime())
 end
 
+-- The lowest level a fight in `zone` shows on our map from `here` (the zone we are in):
+-- every fight in our zone (small ones too), a Battle or more in a bordering zone, a
+-- Warzone or more anywhere else
+local function MapFrom(zone, here)
+    if zone == here then return 0 end
+    if here and ns.Zones.AreNeighbors(zone, here) then return Hotspots.BATTLE end
+    return Hotspots.WARZONE
+end
+
 -- PvP areas for the map (HH-046), hottest first: each zone's hottest PerZone() areas
 -- (HH-163). x, y is the area's newest fight position (nil when none is known).
--- Lone-outlaw areas are left out: the WANTED skull pin already marks that ganker. Small
--- fights only in the zone we are in.
+-- Lone-outlaw areas are left out: the WANTED skull pin already marks that ganker. Like the
+-- alerts, a fight shows as far as MapFrom lets it (author, 2026-11-29: far Skirmishes
+-- filled the continent map).
 function Hotspots:Active(now)
     now = now or ns.Utils.ServerTime()
     local here = ns.Zones.ZoneOf(ns.Utils.PlayerMapID())
@@ -772,10 +801,10 @@ function Hotspots:Active(now)
     end
     local limit = self.PerZone()
     for _, zone in ipairs(zoneList) do
-        local shown = 0
+        local shown, from = 0, MapFrom(zone, here)
         for _, spot in ipairs(self:Spots(zone, now)) do
             if shown >= limit then break end
-            if not spot.small or zone == here then
+            if spot.level >= from then
                 shown = shown + 1
                 list[#list + 1] = spot
             end
@@ -813,6 +842,18 @@ local function OwnFaction()
     return L.HEADHUNTERS
 end
 Hotspots.OwnFaction = OwnFaction
+
+-- "Layer 3, Layer 7 (your layer)": the layers a spot's HeadHunters fight on (author,
+-- 2026-11-29), worded like a duel mark's; "Layer unknown" when none of them knows it
+function Hotspots.LayerText(spot)
+    if not spot.layers or #spot.layers == 0 then return L.DUEL_SPOT_LAYER_UNKNOWN end
+    local parts = {}
+    for i, layer in ipairs(spot.layers) do
+        local text = ns.Layer:Compare(layer, spot.zone) == "same" and L.DUEL_SPOT_LAYER_YOURS or L.DUEL_SPOT_LAYER
+        parts[i] = string.format(text, layer)
+    end
+    return table.concat(parts, ", ")
+end
 
 -- "≈4 Horde fighting 5 Alliance, 4 death(s) in 5 min", saying only what is known:
 -- a = HeadHunters fighting, e = enemies seen, d = deaths
@@ -894,25 +935,27 @@ function Hotspots:Help(zone, title, fromMap, areaId)
     return how
 end
 
--- A fighter whose newest ping is at most INVITE_RECENT old. A ping stamped ahead of our
--- clock (accepted up to MAX_SKEW) counts only that far ahead, or a skewed clock would
+-- A fighter whose newest ping is at most `recent` seconds old. A ping stamped ahead of
+-- our clock (accepted up to MAX_SKEW) counts only that far ahead, or a skewed clock would
 -- keep a fighter "still fighting" for minutes.
-local function IsStillFighting(fighter, now)
+local function IsStillFighting(fighter, now, recent)
     local age = now - fighter.t
-    return age >= -Hotspots.INVITE_RECENT and age <= Hotspots.INVITE_RECENT
+    return age >= -recent and age <= recent
 end
 
 -- The newest other fighter who said which layer they are on, is still fighting
--- (IsStillFighting), can be whispered and was not asked for an invite in the last
--- hour (any, with noLimit); also the seconds until the first of the ones we asked is free
--- again. With a zone: inside it only fighters on another layer than ours (from another
--- zone layers cannot be compared, and any fighter can invite).
+-- (IsStillFighting: INVITE_RECENT, or INVITE_MAP_RECENT with noLimit), can be whispered
+-- and was not asked for an invite in the last hour (any, with noLimit); also the seconds
+-- until the first of the ones we asked is free again. With a zone: inside it only
+-- fighters on another layer than ours (from another zone layers cannot be compared, and
+-- any fighter can invite).
 function Hotspots.InviteTarget(data, me, zone, now, noLimit)
     now = now or ns.Utils.ServerTime()
     local here = zone and ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) == zone
+    local recent = noLimit and Hotspots.INVITE_MAP_RECENT or Hotspots.INVITE_RECENT
     local best, left
     for who, fighter in pairs(data.fighters) do
-        if who ~= me and fighter.sender and fighter.layer and IsStillFighting(fighter, now)
+        if who ~= me and fighter.sender and fighter.layer and IsStillFighting(fighter, now, recent)
                 and (not here or ns.Layer:Compare(fighter.layer, zone) == "different") then
             local wait = not noLimit and ns.Invites:Left(fighter.sender, now)
             if wait then
@@ -928,7 +971,7 @@ end
 -- Whether Help asks for an invite now (HH-145): "ok" and the fighter to whisper,
 -- "asked" and the seconds until one is free again, or "none" (nobody to ask, the
 -- option alerts.whisperInvite is off, or every fighter there is on our layer). noLimit:
--- for the map mark, which only opens the whisper. areaId: only the fighters of that area
+-- for the map mark, which only opens the whisper (no hourly limit, INVITE_MAP_RECENT). areaId: only the fighters of that area
 -- (HH-163); an area with no activity left has nobody to ask.
 function Hotspots:InviteState(zone, now, noLimit, areaId)
     local data = zones[zone]

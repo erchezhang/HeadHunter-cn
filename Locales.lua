@@ -220,6 +220,8 @@ L.DEV_NO_SHARING = "|cffff8000Test mode|r (HeadHunter_Dev noSharing): nothing is
 L.MAP_HOTSPOT_TITLE = "|cffff3300PvP zone|r · |cffff9933%s|r in %s"
 L.HOTSPOT_MAP_CLICK = "|cff00ff00Shift-click: the way to the fight, and a whisper to a HeadHunter there on another layer asking for a group invite|r"
 L.HOTSPOT_MAP_CLICK_WAY = "|cff00ff00Shift-click: the way to the fight|r"
+L.HOTSPOT_ZONE_CLICK = "|cff00ff00Click: the way to the fight, and a whisper to a HeadHunter there on another layer asking for a group invite|r"
+L.HOTSPOT_ZONE_CLICK_WAY = "|cff00ff00Click: the way to the fight|r"
 L.MAP_PVP = "PVP"
 
 -- Duel spots (HH-134)
