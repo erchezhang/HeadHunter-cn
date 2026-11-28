@@ -64,10 +64,10 @@ SettingsPanel.OPTIONS = {
     -- whisper (author, 2026-11-29: a far Battle is marked on the map but not alerted)
     { section = "SET_SECTION_PVP", page = "pvp" },
     { key = "hotspotContinent", kind = "choice", path = "alerts.hotspotContinent", label = "SET_HOTSPOT_CONTINENT",
-        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "warzone", "greatwar", "never" },
+        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" },
         tipArgs = function() return ns.Hotspots.GREAT_WAR_SIDE, ns.Hotspots.GREAT_WAR_HOLD / 60 end },
     { key = "hotspotMapContinent", kind = "choice", path = "hotspotMapContinent", label = "SET_HOTSPOT_MAP_CONTINENT",
-        tip = "SET_HOTSPOT_MAP_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" } },
+        tip = "SET_HOTSPOT_MAP_CONTINENT_TIP", choices = { "skirmish", "battle", "warzone", "greatwar", "never" } },
     -- HH-163: the map and the alerts take a zone's hottest 1 to 3 PvP areas
     { key = "hotspotsPerZone", kind = "number", path = "hotspotsPerZone", min = 1, max = ns.Hotspots.MAX_AREAS, step = 1,
         format = "SET_AREAS_VALUE", label = "SET_AREAS", tip = "SET_AREAS_TIP" },
@@ -180,10 +180,10 @@ local function AddToggle(option, y)
 end
 
 -- A choice as a dropdown (ns.Select: the game's own, like the options of other addons;
--- author, 2026-11-29), each choice worded by SET_CHOICE_<CHOICE>
+-- author, 2026-11-29), each choice worded by SET_CHOICE_<CHOICE>. The dropdown sits at the
+-- page's right edge and the label wraps before it, so a long label is never covered
 local function AddChoice(option, y)
     local label = Label(host, L[option.label])
-    label:SetPoint("TOPLEFT", 26, y - 6)
     local choices = {}
     for i, choice in ipairs(option.choices) do
         choices[i] = { value = choice, label = L["SET_CHOICE_" .. choice:upper()] }
@@ -191,7 +191,10 @@ local function AddChoice(option, y)
     local select = ns.Select.Create(host, { width = SettingsPanel.CHOICE_WIDTH, options = choices,
         get = function() return SettingsPanel.Get(option) end,
         set = function(value) SettingsPanel.Set(option, value) end })
-    select:SetPoint("TOPLEFT", 220, y + 2)
+    select:SetPoint("TOPRIGHT", host, "TOPRIGHT", -SettingsPanel.CHOICE_RIGHT, y + 2)
+    label:SetPoint("TOPLEFT", 26, y - 6)
+    label:SetPoint("RIGHT", select, "LEFT", -12, 0)
+    label:SetJustifyH("LEFT")
     local dropdown = select.dropdown
     if dropdown.HookScript then
         dropdown:HookScript("OnEnter", function(self) ShowTip(self, option) end)
@@ -338,6 +341,7 @@ end
 
 SettingsPanel.TEXT_WIDTH = 420
 SettingsPanel.CHOICE_WIDTH = 220
+SettingsPanel.CHOICE_RIGHT = 24
 SettingsPanel.TAB_HEIGHT = 28
 SettingsPanel.TAB_BOTTOM = 76     -- the line under the tabs, from the top of the page
 SettingsPanel.TAB_PADDING = 12

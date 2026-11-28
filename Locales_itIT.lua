@@ -406,6 +406,7 @@ local IT = {
     SET_HOTSPOT_CONTINENT_TIP = "Una schermaglia è segnalata solo nella sua zona, una battaglia o più anche nelle zone confinanti. Dal livello scelto qui, gli avvisi PvP raggiungono tutto il continente. Grande Guerra: almeno %d giocatori per parte per %d minuti.",
     SET_HOTSPOT_MAP_CONTINENT = "Segni PvP sulla mappa di tutto il continente da",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "Una schermaglia appare sulla mappa solo nella tua zona, una battaglia o più anche nelle zone confinanti. Dal livello scelto qui, le aree PvP appaiono su tutto il continente. Gli avvisi hanno la loro impostazione qui sopra.",
+    SET_CHOICE_SKIRMISH = "Schermaglia (1 fuoco)",
     SET_CHOICE_BATTLE = "Battaglia (2 fuochi)",
     SET_CHOICE_WARZONE = "Zona di guerra (3 fuochi)",
     SET_CHOICE_GREATWAR = "Grande Guerra (4 fuochi)",

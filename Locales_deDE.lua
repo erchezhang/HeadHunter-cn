@@ -405,6 +405,7 @@ local DE = {
     SET_HOTSPOT_CONTINENT_TIP = "Ein Scharmützel wird nur im eigenen Gebiet gemeldet, ein Gefecht oder mehr auch in den angrenzenden Gebieten. Ab der hier gewählten Stufe erreichen PvP-Warnungen den ganzen Kontinent. Großer Krieg: mindestens %d Spieler auf jeder Seite für %d Minuten.",
     SET_HOTSPOT_MAP_CONTINENT = "PvP-Kartenmarken auf dem ganzen Kontinent ab",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "Ein Scharmützel erscheint auf der Karte nur im eigenen Gebiet, ein Gefecht oder mehr auch in den angrenzenden Gebieten. Ab der hier gewählten Stufe erscheinen PvP-Gebiete auf dem ganzen Kontinent. Für Warnungen gibt es die Einstellung darüber.",
+    SET_CHOICE_SKIRMISH = "Scharmützel (1 Feuer)",
     SET_CHOICE_BATTLE = "Gefecht (2 Feuer)",
     SET_CHOICE_WARZONE = "Kriegsgebiet (3 Feuer)",
     SET_CHOICE_GREATWAR = "Großer Krieg (4 Feuer)",

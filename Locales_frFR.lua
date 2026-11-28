@@ -405,6 +405,7 @@ local FR = {
     SET_HOTSPOT_CONTINENT_TIP = "Une escarmouche n'est signalée que dans sa zone, une bataille ou plus aussi dans les zones voisines. À partir du niveau choisi ici, les alertes JcJ atteignent tout le continent. Grande Guerre : au moins %d joueurs de chaque côté pendant %d minutes.",
     SET_HOTSPOT_MAP_CONTINENT = "Marques JcJ sur la carte de tout le continent dès",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "Une escarmouche n'apparaît sur la carte que dans ta zone, une bataille ou plus aussi dans les zones voisines. À partir du niveau choisi ici, les zones JcJ apparaissent sur tout le continent. Les alertes ont leur propre réglage au-dessus.",
+    SET_CHOICE_SKIRMISH = "Escarmouche (1 feu)",
     SET_CHOICE_BATTLE = "Bataille (2 feux)",
     SET_CHOICE_WARZONE = "Zone de guerre (3 feux)",
     SET_CHOICE_GREATWAR = "Grande Guerre (4 feux)",

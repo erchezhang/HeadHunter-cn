@@ -37,7 +37,8 @@ return function(T, H)
             T.eq(S.PageOf(key), "pvp", key .. " on the PvP page")
         end
         T.eq(S.PageOf("range"), "general", "the alert range for the other alerts stays")
-        T.eq(table.concat(S.Option("hotspotContinent").choices, ","), "warzone,greatwar,never", "no Battle for alerts")
+        T.eq(table.concat(S.Option("hotspotContinent").choices, ","), "battle,warzone,greatwar,never", "alerts from a Battle up")
+        T.eq(table.concat(S.Option("hotspotMapContinent").choices, ","), "skirmish,battle,warzone,greatwar,never", "map marks from a Skirmish up")
         T.eq(S.Get(option), 3, "3 by default")
         S.Set(option, 0)
         T.eq(ns.db.settings.hotspotsPerZone, 1, "at least 1")
@@ -82,13 +83,13 @@ return function(T, H)
                 local texts = {}
                 for i, info in ipairs(entries) do texts[i] = info.text end
                 local list = table.concat(texts, ", ")
-                if list == "Battle (2 fires), Warzone (3 fires), Great War (4 fires), Never" then map = entries end
-                if list == "Warzone (3 fires), Great War (4 fires), Never" then alerts = entries end
+                if list == "Skirmish (1 fire), Battle (2 fires), Warzone (3 fires), Great War (4 fires), Never" then map = entries end
+                if list == "Battle (2 fires), Warzone (3 fires), Great War (4 fires), Never" then alerts = entries end
             end
         end
         T.ok(map ~= nil, "a dropdown for the map marks' reach")
-        T.ok(alerts ~= nil and alerts[1].checked, "one for the alerts', on Warzone")
-        map[2].func()
+        T.ok(alerts ~= nil and alerts[2].checked, "one for the alerts', on Warzone")
+        map[3].func()
         T.eq(ns.db.settings.hotspotMapContinent, "warzone", "picked from the dropdown")
         T.eq(S.Set(range, "everywhere"), false, "refused")
         T.eq(ns.db.settings.alerts.range, "adjacent", "unchanged")

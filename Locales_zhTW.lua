@@ -422,6 +422,7 @@ local TW = {
     SET_HOTSPOT_CONTINENT_TIP = "遭遇戰只在其所在區域提醒，戰鬥及以上也會在相鄰區域提醒。從這裡選擇的等級起，PvP警報會覆蓋整個大陸。大戰：雙方各至少%d名玩家並持續%d分鐘。",
     SET_HOTSPOT_MAP_CONTINENT = "PvP地圖標記覆蓋整個大陸的起始等級",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "遭遇戰只在你所在區域的地圖上顯示，戰鬥及以上也會在相鄰區域顯示。從這裡選擇的等級起，PvP區域會在整個大陸顯示。警報使用上方的單獨設定。",
+    SET_CHOICE_SKIRMISH = "遭遇戰（1團火）",
     SET_CHOICE_BATTLE = "戰鬥（2團火）",
     SET_CHOICE_WARZONE = "戰區（3團火）",
     SET_CHOICE_GREATWAR = "大戰（4團火）",

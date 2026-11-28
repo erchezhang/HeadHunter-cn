@@ -405,6 +405,7 @@ local BR = {
     SET_HOTSPOT_CONTINENT_TIP = "Uma escaramuça só é avisada na própria zona, uma batalha ou mais também nas zonas vizinhas. A partir do nível escolhido aqui, os alertas de PvP chegam a todo o continente. Grande Guerra: pelo menos %d jogadores de cada lado por %d minutos.",
     SET_HOTSPOT_MAP_CONTINENT = "Marcas de PvP no mapa de todo o continente a partir de",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "Uma escaramuça só aparece no mapa na sua zona, uma batalha ou mais também nas zonas vizinhas. A partir do nível escolhido aqui, as áreas de PvP aparecem em todo o continente. Os alertas têm sua própria opção acima.",
+    SET_CHOICE_SKIRMISH = "Escaramuça (1 fogo)",
     SET_CHOICE_BATTLE = "Batalha (2 fogos)",
     SET_CHOICE_WARZONE = "Zona de Guerra (3 fogos)",
     SET_CHOICE_GREATWAR = "Grande Guerra (4 fogos)",

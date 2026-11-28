@@ -405,6 +405,7 @@ local KR = {
     SET_HOTSPOT_CONTINENT_TIP = "소규모 교전은 해당 지역에만, 전투 이상은 인접 지역에도 알립니다. 여기서 고른 단계부터 PvP 알림이 대륙 전체에 전달됩니다. 대전쟁: 양측 각각 %d명 이상이 %d분 동안 싸울 때.",
     SET_HOTSPOT_MAP_CONTINENT = "PvP 지도 표시를 대륙 전체에 보일 단계",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "소규모 교전은 지도에서 내 지역에만, 전투 이상은 인접 지역에도 표시됩니다. 여기서 고른 단계부터 PvP 지역이 대륙 전체에 표시됩니다. 알림은 위의 별도 설정을 따릅니다.",
+    SET_CHOICE_SKIRMISH = "소규모 교전 (불꽃 1개)",
     SET_CHOICE_BATTLE = "전투 (불꽃 2개)",
     SET_CHOICE_WARZONE = "전쟁터 (불꽃 3개)",
     SET_CHOICE_GREATWAR = "대전쟁 (불꽃 4개)",

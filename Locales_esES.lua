@@ -406,6 +406,7 @@ local ES = {
     SET_HOTSPOT_CONTINENT_TIP = "Una escaramuza solo se avisa en su zona, una batalla o más también en las zonas vecinas. Desde el nivel elegido aquí, los avisos JcJ llegan a todo el continente. Gran Guerra: al menos %d jugadores por bando durante %d minutos.",
     SET_HOTSPOT_MAP_CONTINENT = "Marcas JcJ en el mapa de todo el continente desde",
     SET_HOTSPOT_MAP_CONTINENT_TIP = "Una escaramuza solo aparece en el mapa en tu zona, una batalla o más también en las zonas vecinas. Desde el nivel elegido aquí, las zonas JcJ aparecen en todo el continente. Los avisos tienen su propio ajuste arriba.",
+    SET_CHOICE_SKIRMISH = "Escaramuza (1 fuego)",
     SET_CHOICE_BATTLE = "Batalla (2 fuegos)",
     SET_CHOICE_WARZONE = "Zona de guerra (3 fuegos)",
     SET_CHOICE_GREATWAR = "Gran Guerra (4 fuegos)",
