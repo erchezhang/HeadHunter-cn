@@ -525,13 +525,32 @@ Protocol.MAX_PING_NAMES = 3
 -- they skip them; they are left out first when the ping would be too long.
 Protocol.MAX_PING_ALLIES = 12
 Protocol.PING_BUDGET = Protocol.MAX_MESSAGE - 16
+-- counts (1.0.6, author 2026-11-29: a Great War needs 15 a side, more than a ping names):
+-- how many of each side the sender counted, in the id list as "*<ours>.<enemies>" (base
+-- 36). Older clients take only plain ids there, so they skip it. At most MAX_PING_COUNT.
+Protocol.MAX_PING_COUNT = 99
 
-function Protocol.EncodeHotspot(mapID, t, x, y, enemyIds, enemies, layer, allyIds)
+local function EncodeCounts(counts)
+    local a, e = tonumber(counts.a), tonumber(counts.e)
+    if not a or not e then return nil end
+    local cap = Protocol.MAX_PING_COUNT
+    return "*" .. Protocol.ToB36(math.min(a, cap)) .. "." .. Protocol.ToB36(math.min(e, cap))
+end
+
+local function DecodeCounts(token)
+    local a, e = token:match("^%*(%w+)%.(%w+)$")
+    a, e = a and Protocol.FromB36(a), e and Protocol.FromB36(e)
+    if not a or not e then return nil end
+    return { a = math.min(a, Protocol.MAX_PING_COUNT), e = math.min(e, Protocol.MAX_PING_COUNT) }
+end
+
+function Protocol.EncodeHotspot(mapID, t, x, y, enemyIds, enemies, layer, allyIds, counts)
     local ids = {}
     for i = 1, math.min(#enemyIds, Protocol.MAX_PING_ENEMIES) do
         local id = tostring(enemyIds[i]):gsub("[^%w]", "")
         ids[#ids + 1] = id
     end
+    ids[#ids + 1] = counts and EncodeCounts(counts) or nil
     local encoded = Protocol.EncodeHotspotFields(mapID, t, x, y, ids, enemies, layer)
     local allies = {}
     for i = 1, math.min(#(allyIds or {}), Protocol.MAX_PING_ALLIES) do
@@ -568,18 +587,20 @@ function Protocol.EncodeHotspotFields(mapID, t, x, y, ids, enemies, layer)
 end
 
 -- Returns mapID, time, x, y, enemyIds, enemies ({ name, class, level }), layer,
--- allyIds (nil from older clients)
+-- allyIds and counts ({ a, e }) (each nil from older clients)
 function Protocol.DecodeHotspot(s)
     if type(s) ~= "string" then return nil end
     local f = Split(s, ";")
     if #f ~= 5 and #f ~= 7 then return nil end
     local mapID, t = Protocol.FromB36(f[1]), Protocol.FromB36(f[2])
     if not mapID or not t then return nil end
-    local ids, allies = {}, nil
+    local ids, allies, counts = {}, nil, nil
     if f[5] ~= "" then
         for id in f[5]:gmatch("[^,]+") do
             local ally = id:match("^%+(%w+)$")
-            if ally then
+            if id:sub(1, 1) == "*" then
+                counts = counts or DecodeCounts(id)
+            elseif ally then
                 allies = allies or {}
                 if #allies < Protocol.MAX_PING_ALLIES then allies[#allies + 1] = ally end
             elseif #ids < Protocol.MAX_PING_ENEMIES and id:match("^%w+$") then
@@ -598,7 +619,7 @@ function Protocol.DecodeHotspot(s)
         end
         layer = f[7] ~= "" and Protocol.FromB36(f[7]) or nil
     end
-    return mapID, t, DecodeCoord(f[3]), DecodeCoord(f[4]), ids, enemies, layer, allies
+    return mapID, t, DecodeCoord(f[3]), DecodeCoord(f[4]), ids, enemies, layer, allies, counts
 end
 
 -------------------------------------------------

@@ -153,7 +153,7 @@ local RU = {
     HELP_POSSE = "|cffffff00/hh posse|r: кто охотится на какого бандита",
 
     -- Hotspots
-    HOTSPOT_LEVEL_0 = "Схватка",
+    HOTSPOT_LEVEL_0 = "Мелкая стычка",
     HOTSPOT_LEVEL_1 = "Стычка",
     HOTSPOT_LEVEL_2 = "Бой",
     HOTSPOT_LEVEL_3 = "Зона войны",

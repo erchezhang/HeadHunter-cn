@@ -14,8 +14,10 @@
 --         >= 20 Warzone (popup + sound + raid-warning text), and Great War (as a
 --         Warzone): at least GREAT_WAR_SIDE players on each side for GREAT_WAR_HOLD
 --         (author, 2026-11-28: a long war, not 15 vs 15 passing on the way to a dungeon).
---         A ping names at most 12 of each side (Sync/Protocol.lua), so others hear of a
---         Great War only from several HeadHunters there; our own count has no such cap.
+--         A ping names at most 12 of each side (Sync/Protocol.lua) but also says how
+--         many each side has (1.0.6), so one HeadHunter seeing 15 vs 15 is enough: an
+--         area's A and E are the most one HeadHunter counted when that is more than the
+--         players the pings named. The clock stops when the area goes quiet.
 -- A smaller fight of both sides (heat SMALL_HEAT, a 1 vs 1) is only a map mark for the
 -- players in its zone: no alert and no war (author, 2026-11-28).
 -- How far an alert goes (Reaches): a Skirmish only to its own zone, a Battle or more also
@@ -124,6 +126,11 @@ local lastPing = 0
 
 -- The zone's activity lists, for a change: each call counts as one (version), so the areas
 -- are worked out again
+-- Our own key among the fighters (compact name)
+local function Me()
+    return ns.Utils.CompactName(ns.Utils.UnitKey("player"))
+end
+
 local function Zone(mapID)
     local zone = ns.Zones.ZoneOf(mapID)
     if not zone then return nil end
@@ -157,13 +164,16 @@ end
 -- who: compact name (the key); extra: { sender = name to whisper, layer, enemies =
 -- { { name, class, level } } } from 0.1.8 pings (HH-111); allies = short ids of our
 -- side in combat, the fighter among them (0.4.0+; nil from older pings: the fighter
--- counts alone). HH-163: enemies, allies and names keep the ping's place, for the areas.
+-- counts alone); counts = { a, e }, how many of each side the fighter counted (1.0.6+,
+-- more than a ping names in a big fight). HH-163: enemies, allies and names keep the
+-- ping's place, for the areas.
 function Hotspots:AddFighter(mapID, who, t, x, y, enemyIds, extra)
     local zone, data = Zone(mapID)
     if not zone or not who then return nil end
     extra = extra or {}
+    local counts = extra.counts or {}
     data.fighters[who] = { t = t, x = x, y = y, sender = extra.sender, layer = extra.layer,
-        allies = extra.allies ~= nil or nil, enemies = enemyIds }
+        allies = extra.allies ~= nil or nil, enemies = enemyIds, a = counts.a, e = counts.e }
     for _, id in ipairs(enemyIds or {}) do Seen(data.enemies, id, t, x, y) end
     for _, id in ipairs(extra.allies or {}) do Seen(data.allies, id, t, x, y) end
     for _, enemy in ipairs(extra.enemies or {}) do
@@ -202,7 +212,7 @@ end
 function Hotspots:FighterNames(area, now, links)
     local U = ns.Utils
     local since = (now or U.ServerTime()) - self.WINDOW
-    local me = U.CompactName(U.UnitKey("player"))
+    local me = Me()
     local list = {}
     for who, fighter in pairs(area.fighters) do
         if who ~= me and fighter.sender and fighter.t >= since then list[#list + 1] = fighter end
@@ -223,7 +233,7 @@ end
 -- side (author, 2026-11-28: a 1 vs 1 we lost showed 2 of us)
 local function OurDeath(data, t, x, y)
     local U = ns.Utils
-    local me, guid = U.CompactName(U.UnitKey("player")), U.UnitGUID("player")
+    local me, guid = Me(), U.UnitGUID("player")
     if not me then return end
     local known = data.fighters[me]
     if not known or known.t < t then data.fighters[me] = { t = t, x = x, y = y } end
@@ -270,14 +280,27 @@ local function OurSide(data, since)
     return n
 end
 
--- heat, level (0-3), A, E, D for a zone's activity or one of its areas
+-- The most players of a side (`field`: "a" ours, "e" enemies) one fighter counted since
+-- `since` (0 when none did)
+local function MostCounted(data, since, field)
+    local most = 0
+    for _, fighter in pairs(data.fighters) do
+        local count = fighter[field]
+        if count and count > most and fighter.t >= since then most = count end
+    end
+    return most
+end
+
+-- heat, level (0-3; a Great War is an area's, Areas and Level), A, E, D for a zone's
+-- activity or one of its areas. A and E: the players the pings named, or the most one
+-- fighter counted when that is more
 local function HeatOf(data, now)
     if not data then return 0, 0, 0, 0, 0 end
     local since = now - Hotspots.WINDOW
     CountRecent(data.fighters, since)
     CountRecent(data.allies, since)
-    local a = OurSide(data, since)
-    local e = CountRecent(data.enemies, since)
+    local a = math.max(OurSide(data, since), MostCounted(data, since, "a"))
+    local e = math.max(CountRecent(data.enemies, since), MostCounted(data, since, "e"))
     local d = CountRecent(data.deaths, since)
     local heat = a + e + 2 * d
     for _, level in ipairs(Hotspots.LEVELS) do
@@ -300,7 +323,7 @@ local function NowOf(data, now)
     for _, enemy in pairs(data.enemies) do
         if (Stamp(enemy) or 0) >= since then e = e + 1 end
     end
-    return OurSide(data, since), e
+    return math.max(OurSide(data, since), MostCounted(data, since, "a")), math.max(e, MostCounted(data, since, "e"))
 end
 
 -- A and E as the fight is now (the last NOW_WINDOW seconds), for the map and alerts
@@ -611,7 +634,10 @@ function Hotspots:Areas(zone, now)
         for _, key in ipairs(area.keys) do owner[key] = area.id end
     end
     for id, entry in pairs(state.entries) do
-        if not current[id] and now - (entry.t or 0) > self.AREA_MEMORY then state.entries[id] = nil end
+        if not current[id] then
+            entry.greatSince = nil
+            if now - (entry.t or 0) > self.AREA_MEMORY then state.entries[id] = nil end
+        end
     end
     for key, id in pairs(state.owner) do
         if not owner[key] and not current[id] and state.entries[id] then owner[key] = id end
@@ -816,6 +842,19 @@ function Hotspots:Place(zone, areaId)
     return LastPosition(data)
 end
 
+-- `who`'s entry in `fighters` (compact name) when they fought there within
+-- FIGHT_RECENT * 4, else nil
+local function RecentFighter(fighters, who, now)
+    local fighter = who and fighters[who]
+    if fighter and now - fighter.t <= Hotspots.FIGHT_RECENT * 4 then return fighter end
+    return nil
+end
+
+-- Whether we fought lately in the zone's or area's `data`
+local function WeFightThere(data, now)
+    return data ~= nil and RecentFighter(data.fighters, Me(), now) ~= nil
+end
+
 -- [Help]: a waypoint to the newest fight where the client allows it (Classic Era does
 -- not), and chat always says where it is. title: "Battle", ...
 -- HH-111: the players fighting there get a quiet "help on the way" note (an addon
@@ -826,6 +865,7 @@ end
 -- map mark, author 2026-10-16): the whisper is only opened for the player to send, to
 -- the newest fighter there, without the hourly limit. HH-163: areaId is the area of the
 -- popup or the map mark: the way to that fight and a fighter there; without it, the zone.
+-- No note while we fight there ourselves (a popup clicked once we had joined the fight).
 function Hotspots:Help(zone, title, fromMap, areaId)
     local x, y = self:Place(zone, areaId)
     local zoneName = ns.Utils.MapName(zone) or L.UNKNOWN_ZONE
@@ -833,8 +873,11 @@ function Hotspots:Help(zone, title, fromMap, areaId)
         string.format(L.HOTSPOT_WAYPOINT, zoneName))
 
     local U = ns.Utils
-    ns.Transport:Queue(ns.Protocol.TYPES.HELP, ns.Protocol.EncodeHelp(zone, U.ServerTime()),
-        ns.Transport.PRIORITY.alert, "B:" .. zone)
+    local now = U.ServerTime()
+    if not WeFightThere(zones[zone], now) then
+        ns.Transport:Queue(ns.Protocol.TYPES.HELP, ns.Protocol.EncodeHelp(zone, now),
+            ns.Transport.PRIORITY.alert, "B:" .. zone)
+    end
 
     local state, target = self:InviteState(zone, nil, fromMap, areaId)
     if state == "ok" and fromMap then
@@ -891,13 +934,14 @@ function Hotspots:InviteState(zone, now, noLimit, areaId)
     local data = zones[zone]
     if areaId then data = self:FindArea(zone, areaId, now) end
     if not data or not ns.db.settings.alerts.whisperInvite then return "none" end
-    local target, left = self.InviteTarget(data, ns.Utils.CompactName(ns.Utils.UnitKey("player")), zone, now, noLimit)
+    local target, left = self.InviteTarget(data, Me(), zone, now, noLimit)
     if target then return "ok", target end
     if left then return "asked", left end
     return "none"
 end
 
--- Someone clicked [Help] for a zone: tell us if we are fighting there
+-- Someone clicked [Help] for a zone: tell us if we are fighting there, unless they are
+-- already in our fight or our group (InOurFight)
 Hotspots.HELP_NOTE_THROTTLE = 60
 function Hotspots:OnHelp(record, sender)
     local mapID, t = ns.Protocol.DecodeHelp(record)
@@ -907,8 +951,8 @@ function Hotspots:OnHelp(record, sender)
     if t > now + self.MAX_SKEW or now - t > self.WINDOW then return end
     local zone = ns.Zones.ZoneOf(mapID)
     local data = zone and zones[zone]
-    local mine = data and data.fighters[U.CompactName(U.UnitKey("player"))]
-    if not mine or now - mine.t > self.FIGHT_RECENT * 4 then return end
+    if not WeFightThere(data, now) then return end
+    if self.InOurFight(data, sender, now) then return end
     -- A link: a click whispers them (the helper is on our faction)
     local name = U.PlayerLink(U.PlayerKey(sender)) or tostring(sender)
     ns.Alerts:Show({
@@ -937,8 +981,8 @@ end
 local function AlertArea(zone, area, now, me)
     local entry, level, lone = area.entry, area.level, IsLone(zone, area)
     if (entry.announced or 0) >= level then return end
-    local mine = me and area.fighters[me]
-    if mine and now - mine.t <= Hotspots.FIGHT_RECENT * 4 then
+    local mine = RecentFighter(area.fighters, me, now)
+    if mine then
         entry.quietSince = mine.t
         ns:Debug("Hotspot: quiet, our own fight in", zone, "area", area.id, "level", level)
         return
@@ -997,7 +1041,7 @@ end
 function Hotspots:Evaluate(zone)
     ns.Events:Fire("HH_HOTSPOT_CHANGED", zone)
     local now = ns.Utils.ServerTime()
-    local me = ns.Utils.CompactName(ns.Utils.UnitKey("player"))
+    local me = Me()
     local limit = self.PerZone()
     local ranked = {}
     for rank, spot in ipairs(ZoneSpots(zone, now, self.AREA_MEMORY)) do
@@ -1083,12 +1127,6 @@ local function TargetsOurSide(unit, mine)
     return mine ~= nil and U.UnitIsPlayer(target) and U.UnitFaction(target) == mine
 end
 
--- 1.0.5: an enemy whose target is us or a group member close to us (`ours`: GUID -> true)
-local function TargetsUs(unit, ours)
-    local guid = ns.Utils.UnitGUID(unit .. "target")
-    return guid ~= nil and ours[guid] == true
-end
-
 -- A group member too far away to be in our fight, or what that member targets (HH-143:
 -- a raid spread over the zone filled wars with players who were not there)
 local function FarGroupUnit(unit)
@@ -1098,9 +1136,24 @@ end
 
 -- The enemies our side is attacking: our target, and the target of each group member
 -- in combat close to us (GUID -> true)
+local GROUP_UNITS = {}
+for i = 1, 4 do GROUP_UNITS[#GROUP_UNITS + 1] = "party" .. i end
+for i = 1, 40 do GROUP_UNITS[#GROUP_UNITS + 1] = "raid" .. i end
 local GROUP_TARGETS = { "target" }
-for i = 1, 4 do GROUP_TARGETS[#GROUP_TARGETS + 1] = "party" .. i end
-for i = 1, 40 do GROUP_TARGETS[#GROUP_TARGETS + 1] = "raid" .. i end
+for _, unit in ipairs(GROUP_UNITS) do GROUP_TARGETS[#GROUP_TARGETS + 1] = unit end
+
+-- Whether `sender` is already with us in the zone's `data`: a fighter there lately
+-- (RecentFighter), or in our group
+function Hotspots.InOurFight(data, sender, now)
+    local U = ns.Utils
+    local who = U.CompactName(sender)
+    if not who then return false end
+    if RecentFighter(data.fighters, who, now) then return true end
+    for _, unit in ipairs(GROUP_UNITS) do
+        if U.CompactName(U.UnitKey(unit)) == who then return true end
+    end
+    return false
+end
 
 -- 1.0.5: us and the group members close to us (GUID -> true)
 local function OurSide()
@@ -1108,8 +1161,7 @@ local function OurSide()
     local ours = {}
     local me = U.UnitGUID("player")
     if me then ours[me] = true end
-    for i = 2, #GROUP_TARGETS do
-        local unit = GROUP_TARGETS[i]
+    for _, unit in ipairs(GROUP_UNITS) do
         local guid = U.UnitGUID(unit)
         if guid and not FarGroupUnit(unit) then ours[guid] = true end
     end
@@ -1160,12 +1212,12 @@ function Hotspots.ScanFighters()
             if U.UnitIsEnemyPlayer(unit) then
                 if combat == nil then unknown = unknown + 1 end
                 local active = combat ~= false
-                local withUs = active and (TargetsUs(unit, ours) or attacked[guid] == true)
+                local victim = active and U.UnitGUID(unit .. "target")
+                local withUs = active and ((victim and ours[victim] == true) or attacked[guid] == true)
                 if withUs or (active and TargetsOurSide(unit, mine)) then
                     ns.EnemyCache:ObserveUnit(unit, "nameplate")
                     fightingEnemies[guid] = now
                     fighting = fighting + 1
-                    local victim = U.UnitGUID(unit .. "target")
                     if victim then targeted[victim] = true end
                     if withUs then
                         engaged = engaged + 1
@@ -1237,8 +1289,9 @@ function Hotspots:Tick()
     local place, x, y = ns.Zones.ToZone(mapID, U.PlayerPosition(mapID))
     local now = U.ServerTime()
     local layer = ns.Layer:Current()
-    local zone = self:AddFighter(place, U.CompactName(U.UnitKey("player")), now, x, y, ids,
-        { enemies = enemies, layer = layer, allies = allies })
+    local counts = { a = #allies, e = #ids }
+    local zone = self:AddFighter(place, Me(), now, x, y, ids,
+        { enemies = enemies, layer = layer, allies = allies, counts = counts })
     if not zone then return end
     ownEnemies[zone] = ownEnemies[zone] or {}
     CountRecent(ownEnemies[zone], now - self.WINDOW)
@@ -1247,21 +1300,21 @@ function Hotspots:Tick()
     if now - lastPing >= self.PING_INTERVAL then
         lastPing = now
         local Protocol, Transport = ns.Protocol, ns.Transport
-        Transport:Queue(Protocol.TYPES.HOTSPOT, Protocol.EncodeHotspot(zone, now, x, y, ids, enemies, layer, allies),
+        Transport:Queue(Protocol.TYPES.HOTSPOT, Protocol.EncodeHotspot(zone, now, x, y, ids, enemies, layer, allies, counts),
             Transport.PRIORITY.hotspot, "P:" .. zone)
     end
     self:Evaluate(zone)
 end
 
 function Hotspots:OnPeerPing(record, sender)
-    local mapID, t, x, y, ids, enemies, layer, allies = ns.Protocol.DecodeHotspot(record)
+    local mapID, t, x, y, ids, enemies, layer, allies, counts = ns.Protocol.DecodeHotspot(record)
     if not mapID then return end
     local now = ns.Utils.ServerTime()
     if t > now + self.MAX_SKEW or now - t > self.WINDOW then return end
     local place
     place, x, y = ns.Zones.ToZone(mapID, x, y)
     local zone = self:AddFighter(place, ns.Utils.CompactName(sender), t, x, y, ids,
-        { sender = sender, layer = layer, enemies = enemies, allies = allies })
+        { sender = sender, layer = layer, enemies = enemies, allies = allies, counts = counts })
     if not zone then return end
     local U = ns.Utils
     local seen = { { key = U.PlayerKey(sender), side = "ally", faction = U.UnitFaction("player") } }

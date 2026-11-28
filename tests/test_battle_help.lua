@@ -104,6 +104,52 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("no help note from a player already in our fight or our group", function()
+        local ns = H.Boot({ client = "era" })
+        local U = ns.Utils
+        local function Help(seconds)
+            return ns.Protocol.Pack("A", "B", { ns.Protocol.EncodeHelp(1436, H.serverTime + seconds) })
+        end
+        ns.Hotspots:AddFighter(1436, U.CompactName(U.UnitKey("player")), H.serverTime, 0.4, 0.6, {})
+        ns.Hotspots:AddFighter(1436, U.CompactName("Iron-Firemaw"), H.serverTime, 0.4, 0.6, {})
+        H.Deliver(Help(0), "Iron-Firemaw")
+        T.ok(not H.Printed("is coming to the fight"), "a fighter there")
+
+        H.units.party1 = { name = "Catava", isPlayer = true, inCombat = true, inRange = true }
+        H.Deliver(Help(1), "Catava-Firemaw")
+        T.ok(not H.Printed("is coming to the fight"), "a group member close to us")
+
+        H.units.party1.inRange = false
+        H.Deliver(Help(2), "Catava-Firemaw")
+        T.ok(not H.Printed("is coming to the fight"), "a group member far away")
+
+        H.units.party1 = nil
+        H.Deliver(Help(3), "Catava-Firemaw")
+        T.ok(H.Printed("Catava%]|h|r is coming to the fight"), "the same player out of our group is told")
+        T.noErrors()
+    end)
+
+    T.case("Help sends no help note while we fight there ourselves", function()
+        local ns = H.Boot({ client = "forever" })
+        local U = ns.Utils
+        Ping(ns, 1436, "Alpha Hunter", Ids(1, 10))
+        ns.Hotspots:Help(1436, "Battle")
+        H.Advance(3)
+        local function Notes()
+            local count = 0
+            for _, m in ipairs(H.sent) do if m.message:find("^1AB:") then count = count + 1 end end
+            return count
+        end
+        T.eq(Notes(), 1, "a note while away")
+        H.sent = {}
+        H.Advance(60)
+        ns.Hotspots:AddFighter(1436, U.CompactName(U.UnitKey("player")), H.serverTime, 0.4, 0.6, {})
+        ns.Hotspots:Help(1436, "Battle")
+        H.Advance(3)
+        T.eq(Notes(), 0, "no note once we fight there")
+        T.noErrors()
+    end)
+
     T.case("Help whispers one fighter for an invite only when on another layer", function()
         local ns = H.Boot({ client = "era" })
         OurLayer(7)

@@ -622,8 +622,25 @@ return function(T, H)
         -- A full ping drops allies to stay short enough
         local enemies = {}
         for i = 1, 3 do enemies[i] = { name = "Longername Number" .. i, class = "ROGUE", level = 60 } end
-        local long = P.EncodeHotspot(1429, H.serverTime, 0.4, 0.6, Ids(1, 12), enemies, 5, Ids(13, 24))
+        local long = P.EncodeHotspot(1429, H.serverTime, 0.4, 0.6, Ids(1, 12), enemies, 5, Ids(13, 24), { a = 40, e = 40 })
         T.ok(#long <= P.PING_BUDGET, "fits: " .. #long)
+        T.eq(select(9, P.DecodeHotspot(long)).e, 40, "the counts fit too")
+    end)
+
+    T.case("ping: how many of each side the sender counted rides along; older clients skip it", function()
+        local P = H.Boot({ client = "forever" }).Protocol
+        local record = P.EncodeHotspot(1429, H.serverTime, 0.4, 0.6, Ids(1, 12), nil, nil, { "A0000001" }, { a = 16, e = 18 })
+        local _, _, _, _, ids, _, _, allies, counts = P.DecodeHotspot(record)
+        T.eq(#ids, 12, "the enemies named")
+        T.eq(#allies, 1, "our side named")
+        T.eq(counts.a .. " vs " .. counts.e, "16 vs 18", "the counts")
+        local field = record:match("^[^;]*;[^;]*;[^;]*;[^;]*;([^;]*)")
+        local old = 0
+        for id in field:gmatch("[^,]+") do if id:match("^%w+$") then old = old + 1 end end
+        T.eq(old, 12, "an older client counts only the enemies")
+        local big = select(9, P.DecodeHotspot(P.EncodeHotspot(1429, H.serverTime, 0.4, 0.6, Ids(1, 1), nil, nil, nil, { a = 500, e = 3 })))
+        T.eq(big.a, P.MAX_PING_COUNT, "at most MAX_PING_COUNT")
+        T.eq(select(9, P.DecodeHotspot(P.EncodeHotspot(1429, H.serverTime, 0.4, 0.6, Ids(1, 1)))), nil, "none from an older ping")
     end)
 
     T.case("a 3 vs 2 fight shows 3 vs 2: allies count, passers-by and old enemies do not", function()
@@ -815,6 +832,40 @@ return function(T, H)
         local areas = ns.Hotspots:Areas(1434)
         T.eq(#areas, 1, "one fight now")
         T.eq(areas[1].level, 4, "a Great War: the west side held 15 vs 15 for 10 minutes")
+        T.noErrors()
+    end)
+
+    -- One HeadHunter in Stranglethorn who counts 15 vs 15: the ping names 12 enemies and 6 of us
+    local function Counted(ns)
+        local record = ns.Protocol.EncodeHotspot(1434, H.serverTime - 5, 0.4, 0.6, Ids(1, 15), nil, nil,
+            Ids(101, 106), { a = 15, e = 15 })
+        H.Deliver(ns.Protocol.Pack("A", "P", { record }), "Alpha-Firemaw")
+    end
+
+    T.case("Great War: one HeadHunter counting 15 vs 15 is enough, though a ping names 12", function()
+        local ns = H.Boot({ client = "era" })
+        Counted(ns)
+        local area = ns.Hotspots:Areas(1434)[1]
+        T.eq(area.a .. " vs " .. area.e, "15 vs 15", "the counts, not the 6 vs 12 named")
+        for _ = 1, 3 do
+            H.serverTime = H.serverTime + 200
+            Counted(ns)
+        end
+        T.eq(ns.Hotspots:Areas(1434)[1].level, 4, "a Great War after 10 minutes")
+        T.noErrors()
+    end)
+
+    T.case("Great War: a quiet gap starts the 10 minutes again", function()
+        local ns = H.Boot({ client = "era" })
+        Counted(ns)
+        H.serverTime = H.serverTime + 100
+        Counted(ns)
+        T.eq(ns.Hotspots:Areas(1434)[1].level, 3, "15 vs 15 passing through")
+        H.serverTime = H.serverTime + 310
+        T.eq(#ns.Hotspots:Areas(1434), 0, "gone quiet")
+        H.serverTime = H.serverTime + 240
+        Counted(ns)
+        T.eq(ns.Hotspots:Areas(1434)[1].level, 3, "back in the same place: a Warzone, not a Great War")
         T.noErrors()
     end)
 
