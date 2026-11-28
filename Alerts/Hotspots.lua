@@ -22,8 +22,10 @@
 -- players in its zone: no alert and no war (author, 2026-11-28).
 -- How far an alert goes (Reaches): a Skirmish only to its own zone, a Battle or more also
 -- to the zones bordering it, and to the rest of the continent from the level the setting
--- alerts.hotspotContinent names (Great War by default). The map shows a Skirmish only in our
--- zone, a Battle also in the bordering zones, a Warzone or more anywhere (MapFrom).
+-- alerts.hotspotContinent names (Warzone by default; a Battle never, author 2026-11-29: too
+-- far to go for a fight that may be over). The map (MapFrom): a Skirmish only in our zone,
+-- a Battle also in the bordering zones, farther from the level hotspotMapContinent names
+-- (Battle by default).
 --
 -- We count as "in PvP combat" while in combat with enemy players fighting our side
 -- around us (nameplates, target, focus, mouseover, group) in the last FIGHT_RECENT
@@ -97,8 +99,10 @@ Hotspots.GREAT_WAR_SIDE = 15
 Hotspots.GREAT_WAR_HOLD = 600
 -- A fight of both sides below a Skirmish (1 vs 1): a map mark in its own zone only
 Hotspots.SMALL_HEAT = 2
--- alerts.hotspotContinent: the lowest level whose alert reaches the whole continent
-Hotspots.CONTINENT_FROM = { battle = Hotspots.BATTLE, warzone = Hotspots.WARZONE, greatwar = Hotspots.GREAT_WAR }
+-- alerts.hotspotContinent: the lowest level whose alert reaches the whole continent (never a
+-- Battle); hotspotMapContinent: the lowest level whose map mark does
+Hotspots.ALERT_CONTINENT_FROM = { warzone = Hotspots.WARZONE, greatwar = Hotspots.GREAT_WAR }
+Hotspots.MAP_CONTINENT_FROM = { battle = Hotspots.BATTLE, warzone = Hotspots.WARZONE, greatwar = Hotspots.GREAT_WAR }
 -- From this level (Battle) a click on the map's PvP mark is Help (author, 2026-10-08):
 -- never for a Skirmish
 Hotspots.INVITE_LEVEL = Hotspots.BATTLE
@@ -773,13 +777,13 @@ function Hotspots:Spots(zone, now)
     return ZoneSpots(zone, now or ns.Utils.ServerTime(), self.MapTime())
 end
 
--- The lowest level a fight in `zone` shows on our map from `here` (the zone we are in):
--- every fight in our zone (small ones too), a Battle or more in a bordering zone, a
--- Warzone or more anywhere else
+-- The lowest level a fight in `zone` shows on our map from `here` (the zone we are in),
+-- every fight in our zone (small ones too), a Battle or more in a bordering zone, farther
+-- from the level hotspotMapContinent names (author, 2026-11-29); "never": nothing farther
 local function MapFrom(zone, here)
     if zone == here then return 0 end
     if here and ns.Zones.AreNeighbors(zone, here) then return Hotspots.BATTLE end
-    return Hotspots.WARZONE
+    return Hotspots.MAP_CONTINENT_FROM[ns.Database:GetSetting("hotspotMapContinent")] or math.huge
 end
 
 -- PvP areas for the map (HH-046), hottest first: each zone's hottest PerZone() areas
@@ -1015,7 +1019,7 @@ function Hotspots.Reaches(zone, level)
     if distance == "zone" then return true end
     if distance == "adjacent" then return level >= Hotspots.BATTLE end
     if distance ~= "continent" then return false end
-    local from = Hotspots.CONTINENT_FROM[ns.Database:GetSetting("alerts.hotspotContinent")]
+    local from = Hotspots.ALERT_CONTINENT_FROM[ns.Database:GetSetting("alerts.hotspotContinent")]
     return from ~= nil and level >= from
 end
 

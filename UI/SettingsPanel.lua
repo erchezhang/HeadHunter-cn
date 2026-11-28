@@ -1,7 +1,7 @@
 -- HH-063: HeadHunter's page in the game options (Esc > Options > AddOns), instead of
 -- /hh commands. /hh options (or the Options button in the main window) opens it.
 --
--- The page is our own frame with plain widgets (checkboxes, a choice button, -/+
+-- The page is our own frame with plain widgets (checkboxes, a dropdown per choice, -/+
 -- buttons) so it looks and works the same on both clients; only its registration
 -- differs: the Settings API canvas category where it exists (as GudaBags does), else
 -- the older InterfaceOptions panel list.
@@ -17,10 +17,12 @@ local SettingsPanel = ns:RegisterModule("SettingsPanel", {})
 
 local OWNER = "SettingsPanel"
 
--- Two tabs (author, 2026-10-05): General (alerts, HeadHunter Sync, rules) and Display
+-- Tabs (author, 2026-10-05): General (alerts, HeadHunter Sync, rules) and Display; PvP
+-- (author, 2026-11-29): the PvP areas' alerts, map marks and invite whisper
 SettingsPanel.PAGES = {
     { id = "general", label = "SET_TAB_GENERAL" },
     { id = "display", label = "SET_TAB_DISPLAY" },
+    { id = "pvp", label = "SET_TAB_PVP" },
 }
 
 -- kind: "toggle" | "choice" | "number" | "text"; path: Database setting path; tipArgs: the
@@ -35,13 +37,6 @@ SettingsPanel.OPTIONS = {
     { key = "popups", kind = "toggle", path = "alerts.popups", label = "SET_POPUPS", tip = "SET_POPUPS_TIP" },
     { key = "range", kind = "choice", path = "alerts.range", label = "SET_RANGE", tip = "SET_RANGE_TIP",
         choices = { "adjacent", "continent" } },
-    { key = "hotspotContinent", kind = "choice", path = "alerts.hotspotContinent", label = "SET_HOTSPOT_CONTINENT",
-        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" },
-        tipArgs = function() return ns.Hotspots.GREAT_WAR_SIDE, ns.Hotspots.GREAT_WAR_HOLD / 60 end },
-    { key = "whisper", kind = "toggle", path = "alerts.whisperInvite", label = "SET_WHISPER", tip = "SET_WHISPER_TIP" },
-    { key = "whisperText", kind = "text", path = "alerts.whisperText", label = "SET_WHISPER_TEXT", tip = "SET_WHISPER_TEXT_TIP",
-        enabledBy = "whisper", maxBytes = ns.Invites.TEXT_MAX,
-        clean = function(text) return ns.Invites.Clean(text) end, default = function() return L.INVITE_WHISPER end },
     { key = "shame", kind = "toggle", path = "alerts.shame", label = "SET_SHAME", tip = "SET_SHAME_TIP" },
     { key = "glassPopup", kind = "toggle", path = "alerts.glassPopup", label = "SET_GLASS_POPUP", tip = "SET_GLASS_POPUP_TIP" },
     { key = "glassGap", kind = "number", path = "alerts.glassPopupGap", min = 3, max = 15, step = 1, format = "SET_MINUTES",
@@ -58,19 +53,32 @@ SettingsPanel.OPTIONS = {
         label = "SET_SERIAL", tip = "SET_SERIAL_TIP" },
     { section = "SET_SECTION_DISPLAY", page = "display" },
     { key = "mapPins", kind = "toggle", path = "mapPins", label = "SET_MAP", tip = "SET_MAP_TIP" },
-    -- HH-163: the map and the alerts take a zone's hottest 1 to 3 PvP areas
-    { key = "hotspotsPerZone", kind = "number", path = "hotspotsPerZone", min = 1, max = ns.Hotspots.MAX_AREAS, step = 1,
-        format = "SET_AREAS_VALUE", label = "SET_AREAS", tip = "SET_AREAS_TIP" },
-    -- HH-164: how long a PvP area stays on the map after the last fight in it
-    { key = "hotspotMapMinutes", kind = "number", path = "hotspotMapMinutes", min = ns.Hotspots.MAP_MINUTES_MIN,
-        max = ns.Hotspots.MAP_MINUTES_MAX, step = 1, format = "SET_MINUTES", label = "SET_AREA_TIME", tip = "SET_AREA_TIME_TIP" },
     { key = "tooltip", kind = "toggle", path = "tooltip", label = "SET_TOOLTIP", tip = "SET_TOOLTIP_TIP" },
     { key = "organizerMarks", kind = "toggle", path = "organizerMarks", label = "SET_ORGANIZER_MARKS",
         tip = "SET_ORGANIZER_MARKS_TIP" },
     { key = "wantedMarks", kind = "toggle", path = "wantedMarks", label = "SET_WANTED_MARKS", tip = "SET_WANTED_MARKS_TIP" },
     { key = "shameMarks", kind = "toggle", path = "shameMarks", label = "SET_SHAME_MARKS", tip = "SET_SHAME_MARKS_TIP" },
     { key = "minimap", kind = "toggle", path = "minimap.hidden", invert = true, label = "SET_MINIMAP",
-        tip = "SET_MINIMAP_TIP" },}
+        tip = "SET_MINIMAP_TIP" },
+    -- PvP areas: how far their alerts and map marks reach, the map's areas and the invite
+    -- whisper (author, 2026-11-29: a far Battle is marked on the map but not alerted)
+    { section = "SET_SECTION_PVP", page = "pvp" },
+    { key = "hotspotContinent", kind = "choice", path = "alerts.hotspotContinent", label = "SET_HOTSPOT_CONTINENT",
+        tip = "SET_HOTSPOT_CONTINENT_TIP", choices = { "warzone", "greatwar", "never" },
+        tipArgs = function() return ns.Hotspots.GREAT_WAR_SIDE, ns.Hotspots.GREAT_WAR_HOLD / 60 end },
+    { key = "hotspotMapContinent", kind = "choice", path = "hotspotMapContinent", label = "SET_HOTSPOT_MAP_CONTINENT",
+        tip = "SET_HOTSPOT_MAP_CONTINENT_TIP", choices = { "battle", "warzone", "greatwar", "never" } },
+    -- HH-163: the map and the alerts take a zone's hottest 1 to 3 PvP areas
+    { key = "hotspotsPerZone", kind = "number", path = "hotspotsPerZone", min = 1, max = ns.Hotspots.MAX_AREAS, step = 1,
+        format = "SET_AREAS_VALUE", label = "SET_AREAS", tip = "SET_AREAS_TIP" },
+    -- HH-164: how long a PvP area stays on the map after the last fight in it
+    { key = "hotspotMapMinutes", kind = "number", path = "hotspotMapMinutes", min = ns.Hotspots.MAP_MINUTES_MIN,
+        max = ns.Hotspots.MAP_MINUTES_MAX, step = 1, format = "SET_MINUTES", label = "SET_AREA_TIME", tip = "SET_AREA_TIME_TIP" },
+    { key = "whisper", kind = "toggle", path = "alerts.whisperInvite", label = "SET_WHISPER", tip = "SET_WHISPER_TIP" },
+    { key = "whisperText", kind = "text", path = "alerts.whisperText", label = "SET_WHISPER_TEXT", tip = "SET_WHISPER_TEXT_TIP",
+        enabledBy = "whisper", maxBytes = ns.Invites.TEXT_MAX,
+        clean = function(text) return ns.Invites.Clean(text) end, default = function() return L.INVITE_WHISPER end },
+}
 
 -- The page an option or section is on: its section's page
 function SettingsPanel.PageOf(key)
@@ -119,15 +127,6 @@ function SettingsPanel.Set(option, value)
     end
     ns.Database:SetSetting(option.path, value)
     return true
-end
-
--- A choice option's next value (the button cycles)
-function SettingsPanel.NextChoice(option)
-    local current = SettingsPanel.Get(option)
-    for i, choice in ipairs(option.choices) do
-        if choice == current then return option.choices[i % #option.choices + 1] end
-    end
-    return option.choices[1]
 end
 
 -------------------------------------------------
@@ -180,22 +179,26 @@ local function AddToggle(option, y)
     return y - 28
 end
 
+-- A choice as a dropdown (ns.Select: the game's own, like the options of other addons;
+-- author, 2026-11-29), each choice worded by SET_CHOICE_<CHOICE>
 local function AddChoice(option, y)
     local label = Label(host, L[option.label])
     label:SetPoint("TOPLEFT", 26, y - 6)
-    local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
-    button:SetSize(200, 22)
-    button:SetPoint("TOPLEFT", 220, y)
-    button:SetScript("OnClick", function()
-        SettingsPanel.Set(option, SettingsPanel.NextChoice(option))
-        widgets[option.key].refresh()
-    end)
-    button:SetScript("OnEnter", function(self) ShowTip(self, option) end)
-    button:SetScript("OnLeave", HideTip)
-    widgets[option.key] = { refresh = function()
-        button:SetText(L["SET_CHOICE_" .. tostring(SettingsPanel.Get(option)):upper()])
-    end }
-    return y - 30
+    local choices = {}
+    for i, choice in ipairs(option.choices) do
+        choices[i] = { value = choice, label = L["SET_CHOICE_" .. choice:upper()] }
+    end
+    local select = ns.Select.Create(host, { width = SettingsPanel.CHOICE_WIDTH, options = choices,
+        get = function() return SettingsPanel.Get(option) end,
+        set = function(value) SettingsPanel.Set(option, value) end })
+    select:SetPoint("TOPLEFT", 220, y + 2)
+    local dropdown = select.dropdown
+    if dropdown.HookScript then
+        dropdown:HookScript("OnEnter", function(self) ShowTip(self, option) end)
+        dropdown:HookScript("OnLeave", HideTip)
+    end
+    widgets[option.key] = { refresh = function() select:Refresh() end }
+    return y - 32
 end
 
 local function AddNumber(option, y)
@@ -334,6 +337,7 @@ local function CreatePanel()
 end
 
 SettingsPanel.TEXT_WIDTH = 420
+SettingsPanel.CHOICE_WIDTH = 220
 SettingsPanel.TAB_HEIGHT = 28
 SettingsPanel.TAB_BOTTOM = 76     -- the line under the tabs, from the top of the page
 SettingsPanel.TAB_PADDING = 12
