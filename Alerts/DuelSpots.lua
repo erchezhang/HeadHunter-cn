@@ -23,6 +23,11 @@
 -- range (alerts.duelSpots; names as links, a click whispers them) and /hh duelspots.
 -- A spot also needs a duel in the last QUIET seconds: when duels stop for 5 minutes it is
 -- gone (author, 2026-10-06; 3 minutes until 2026-10-10). The map keeps it as it last was until then (MAP_TIME).
+-- On WoW Forever every NPC carries a layer number of its own (Layer.Private), so there a
+-- layer is told by its duelists (author, 2026-11-29): only players of our own layer can
+-- be seen, so HeadHunters who report the same duelist stand on one layer. Those duels
+-- are one layer, named by a letter (SharedLayer); it is ours when one of its duelists is
+-- in sight or the duel was ours (OnOurLayer).
 
 local addonName, ns = ...
 local L = ns.L
@@ -50,7 +55,8 @@ DuelSpots.ICON = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\swords"
 
 -- zone -> layer key -> { duels = { { a, b, t, x, y, sim, mine } }, reporters = { who -> { t, sender, sim, added } } }.
 -- added: when this reporter's new duels arrived (the anti-fake limit). The layer key is
--- the layer number, or UNKNOWN_LAYER when the reporter could not tell.
+-- the layer number, or UNKNOWN_LAYER when the reporter could not tell, or on Forever the
+-- letter of a layer told by its duelists (SharedLayer).
 local spots = {}
 -- "zone:layer" -> the spot as it last was, for the map (MAP_TIME)
 local remembered = {}
@@ -65,6 +71,11 @@ end
 
 local function SpotId(zone, layerKey)
     return zone .. ":" .. tostring(layerKey)
+end
+
+-- A layer told by its duelists: "A" to "Z"
+local function IsLetter(layerKey)
+    return type(layerKey) == "string" and layerKey:match("^%u$") ~= nil
 end
 
 local function Bucket(zone, layerKey)
@@ -113,6 +124,68 @@ local function TakeUnknown(zone, duel)
     return have
 end
 
+-- Whether a bucket has a duel in the WINDOW, with a player of `players` when given
+local function HasDuel(bucket, since, players)
+    for _, duel in ipairs(bucket.duels) do
+        if duel.t >= since and (not players or players[duel.a] or players[duel.b]) then return true end
+    end
+    return false
+end
+
+-- Moves the duels and reporters of layer `from` into layer `into` (one layer after all)
+local function Merge(zone, from, into)
+    local source, target = spots[zone][from], spots[zone][into]
+    for _, duel in ipairs(source.duels) do
+        local have = Known(target, duel)
+        if have then have.mine = have.mine or duel.mine else target.duels[#target.duels + 1] = duel end
+    end
+    for who, reporter in pairs(source.reporters) do
+        local have = target.reporters[who]
+        if not have or reporter.t > have.t then target.reporters[who] = reporter end
+    end
+    spots[zone][from] = nil
+    remembered[SpotId(zone, from)] = nil
+    announced[SpotId(zone, from)] = nil
+end
+
+-- The first letter with no duel in the WINDOW, emptied for a new layer
+local function FreeLetter(zone, since)
+    local layers = spots[zone] or {}
+    for i = 1, 26 do
+        local letter = string.char(64 + i)
+        local bucket = layers[letter]
+        if not bucket or not HasDuel(bucket, since) then
+            layers[letter] = nil
+            remembered[SpotId(zone, letter)] = nil
+            announced[SpotId(zone, letter)] = nil
+            return letter
+        end
+    end
+    return "Z"
+end
+
+-- Where layer numbers are private: the layer of these duels by their players. A layer
+-- with one of them is theirs (several such layers are one, merged into the first);
+-- duels sharing no player with any layer start a new one. Without duels, the layer the
+-- reporter is in.
+function DuelSpots:SharedLayer(zone, who, duels, now)
+    local since, players, found = now - self.WINDOW, {}, {}
+    for _, duel in ipairs(duels or {}) do players[duel.a], players[duel.b] = true, true end
+    for layerKey, bucket in pairs(spots[zone] or {}) do
+        if IsLetter(layerKey) then
+            if next(players) and HasDuel(bucket, since, players) then
+                found[#found + 1] = layerKey
+            elseif not next(players) and bucket.reporters[who] then
+                return layerKey
+            end
+        end
+    end
+    if #found == 0 then return FreeLetter(zone, since) end
+    table.sort(found)
+    for i = 2, #found do Merge(zone, found[i], found[1]) end
+    return found[1]
+end
+
 -- Adds duels seen on mapID and layer by `who` (compact name). sender: the name to
 -- whisper, only for other HeadHunters. duels: { a, b, t } with a and b as
 -- Protocol.NameHash. sim: test data from /hh sim duels, never sent and never whispered.
@@ -126,7 +199,7 @@ end
 function DuelSpots:Add(mapID, layer, who, t, x, y, duels, sender, sim)
     local zone = ns.Zones.ZoneOf(mapID)
     if not zone or not who then return nil end
-    local layerKey = LayerKey(layer)
+    local layerKey = ns.Layer.Private() and self:SharedLayer(zone, who, duels, ns.Utils.ServerTime()) or LayerKey(layer)
     local bucket = Bucket(zone, layerKey)
     local reporter = bucket.reporters[who] or { t = t, added = {} }
     bucket.reporters[who] = reporter
@@ -177,7 +250,7 @@ function DuelSpots:OnDuelSeen(duel)
     local mapID = U.PlayerMapID()
     local _, x, y = ns.Zones.ToZone(mapID, U.PlayerPosition(mapID))
     local t = tonumber(duel.t) or U.ServerTime()
-    local zone, layerKey = self:Add(mapID, ns.Layer:Current(), Me(), t, x, y,
+    local zone, layerKey = self:Add(mapID, ns.Layer:Shared(), Me(), t, x, y,
         { { a = P.NameHash(duel.winner), b = P.NameHash(duel.loser), t = t } })
     if not zone then return nil end
     unsent = true
@@ -193,6 +266,7 @@ local zoneSince = 0
 -- came here, while our layer was still unknown, were on this layer, so they move to it.
 -- Duels heard from others keep their own layer. Returns how many moved.
 function DuelSpots:AdoptLayer(layer, zone)
+    if ns.Layer.Private() then return 0 end
     local unknown = layer and zone and spots[zone] and spots[zone][self.UNKNOWN_LAYER]
     if not unknown then return 0 end
     local me, moved = Me(), {}
@@ -404,9 +478,33 @@ function DuelSpots:InZone(zone)
     return ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) == zone
 end
 
--- True when we are in that zone on that layer now
+-- Whether a duelist of the last QUIET seconds on that zone and layer is in sight now
+-- (Hotspots.SIGHT_UNITS; only players of our layer can be seen), or one of those duels
+-- was ours
+function DuelSpots:DuelistInSight(zone, layerKey, now)
+    local bucket = spots[zone] and spots[zone][layerKey]
+    if not bucket then return false end
+    local U, P = ns.Utils, ns.Protocol
+    local since, names = (now or U.ServerTime()) - self.QUIET, {}
+    for _, duel in ipairs(bucket.duels) do
+        if duel.t >= since then
+            if duel.mine then return true end
+            names[duel.a], names[duel.b] = true, true
+        end
+    end
+    if not next(names) then return false end
+    for _, unit in ipairs(ns.Hotspots.SIGHT_UNITS) do
+        local key = U.UnitIsPlayer(unit) and U.UnitKey(unit)
+        if key and names[P.NameHash(key)] then return true end
+    end
+    return false
+end
+
+-- True when we are in that zone on that layer now: by the numbers, or for a layer told by
+-- its duelists (IsLetter) by one of them in sight
 function DuelSpots:OnOurLayer(zone, layerKey)
     if layerKey == self.UNKNOWN_LAYER then return false end
+    if IsLetter(layerKey) then return self:InZone(zone) and self:DuelistInSight(zone, layerKey) end
     return ns.Layer:Compare(layerKey, zone) == "same"
 end
 
@@ -558,11 +656,13 @@ local function SimName(given)
     return given .. "-" .. tostring(ns.Utils.PlayerRealm())
 end
 
-local function SimDuels(now, count)
-    local P, list, names = ns.Protocol, {}, DuelSpots.SIM_DUELISTS
+-- Made-up duels; `tag` gives the duelists names of their own (a layer of their own where
+-- layers are told by their duelists)
+local function SimDuels(now, count, tag)
+    local P, list, names, suffix = ns.Protocol, {}, DuelSpots.SIM_DUELISTS, tag and tostring(tag) or ""
+    local function Hash(i) return P.NameHash(SimName(names[(i - 1) % #names + 1] .. suffix)) end
     for i = 1, count or DuelSpots.SIM_DUELS do
-        list[i] = { a = P.NameHash(SimName(names[(i - 1) % #names + 1])), b = P.NameHash(SimName(names[i % #names + 1])),
-            t = now - (i - 1) * 45 }
+        list[i] = { a = Hash(i), b = Hash(i + 1), t = now - (i - 1) * 45 }
     end
     return list
 end
@@ -579,19 +679,20 @@ function DuelSpots:Simulate()
     local zone, x, y = ns.Zones.ToZone(mapID, U.PlayerPosition(mapID))
     if not zone or not x then return nil, "zone" end
     local now = U.ServerTime()
-    local layer = ns.Layer:Current()
-    if not layer then return nil, "layer" end
+    local private = ns.Layer.Private()
+    local layer = not private and ns.Layer:Current()
+    if not private and not layer then return nil, "layer" end
     self:ClearSim()
-    local here = self:Add(zone, layer, "sim:here", now, x, y, SimDuels(now), nil, true)
-    if here then self:Evaluate(zone, LayerKey(layer), true) end
+    local here, hereKey = self:Add(zone, layer, "sim:here", now, x, y, SimDuels(now), nil, true)
+    if here then self:Evaluate(zone, hereKey, true) end
     local others = {}
     for _, other in ipairs(self.SIM_OTHERS) do
-        local otherLayer = layer + other.step
         local headhunter = SimName(other.headhunter)
-        self:Add(zone, otherLayer, U.CompactName(headhunter), now, x, y, SimDuels(now, other.duels), headhunter, true)
-        announced[SpotId(zone, otherLayer)] = nil
-        self:Evaluate(zone, otherLayer, true)
-        others[#others + 1] = otherLayer
+        local _, otherKey = self:Add(zone, layer and layer + other.step, U.CompactName(headhunter), now, x, y,
+            SimDuels(now, other.duels, private and other.step), headhunter, true)
+        announced[SpotId(zone, otherKey)] = nil
+        self:Evaluate(zone, otherKey, true)
+        others[#others + 1] = otherKey
     end
     return zone, others
 end
@@ -633,6 +734,16 @@ end
 -- witness.
 DuelSpots.REFRESH = 180
 
+-- Where layers are told by their duelists: the layer of the zone we reported to last
+local function OurLetter(zone)
+    local me, best, bestT = Me(), nil, -1
+    for layerKey, bucket in pairs(spots[zone] or {}) do
+        local mine = IsLetter(layerKey) and bucket.reporters[me]
+        if mine and mine.t > bestT then best, bestT = layerKey, mine.t end
+    end
+    return best
+end
+
 function DuelSpots:Tick()
     if not ns.Guards:IsActive() then return false end
     local U = ns.Utils
@@ -641,11 +752,12 @@ function DuelSpots:Tick()
     if now - lastPing < wait then return false end
     local mapID = U.PlayerMapID()
     local zone = ns.Zones.ZoneOf(mapID)
-    local layer = ns.Layer:Current()
-    local bucket = zone and spots[zone] and spots[zone][LayerKey(layer)]
+    local layer = ns.Layer:Shared()
+    local layerKey = zone and (ns.Layer.Private() and OurLetter(zone) or LayerKey(layer))
+    local bucket = layerKey and spots[zone] and spots[zone][layerKey]
     unsent = false
-    if not bucket or not WeAreThere(zone, LayerKey(layer), now) then return false end
-    self:State(zone, LayerKey(layer), now)
+    if not bucket or not WeAreThere(zone, layerKey, now) then return false end
+    self:State(zone, layerKey, now)
     local duels = {}
     for _, duel in ipairs(bucket.duels) do
         if duel.mine then duels[#duels + 1] = duel end
