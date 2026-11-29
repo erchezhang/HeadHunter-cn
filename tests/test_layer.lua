@@ -75,7 +75,9 @@ return function(T, H)
         _G.NWB_CurrentLayer = nil
 
         local forever = H.Boot({ client = "forever" })
-        H.units.target = NPC(777)
+        T.eq(forever.Layer.FromGUID("Creature-0-21648-0-13345094-116-0000ABCD"), 21648,
+            "Forever: the server field (its zoneUID runs into the millions)")
+        H.units.target = { name = "Defias Thug", isPlayer = false, guid = "Creature-0-777-0-13345094-116-0000ABCD" }
         T.eq(forever.Layer:Shared(), 777, "an older Forever build: shared")
         forever.Layer.isPrivate = nil
         local build = _G.GetBuildInfo
@@ -83,6 +85,16 @@ return function(T, H)
         T.eq(forever.Layer:Current(), 777, "our own number, for ourselves")
         T.eq(forever.Layer:Shared(), nil, "nothing for others to compare with")
         T.eq(forever.Layer:Compare(777, 1429), nil, "nor compared")
+        local changes = 0
+        forever.Events:Register("HH_LAYER_CHANGED", function() changes = changes + 1 end, "t")
+        H.units.nameplate1 = { name = "Defias Thug", isPlayer = false, guid = "Creature-0-888-0-13345094-116-0000ABCD" }
+        H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        T.eq(forever.Layer:Current(), 777, "the first number stays: another NPC only has another number")
+        T.eq(changes, 0, "no layer change for it")
+        H.Fire("GROUP_JOINED")
+        H.units.nameplate1 = nil
+        H.units.target = { name = "Defias Thug", isPlayer = false, guid = "Creature-0-999-0-13345094-116-0000ABCD" }
+        T.eq(forever.Layer:Current(), 999, "a move lets a new number in")
         _G.GetBuildInfo = build
         T.noErrors()
     end)

@@ -1,21 +1,23 @@
 -- Which layer (Era) / shard (Forever) of the zone we are on.
 --
--- The layer is the zoneUID field of NPC and object GUIDs:
+-- The layer is read off NPC and object GUIDs:
 --   Creature-0-<server>-<instance>-<zoneUID>-<npcID>-<spawnUID>
--- as layer addons read it on both clients. A zoneUID of 0 falls back to the
--- instance field.
+-- On Era it is the zoneUID field (a zoneUID of 0 falls back to the instance field); on
+-- Forever it is the server field: Forever's zoneUID runs into the millions and tells
+-- nothing on its own.
 -- Only meaningful inside one zone: readings are tied to the zone they were taken
 -- in and cleared on zone change. Unknown (nil) until an NPC has been seen.
 --
--- Learned from LayerSwap (author, 2026-11-29; its measurements on live Forever):
+-- How a reading is kept (2026-11-29, measured on live Forever):
 --   * a reading stays until something can move us: a zone change, a loading screen, a
 --     group joined or left, Forever's SHARD_TRANSFER (Moved). It never expires by time:
 --     in a PvP fight only players are in sight, and players carry no layer
 --   * the NPCs in view at a move may be of the layer left: not read for STALE_FOR seconds
 --   * pets, totems and guardians carry the layer they were summoned on: never read
 --   * on Era, Nova World Buffs' number (NWB_CurrentLayer) comes first: its users share it
---   * on Forever from game build PRIVATE_BUILD every NPC's number is the player's own, so
---     numbers mean nothing to anyone else (Private): Shared gives none to send there
+--   * on Forever from game build PRIVATE_BUILD every NPC carries a number of its own, so
+--     numbers mean nothing to anyone else (Private): Shared gives none to send there, and the
+--     first number read stays until a move (another NPC would only give another number)
 --
 --   Layer:Current()       -> layerID or nil (ours, to compare with in this session)
 --   Layer:Shared()        -> layerID or nil (one other players can compare: pings, records)
@@ -38,16 +40,19 @@ local stale                    -- { untilAt, guids }: the NPCs in view at the la
 
 local LAYERED_TYPES = { Creature = true, Vehicle = true, GameObject = true, Vignette = true }
 
+local function LayerNumber(field)
+    local n = tonumber(field)
+    if n and n > 0 and n < Layer.MAX_ID then return n end
+    return nil
+end
+
 local function Parse(guid)
     if type(guid) ~= "string" or guid == "" then return nil end
-    local guidType, zero, _, instanceId, zoneUid = strsplit("-", guid)
+    local guidType, zero, server, instanceId, zoneUid = strsplit("-", guid)
     if not LAYERED_TYPES[guidType] or zero ~= "0" then return nil end
-    local layer = tonumber(zoneUid)
-    if not layer or layer < 0 or layer >= Layer.MAX_ID then return nil end
-    if layer > 0 then return layer end
-    local instance = tonumber(instanceId)
-    if instance and instance > 0 and instance < Layer.MAX_ID then return instance end
-    return nil
+    if ns.IsForever then return LayerNumber(server) end
+    if tonumber(zoneUid) == 0 then return LayerNumber(instanceId) end
+    return LayerNumber(zoneUid)
 end
 
 -- pcall: GUIDs can be secret values on the 12.x engine (Forever)
@@ -58,11 +63,13 @@ function Layer.FromGUID(guid)
     return ok and layer or nil
 end
 
--- Fires HH_LAYER_CHANGED(layer, zone) when the reading for this zone is new or differs
+-- Fires HH_LAYER_CHANGED(layer, zone) when the reading for this zone is new or differs;
+-- where the numbers are private a reading held for this zone is kept
 local function Record(layer)
     if not layer then return false end
     local zone = ns.Zones.ZoneOf(ns.Utils.PlayerMapID())
     local old = reading and reading.zone == zone and reading.id
+    if old and Layer.Private() then return true end
     reading = { id = layer, zone = zone, at = ns.Utils.Now() }
     if old ~= layer then ns.Events:Fire("HH_LAYER_CHANGED", layer, zone) end
     return true
