@@ -367,6 +367,11 @@ function Duels:OnHealth(unit)
     if hp and hp <= 1 and key then own.low[key] = true end
 end
 
+-- Our own duel has started and is not over (HH-165: its pet's hits are no PvP)
+function Duels:Dueling()
+    return own ~= nil and own.countdownAt ~= nil
+end
+
 function Duels:OnDuelFinished()
     local duel = own
     own = nil

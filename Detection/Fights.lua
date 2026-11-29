@@ -13,9 +13,12 @@
 --                When combat ends, Blizzard's damage meter lists every hit we took with
 --                isMob (probe 2026-11-29: a hyena true, a Hunter's shots false), readable
 --                only out of combat (SecretWhenInCombat). A player's hit proves the fight;
---                none while a duel of ours ended in that combat. PARTY_KILL proves our
---                killing blow at once.
--- Fires HH_FIGHT_PROVEN(enemyGUID?) on each proof; Alerts/Hotspots.lua pings only then.
+--                none while a duel of ours ended in that combat. Our own attacks and heals
+--                prove nothing there: in the meter's DamageDone and HealingDone isMob is
+--                false on a mob and on ourselves too (probe 2026-11-29). PARTY_KILL proves
+--                our killing blow at once.
+-- Fires HH_FIGHT_PROVEN(enemyGUID?) on each proof, and HH_COMBAT_JUDGED(proven) once a
+-- combat that ended has been judged; Alerts/Hotspots.lua pings only for a proven fight.
 -- Research: docs/research/forever-damage-source.md (website repo).
 
 local addonName, ns = ...
@@ -96,10 +99,21 @@ function Fights:Proven()
     return provenAt ~= nil and ns.Utils.Now() - provenAt <= self.RECENT
 end
 
--- This player hit, or was hit by, a player of the other side within RECENT (Era only)
+-- This player hit, or was hit by, a player of the other side within RECENT: on Era from
+-- the combat log, on Forever only the enemy a proof named
 function Fights:IsProven(guid)
     local at = guid and fighting[guid]
     return at ~= nil and ns.Utils.Now() - at <= self.RECENT
+end
+
+-- A fighter's mark for the wars (WEB-128): true seen hitting the other side; false seen
+-- only by the target rule where a hit would have shown (Era's combat log, or an ally of ours
+-- on Forever, who never counts by the target rule alone); nil when nobody can tell (an
+-- enemy on Forever)
+function Fights:Mark(guid, side)
+    if self:IsProven(guid) then return true end
+    if ns.Features.HasCLEU or side == "ally" then return false end
+    return nil
 end
 
 local function IsDebuff(subevent)
@@ -122,7 +136,7 @@ function Fights:OnCombatLog()
         if (attack or IsDebuff(subevent)) then
             if IsEnemyPlayer(sourceFlags, sourceGUID) then
                 self:Prove(sourceGUID)
-            elseif IsEnemyPet(sourceFlags) then
+            elseif IsEnemyPet(sourceFlags) and not ns.Duels:Dueling() then
                 self:Prove()
             end
         end
@@ -155,13 +169,25 @@ function Fights:MeterHasPlayerHit()
     return false
 end
 
+-- The meter is read at once, while no new combat can hide it, and once more METER_DELAY
+-- later in case it was not complete yet
 function Fights:OnCombatEnd()
     local started = combatStart
     combatStart = nil
-    if ns.Features.HasCLEU or not started then return end
-    if duelAt and duelAt >= started then return end
+    local Events = ns.Events
+    if ns.Features.HasCLEU or not started or (duelAt and duelAt >= started) then
+        Events:Fire("HH_COMBAT_JUDGED", self:Proven())
+        return
+    end
+    if self:MeterHasPlayerHit() then
+        self:Prove()
+        Events:Fire("HH_COMBAT_JUDGED", true)
+        return
+    end
     C_Timer.After(self.METER_DELAY, function()
-        if Fights:MeterHasPlayerHit() then Fights:Prove() end
+        local proven = not ns.Utils.SafeCall(UnitAffectingCombat, "player") and Fights:MeterHasPlayerHit()
+        if proven then Fights:Prove() end
+        Events:Fire("HH_COMBAT_JUDGED", proven and true or Fights:Proven())
     end)
 end
 

@@ -159,6 +159,63 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("Forever: the meter is read at once when combat ends, so a new fight right after loses nothing", function()
+        local ns = H.Boot({ client = "forever" })
+        TargetedInCombat(ns)
+        H.meterTaken = { { isMob = false } }
+        H.inCombat = false
+        H.Fire("PLAYER_REGEN_ENABLED")
+        T.ok(ns.Fights:Proven(), "proven before any delay")
+        H.inCombat = true
+        H.Fire("PLAYER_REGEN_DISABLED")
+        H.Advance(10)
+        T.eq(#Pings(), 1, "the fight was pinged")
+        T.noErrors()
+    end)
+
+    T.case("Forever: our killer is proven in the war, our ally seen only by target is not, other enemies cannot tell", function()
+        local ns = H.Boot({ client = "forever" })
+        local seen
+        ns.Events:Register("HH_PVP_SEEN", function(_, _, fighters) seen = fighters end, "Test")
+        H.units.party1 = { name = "Vieta Theory", isPlayer = true, inCombat = true, inRange = true,
+            faction = "Alliance", guid = "Player-4613-0000000A" }
+        H.units.party1target = { name = "Mend", realm = "Reaper", level = 30, class = "PRIEST", race = "Undead",
+            faction = "Horde", isPlayer = true, guid = "Player-4613-00C0FFEE", inCombat = true }
+        H.units.nameplate2 = H.units.party1target
+        H.units.nameplate2target = H.units.party1
+        TargetedInCombat(ns)
+        T.eq(seen, nil, "held back")
+        ns.DeathReports:Record({ killer = { key = "Grim Reaper", name = "Grim Reaper", guid = GRIM, level = 30 },
+            mapID = 1429, x = 0.5, y = 0.5 }, "deathrecap")
+        local marks, keys = {}, {}
+        for _, fighter in ipairs(seen or {}) do
+            marks[fighter.key] = fighter.proven
+            keys[fighter.key] = true
+        end
+        T.ok(keys["Mend Reaper"], "the other enemy is in the war")
+        T.eq(marks["Vati Guda"], true, "we died: proven")
+        T.eq(marks["Grim Reaper"], true, "our killer")
+        T.eq(marks["Vieta Theory"], false, "our ally, only targeting")
+        T.eq(marks["Mend Reaper"], nil, "another enemy: nobody can tell on Forever")
+        T.noErrors()
+    end)
+
+    T.case("Era: a duel pet's bite proves nothing; the same bite outside a duel does", function()
+        local ns = H.Boot({ client = "era" })
+        local function Bite()
+            H.FireCLEU(1, "SWING_DAMAGE", false, "Pet-0-1", "Wolf", H.FLAGS_HOSTILE_PET, 0,
+                H.units.player.guid, "Vati", 0x511, 0, 40, -1)
+        end
+        ns.Duels:OnDuelRequested("Hunt-Firemaw")
+        ns.Duels:OnOwnDuelStart()
+        Bite()
+        T.ok(not ns.Fights:Proven(), "in our duel")
+        ns.Duels:OnDuelFinished()
+        Bite()
+        T.ok(ns.Fights:Proven(), "no duel: an enemy pet")
+        T.noErrors()
+    end)
+
     T.case("pings say proven with a '!' that older clients skip", function()
         local P = H.Boot({ client = "era" }).Protocol
         local record = P.EncodeHotspot(1429, 1780000000, 0.5, 0.5, { "00ABCDEF" }, nil, nil, { "A0000001" }, { a = 1, e = 1 }, true)

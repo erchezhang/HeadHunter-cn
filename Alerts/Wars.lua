@@ -22,8 +22,8 @@
 --     layers = { layer ids }, kills, honor, deaths (ours in the war),
 --     fighters = { [player key] = { side = "ally" | "enemy", faction?, class?, race?,
 --                  level?, guild?, first, last, proven? } } }
---   proven (HH-165): seen hitting the other side (us, a HeadHunter's proven ping, or on
---   Classic Era any player the combat log saw); once proven, always
+--   proven (HH-165, Fights:Mark): true seen hitting the other side, false seen only by the
+--   target rule, nil when nobody could tell; once true, always
 -- Fighters are the players seen in PvP combat there (HH_PVP_SEEN), with or without the
 -- addon, at most MAX_FIGHTERS. Fires HH_WAR_STARTED(war) and HH_WAR_ENDED(war).
 
@@ -57,7 +57,7 @@ local function Merge(into, fighter, t)
     for _, field in ipairs({ "side", "faction", "class", "race", "guild" }) do
         if fighter[field] ~= nil then into[field] = fighter[field] end
     end
-    if fighter.proven then into.proven = true end
+    if fighter.proven ~= nil then into.proven = into.proven == true or fighter.proven end
     local level = tonumber(fighter.level)
     if level and level > 0 and level > (tonumber(into.level) or 0) then into.level = level end
 end

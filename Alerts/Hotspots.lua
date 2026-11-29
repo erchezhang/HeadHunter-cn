@@ -1457,7 +1457,7 @@ function Hotspots.Snapshot(guids)
         allies[#allies + 1] = Hotspots.ShortId(guid)
         local info = allyInfo[guid]
         if info then
-            info.proven = Fights:IsProven(guid) or nil
+            info.proven = Fights:Mark(guid, "ally")
             seen[#seen + 1] = info
         end
     end
@@ -1470,9 +1470,9 @@ function Hotspots.Snapshot(guids)
             enemies[#enemies + 1] = { name = name, class = record.class, level = record.level }
         end
         if record and record.key then
-            seen[#seen + 1] = { key = record.key, side = "enemy", class = record.class, race = record.race,
+            seen[#seen + 1] = { key = record.key, guid = guid, side = "enemy", class = record.class, race = record.race,
                 level = record.level, guild = record.guild, faction = record.faction,
-                proven = Fights:IsProven(guid) or nil }
+                proven = Fights:Mark(guid, "enemy") }
         end
     end
     local mapID = U.PlayerMapID()
@@ -1503,12 +1503,16 @@ function Hotspots.Record(snapshot)
 end
 
 -- HH-165: a proof (Detection/Fights.lua). An enemy it names fights; the fight held back
--- in this combat is recorded now (on Forever when combat ended)
+-- in this combat is recorded now (on Forever when combat ended), that enemy proven in it
 function Hotspots:OnFightProven(enemyGUID)
     if enemyGUID then fightingEnemies[enemyGUID] = ns.Utils.Now() end
     local snapshot = pending
     pending = nil
-    if snapshot and ns.Utils.ServerTime() - snapshot.t <= self.WINDOW then Hotspots.Record(snapshot) end
+    if not snapshot or ns.Utils.ServerTime() - snapshot.t > self.WINDOW then return end
+    for _, entry in ipairs(snapshot.seen) do
+        if enemyGUID and entry.guid == enemyGUID then entry.proven = true end
+    end
+    Hotspots.Record(snapshot)
 end
 
 function Hotspots:OnPeerPing(record, sender)
@@ -1562,7 +1566,9 @@ ns.Events:Register("HH_INITIALIZED", function()
         if zone then ScheduleDeathCheck(zone) end
     end, OWNER)
     ns.Events:Register("HH_FIGHT_PROVEN", function(_, enemyGUID) Hotspots:OnFightProven(enemyGUID) end, OWNER)
-    ns.Events:Register("PLAYER_REGEN_DISABLED", function() pending = nil end, OWNER)
+    ns.Events:Register("HH_COMBAT_JUDGED", function(_, proven)
+        if not proven then pending = nil end
+    end, OWNER)
     Ticker()
 end, OWNER)
 
