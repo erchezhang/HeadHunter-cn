@@ -167,7 +167,7 @@ function Posse:Join(entry, report)
         ns:Print(string.format(L.POSSE_JOINED, name, zone))
     end
     local now = U.ServerTime()
-    local myLayer = ns.Layer:Current()
+    local myLayer = ns.Layer:Shared()
     local myRank = ns.Marks:RankIndex()
     AddMember(entry.id, U.UnitKey("player") or "me", now, U.PlayerMapID(), true, myLayer, myRank)
     Broadcast(entry.id, U.PlayerMapID(), now, myLayer, myRank)
@@ -207,7 +207,7 @@ function Posse:Refresh(entry, report)
     local U = ns.Utils
     Guide(report)
     local now = U.ServerTime()
-    local myLayer = ns.Layer:Current()
+    local myLayer = ns.Layer:Shared()
     local myRank = ns.Marks:RankIndex()
     AddMember(entry.id, U.UnitKey("player") or "me", now, U.PlayerMapID(), true, myLayer, myRank)
     if self:Full(entry.id) then return end

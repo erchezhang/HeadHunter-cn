@@ -178,7 +178,7 @@ function Simulator:Send(args)
             killer = { key = key, name = key, level = level, class = class, race = race },
             assists = {},
             mapID = mapID, x = x, y = y,
-            layer = not options.mapID and ns.Layer:Current() or nil, -- layers compare within one zone
+            layer = not options.mapID and ns.Layer:Shared() or nil, -- layers compare within one zone
             confidence = "sim",
             shared = true, -- sent to other HeadHunters, so login catch-up may pass it on
         }

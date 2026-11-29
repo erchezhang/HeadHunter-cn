@@ -35,14 +35,16 @@ Layer.STALE_FOR = 10
 Layer.PRIVATE_BUILD = 71037
 Layer.SCAN_UNITS = { "target", "mouseover", "focus", "softenemy", "softfriend", "softinteract" }
 
-local reading                  -- { id, zone, at }
-local stale                    -- { untilAt, guids }: the NPCs in view at the last move
+-- reading: { id, zone, at }, our layer as last read. stale: { untilAt, guids }, the units
+-- in view at the last move
+local reading, stale
 
 local LAYERED_TYPES = { Creature = true, Vehicle = true, GameObject = true, Vignette = true }
 
-local function LayerNumber(field)
-    local n = tonumber(field)
-    if n and n > 0 and n < Layer.MAX_ID then return n end
+-- A layer number: a whole number from 1 to below MAX_ID, else nil
+local function LayerNumber(value)
+    local n = tonumber(value)
+    if n and n > 0 and n == math.floor(n) and n < Layer.MAX_ID then return n end
     return nil
 end
 
@@ -87,9 +89,7 @@ end
 -- Nova World Buffs' layer number on Era, when it knows one
 local function NovaLayer()
     if ns.IsForever then return nil end
-    local n = tonumber(rawget(_G, "NWB_CurrentLayer"))
-    if n and n > 0 and n == math.floor(n) and n < Layer.MAX_ID then return n end
-    return nil
+    return LayerNumber(rawget(_G, "NWB_CurrentLayer"))
 end
 
 -- Read one unit: NPCs only (player GUIDs carry no layer), never a player's pet, totem or
@@ -138,19 +138,17 @@ function Layer:Shared()
     return self:Current()
 end
 
-function Layer:Clear()
-    reading = nil
-end
-
--- Something may have moved us to another layer: the reading is forgotten, and the NPCs in
--- view now are not read for STALE_FOR seconds
+-- Something may have moved us to another layer or zone: the reading is forgotten, and the
+-- units in view now (SCAN_UNITS and nameplates) are not read for STALE_FOR seconds
 function Layer:Moved()
     reading = nil
     local U, guids = ns.Utils, {}
-    for i = 1, 40 do
-        local guid = U.AccessibleString(U.UnitGUID("nameplate" .. i))
+    local function Remember(unit)
+        local guid = U.AccessibleString(U.UnitGUID(unit))
         if guid then guids[guid] = true end
     end
+    for _, unit in ipairs(self.SCAN_UNITS) do Remember(unit) end
+    for i = 1, 40 do Remember("nameplate" .. i) end
     stale = { untilAt = U.Now() + Layer.STALE_FOR, guids = guids }
 end
 
@@ -175,8 +173,7 @@ ns.Events:Register("HH_INITIALIZED", function()
     Events:Register("NAME_PLATE_UNIT_ADDED", function(_, unit) Layer:ObserveUnit(unit) end, OWNER)
     Events:Register("PLAYER_TARGET_CHANGED", function() Layer:ObserveUnit("target") end, OWNER)
     Events:Register("UPDATE_MOUSEOVER_UNIT", function() Layer:ObserveUnit("mouseover") end, OWNER)
-    Events:Register("ZONE_CHANGED_NEW_AREA", function() Layer:Clear() end, OWNER)
-    for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_JOINED", "GROUP_LEFT" }) do
+    for _, event in ipairs({ "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GROUP_JOINED", "GROUP_LEFT" }) do
         Events:Register(event, function() Layer:Moved() end, OWNER)
     end
     if ns.IsForever then Events:Register("SHARD_TRANSFER", function() Layer:Moved() end, OWNER) end

@@ -210,7 +210,7 @@ return function(T, H)
         T.ok(pins[1].clickable, "Shift-click Help on the zone map")
         near(pins[2].x, 0.8, "the Skirmish at its fight")
         T.ok(pins[1].id ~= pins[2].id, "each its own mark")
-        T.eq(ns.Hotspots:Help(1417, "Skirmish", true, pins[2].area), "waypoint", "Help from a mark")
+        T.eq(ns.Hotspots:Help(1417, "Skirmish", pins[2].area), "waypoint", "Help from a mark")
         near(H.waypoints[#H.waypoints].x, 0.8, "the way to that area's fight")
 
         H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }

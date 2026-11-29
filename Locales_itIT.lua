@@ -216,7 +216,7 @@ local IT = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300Zona PvP|r · |cffff9933%s|r a %s",
-    HOTSPOT_YOUR_LAYER = "Il tuo livello",
+    HOTSPOT_YOUR_LAYER = "Il tuo layer",
     HOTSPOT_CLICK_WHISPER = "|cff00ff00Clic: sussurra a un HeadHunter lì per un invito di gruppo|r",
     HOTSPOT_CTRL_WAY = "|cff00ff00Ctrl-clic: la strada per il combattimento|r",
     MAP_PVP = "PVP",

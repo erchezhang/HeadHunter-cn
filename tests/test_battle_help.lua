@@ -178,7 +178,7 @@ return function(T, H)
         H.serverTime = H.serverTime + 180
         local lines = table.concat(ns.MapMarkers:PinsFor(1429)[1].lines, "\n")
         T.ok(lines:find("Click: whisper", 1, true) ~= nil, "the mark still offers the whisper after 3 minutes")
-        ns.Hotspots:Help(1429, "Battle", true)
+        ns.Hotspots:MapInvite(1429)
         T.eq(H.whispers[1] and H.whispers[1].target, "Alpha", "a whisper opened to them")
         ns.Hotspots:Help(1429, "Battle")
         T.eq(#H.chatSent, 0, "the popup sends none: their fight is over")
@@ -200,6 +200,7 @@ return function(T, H)
         T.ok(not Lines():find("Layer", 1, true), "Forever's private numbers: no layer line")
         H.units.nameplate3 = { name = "Alpha", realm = "Hunter", isPlayer = true, faction = "Alliance",
             guid = "Player-4613-00A1A1A1" }
+        H.clock = H.clock + 0.02
         T.ok(Lines():find("Your layer", 1, true) ~= nil, "a player of the fight in sight: our layer")
         T.ok(not Lines():find("Click: whisper", 1, true), "and no whisper to the HeadHunter we can see")
         T.ok(Lines():find("Ctrl-click: the way to the fight", 1, true) ~= nil, "the way still")
@@ -271,7 +272,7 @@ return function(T, H)
         local pin = ns.MapMarkers:PinsFor(1417)[1]
         local text = table.concat(pin.lines, "\n")
         T.ok(text:find("Click: whisper", 1, true) ~= nil, "the map can still open a whisper")
-        ns.Hotspots:Help(1417, "Battle", true)
+        ns.Hotspots:MapInvite(1417)
         T.eq(#H.chatSent, 1, "from the map: nothing sent")
         T.eq(H.whispers[1].target, "Alpha", "a whisper opened to the fighter, asked or not")
         T.ok(H.whispers[1].text:find("invite", 1, true) ~= nil, "asking for an invite, for the player to send")

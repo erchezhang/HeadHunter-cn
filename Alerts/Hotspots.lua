@@ -743,7 +743,7 @@ local function Burning(zone, area, now)
     local a, e = NowOf(area, now)
     local spot = { zone = zone, id = area.id, level = area.level, heat = area.heat, a = a, e = e,
         d = area.d, x = area.x or entry.x, y = area.y or entry.y, t = area.t, small = small or nil,
-        layers = AreaLayers(area, now) }
+        layers = not ns.Layer.Private() and AreaLayers(area, now) or nil }
     entry.spot = spot
     return spot
 end
@@ -916,16 +916,14 @@ end
 -- message, never chat). One whisper asks a fighter there for a group invite, like the
 -- posse (alerts.whisperInvite): from any zone, or inside the zone when they are on
 -- another layer, and each HeadHunter at most once an hour (HH-145, Alerts/Invites.lua).
--- Runs inside the popup click, which allows the whisper. fromMap (a shift-click on the
--- map mark, author 2026-10-16): the whisper is only opened for the player to send, to
--- the newest fighter there, without the hourly limit. HH-163: areaId is the area of the
--- popup or the map mark: the way to that fight and a fighter there; without it, the zone.
--- No note while we fight there ourselves (a popup clicked once we had joined the fight).
--- The map's mark does the parts on their own (author, 2026-11-29): Ctrl-click Way, a click
--- on its zone's map MapInvite.
-function Hotspots:Help(zone, title, fromMap, areaId)
+-- Runs inside the popup click, which allows the whisper. HH-163: areaId is the area of the
+-- popup: the way to that fight and a fighter there; without it, the zone. No note while
+-- we fight there ourselves (a popup clicked once we had joined the fight). The map's mark
+-- does the parts on their own (author, 2026-11-29): Ctrl-click Way, a click on its zone's
+-- map MapInvite.
+function Hotspots:Help(zone, title, areaId)
     local how = self:Way(zone, title, areaId)
-    self:AskInvite(zone, areaId, fromMap)
+    self:AskInvite(zone, areaId)
     return how
 end
 
@@ -948,8 +946,9 @@ function Hotspots:Way(zone, title, areaId)
     return how
 end
 
--- The invite whisper of Help: sent from the popup, only opened from the map (fromMap);
--- returns the InviteState
+-- The invite whisper: sent from the popup; from the map (fromMap, author 2026-10-16) only
+-- opened for the player to send, to the newest fighter there, without the hourly limit.
+-- Returns the InviteState
 function Hotspots:AskInvite(zone, areaId, fromMap)
     local U = ns.Utils
     local state, target = self:InviteState(zone, nil, fromMap, areaId)
@@ -982,28 +981,22 @@ local function IsStillFighting(fighter, now, recent)
     return age >= -recent and age <= recent
 end
 
--- Whether a fighter in the zone we are in may be on another layer: not in sight (`seen`,
--- Hotspots.SeenIds), and not on our layer by the numbers. A layer nobody knows is no
--- reason to keep the whisper from the player (author, 2026-11-29)
-local function MaybeElsewhere(fighter, zone, seen)
-    if fighter.id and seen[fighter.id] then return false end
-    return ns.Layer:Compare(fighter.layer, zone) ~= "same"
-end
-
 -- The newest other fighter who is still fighting (IsStillFighting: INVITE_RECENT, or
 -- INVITE_MAP_RECENT with noLimit), can be whispered and was not asked for an invite in
 -- the last hour (any, with noLimit); also the seconds until the first of the ones we asked
 -- is free again. With a zone: inside it only fighters who may be on another layer
--- (MaybeElsewhere; from another zone any fighter can invite).
+-- (none while one of the fight's players is in sight, InSight; not on our layer by the
+-- numbers, and a layer nobody knows is no reason to keep the whisper from the player,
+-- author 2026-11-29); from another zone any fighter can invite.
 function Hotspots.InviteTarget(data, me, zone, now, noLimit)
     now = now or ns.Utils.ServerTime()
     local here = zone and ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) == zone
-    local seen = here and Hotspots.SeenIds() or nil
+    if here and Hotspots.InSight(zone, data) then return nil end
     local recent = noLimit and Hotspots.INVITE_MAP_RECENT or Hotspots.INVITE_RECENT
     local best, left
     for who, fighter in pairs(data.fighters) do
         if who ~= me and fighter.sender and IsStillFighting(fighter, now, recent)
-                and (not here or MaybeElsewhere(fighter, zone, seen)) then
+                and (not here or ns.Layer:Compare(fighter.layer, zone) ~= "same") then
             local wait = not noLimit and ns.Invites:Left(fighter.sender, now)
             if wait then
                 left = math.min(left or wait, wait)
@@ -1110,7 +1103,7 @@ local function AlertArea(zone, area, now, me)
             text = line,
             accept = L.HOTSPOT_HELP,
             decline = L.HOTSPOT_IGNORE,
-            onAccept = function() Hotspots:Help(zone, title, nil, areaId) end,
+            onAccept = function() Hotspots:Help(zone, title, areaId) end,
             onDecline = function() Hotspots:IgnoreArea(zone, areaId) end,
         }
     end
@@ -1187,20 +1180,28 @@ for i = 1, 4 do SCAN_UNITS[#SCAN_UNITS + 1] = "party" .. i end
 for i = 1, 4 do SCAN_UNITS[#SCAN_UNITS + 1] = "party" .. i .. "target" end
 for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "raid" .. i end
 for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "raid" .. i .. "target" end
+for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "nameplate" .. i end
 
+-- The units in sight: what we target, focus and point at, and every nameplate
 local SIGHT_UNITS = { "target", "focus", "mouseover" }
 for i = 1, 40 do SIGHT_UNITS[#SIGHT_UNITS + 1] = "nameplate" .. i end
+Hotspots.SIGHT_UNITS = SIGHT_UNITS
 
 -- Short ids of the players in sight now (target, focus, mouseover, nameplates; never us).
 -- Only players on our own layer can be seen, so a fight with one of them in sight is on
--- our layer (author, 2026-11-29: Forever's layer numbers are each player's own)
+-- our layer (author, 2026-11-29: Forever's layer numbers are each player's own). Read once
+-- per frame: a map redraw asks for every mark
+local seenIds, seenAt
 function Hotspots.SeenIds()
     local U = ns.Utils
+    local now = U.Now()
+    if seenIds and seenAt == now then return seenIds end
     local me, seen = U.UnitGUID("player"), {}
     for _, unit in ipairs(SIGHT_UNITS) do
         local guid = U.UnitIsPlayer(unit) and U.UnitGUID(unit)
         if guid and guid ~= me then seen[Hotspots.ShortId(guid)] = true end
     end
+    seenIds, seenAt = seen, now
     return seen
 end
 
@@ -1216,7 +1217,6 @@ function Hotspots.InSight(zone, data)
     end
     return false
 end
-for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "nameplate" .. i end
 
 local fightingEnemies, fightingAllies = {}, {} -- guid -> Now() last seen in combat
 local engagedAt                                -- Now() an enemy was last engaged with us or our group
@@ -1428,6 +1428,7 @@ end
 function Hotspots:OnPeerPing(record, sender)
     local mapID, t, x, y, ids, enemies, layer, allies, counts = ns.Protocol.DecodeHotspot(record)
     if not mapID then return end
+    if ns.Layer.Private() then layer = nil end
     local now = ns.Utils.ServerTime()
     if t > now + self.MAX_SKEW or now - t > self.WINDOW then return end
     local place

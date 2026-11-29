@@ -215,7 +215,7 @@ local FR = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300Zone JcJ|r · |cffff9933%s|r à %s",
-    HOTSPOT_YOUR_LAYER = "Ta couche",
+    HOTSPOT_YOUR_LAYER = "Votre couche",
     HOTSPOT_CLICK_WHISPER = "|cff00ff00Clic : chuchoter à un HeadHunter là-bas pour une invitation de groupe|r",
     HOTSPOT_CTRL_WAY = "|cff00ff00Ctrl-clic : le chemin vers le combat|r",
     MAP_PVP = "JcJ",
