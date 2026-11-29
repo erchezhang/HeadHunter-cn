@@ -31,7 +31,8 @@
 --                 (author 2026-09-23; group size is judged next to the levels)
 --               Serial Killer: 5+ distinct victims in separate engagements
 --                 (kills <= 60 s apart are one engagement) within the serial window
---               Gunslinger: 3+ kills and more than half of them fair one-on-one
+--               Gunslinger: 3+ kills and more than half of them fair one-on-one; one
+--                 victim's fair kills count once per REPEAT_WINDOW (camping is not respect)
 --               Giant Slayer: 2+ one-on-one kills of higher-level victims
 --
 -- Everything is derived from the report set, so the result does not depend on the
@@ -92,6 +93,23 @@ function Engine.EnemyId(enemy)
     if enemy.key then return enemy.key end
     if enemy.guid then return "guid:" .. enemy.guid end
     return nil
+end
+
+-- Which kills count as fair toward Gunslinger: a fair one-on-one kill, at most once per
+-- victim per REPEAT_WINDOW, so camping one victim never earns the respect badge. The
+-- website's WantedEvaluator::fairKills has the same rule. Expects the kills in time order.
+function Engine.FairKills(kills)
+    local fair, lastFairByVictim = {}, {}
+    for i, kill in ipairs(kills) do
+        local isFair = ns.Classify.IsFair(kill.class, kill.group)
+        if isFair and kill.victim then
+            local last = lastFairByVictim[kill.victim]
+            isFair = not last or kill.t - last >= Engine.REPEAT_WINDOW
+            if isFair then lastFairByVictim[kill.victim] = kill.t end
+        end
+        fair[i] = isFair
+    end
+    return fair
 end
 
 -- A bully kill at time t still counts at `now` (HH-160: within BULLY_WINDOW)
@@ -235,6 +253,7 @@ function Engine.Evaluate(kills, now, opts, catches)
     for i, t in ipairs(catches or {}) do catchTimes[i] = t end
     table.sort(catchTimes)
     local wantedVictims = math.min(Engine.WANTED_VICTIMS, wantedKills)
+    local fairKills = Engine.FairKills(kills)
 
     local counted, byVictim = {}, {}
     for i, kill in ipairs(kills) do
@@ -308,7 +327,7 @@ function Engine.Evaluate(kills, now, opts, catches)
         end
         if kill.group == "gang" then gang = gang + 1 end
         if kill.group == "duo" then duo = duo + 1 end
-        if ns.Classify.IsFair(kill.class, kill.group) then fair = fair + 1 end
+        if fairKills[i] then fair = fair + 1 end
         if ns.Classify.IsGiant(kill.class, kill.group) then giant = giant + 1 end
 
         windowSum = windowSum + counted[i]

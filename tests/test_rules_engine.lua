@@ -316,6 +316,18 @@ return function(T, H)
         T.eq(e.badges.gunslinger, true, "gunslinger")
         T.eq(e.badges.coward, nil, "not coward")
 
+        -- Gunslinger: camping one victim counts once an hour
+        e = Compute({
+            Report(0, "A", { killerLevel = 40 }), Report(2, "A", { killerLevel = 40 }),
+            Report(4, "A", { killerLevel = 40 }),
+        }, 5)
+        T.eq(e.badges.gunslinger, nil, "camping is not respect")
+        e = Compute({
+            Report(0, "A", { killerLevel = 40 }), Report(60, "A", { killerLevel = 40 }),
+            Report(120, "A", { killerLevel = 40 }),
+        }, 121)
+        T.eq(e.badges.gunslinger, true, "an hour apart counts again")
+
         -- Giant Slayer: 2 kills of higher-level victims
         e = Compute({ Report(0, "A", { killerLevel = 30 }), Report(10, "B", { killerLevel = 30 }) }, 11)
         T.eq(e.badges.giantslayer, true, "giant slayer")

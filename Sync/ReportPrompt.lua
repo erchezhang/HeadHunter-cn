@@ -63,7 +63,7 @@ function ReportPrompt:Show()
     if not report then return end
     local DR = ns.DeathReports
     local text = string.format(L.REPORT_PROMPT, DR.DisplayName(report.killer),
-        ns.Classify.ReportLabel(report))
+        ns.Classify.ReportLabel(report, ns.DeathReports:Mine()))
     if #pending > 1 then
         text = text .. "\n" .. string.format(L.REPORT_MORE, #pending - 1)
     end

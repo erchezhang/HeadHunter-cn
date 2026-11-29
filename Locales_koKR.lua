@@ -40,7 +40,8 @@ local KR = {
 
     -- Kill kinds, ranks and badges
     KILL_COWARD = "|cffff8000양학 킬|r",
-    KILL_FAIR = "|cff40ff40공정한 싸움|r",
+    KILL_FAIR = "비슷한 레벨",
+    KILL_CAMPED = "|cffff4040시체 캠핑|r (%d회 사망 / %d분)",
     KILL_GIANT = "|cff40c0ff언더독 승리|r",
     KILL_NORMAL = "레벨 차이",
     KILL_UNKNOWN = "레벨 알 수 없음",

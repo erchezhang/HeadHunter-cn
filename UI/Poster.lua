@@ -89,14 +89,19 @@ function Poster.Content(id, now)
     if kill then
         c.lastKill = string.format(L.TIP_LAST_KILL, U.Ago(math.max(0, now - kill.t)), U.MapName(kill.mapID) or L.UNKNOWN_ZONE)
     end
-    local kills = KillsOf(entry.id, Poster.RECENT)
+    local allKills = KillsOf(entry.id)
+    local allReports = {}
+    for i, item in ipairs(allKills) do allReports[i] = item.report end
+    local kills = {}
+    for i = 1, math.min(Poster.RECENT, #allKills) do kills[i] = allKills[i] end
     for _, item in ipairs(kills) do
         local report = item.report
         local attackers = ns.Classify.Attackers(report)
         local kind = ns.Classify.Enemy(item.enemy.level, report.victim and report.victim.level, attackers)
+        local camped = ns.Classify.CampedText(ns.Classify.Camped(report, entry.id, allReports))
         c.recent[#c.recent + 1] = string.format(L.POSTER_KILL, U.Ago(math.max(0, now - report.t)),
             U.DisplayName(report.victim and report.victim.key) or "?", U.MapName(report.mapID) or L.UNKNOWN_ZONE,
-            ns.Classify.Label(kind, attackers, ns.Classify.Helpers(report)))
+            ns.Classify.Label(kind, attackers, ns.Classify.Helpers(report), camped))
     end
     -- Join needs a kill to go to (and WANTED status); not twice; and our level must be
     -- in the outlaw's window (HH-047, as the popup): out of it the button says so, greyed

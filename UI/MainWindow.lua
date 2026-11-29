@@ -506,7 +506,7 @@ local function DeathRows(now)
         if type(report) == "table" and type(report.killer) == "table" then
             local id = ns.RulesEngine.EnemyId(report.killer)
             local zone = ns.Utils.MapName(report.mapID) or L.UNKNOWN_ZONE
-            local kind = ns.Classify.ReportLabel(report)
+            local kind = ns.Classify.ReportLabel(report, deaths)
             local plain = ns.DeathReports.DisplayName(report.killer)
             local name = Named(plain, report.killer)
             -- This death first, then what we know about the killer overall

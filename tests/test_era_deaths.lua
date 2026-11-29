@@ -166,4 +166,60 @@ return function(T, H)
         H.Fire("PLAYER_DEAD")
         T.eq(#ns.db.deaths, 1, "second death is PvE")
     end)
+
+    local MEND = "Player-4-CCCC"
+
+    local function Heal(targetGUID, targetName)
+        H.FireCLEU(1, "SPELL_HEAL", false, MEND, "Mend-Stonespine", H.FLAGS_HOSTILE_PLAYER, 0,
+            targetGUID, targetName, H.FLAGS_HOSTILE_PLAYER, 0, 2061, "Flash Heal", 2, 500, 0, 0, false)
+    end
+
+    local function Aura(destGUID, destName, destFlags, auraType)
+        H.FireCLEU(1, "SPELL_AURA_APPLIED", false, MEND, "Mend-Stonespine", H.FLAGS_HOSTILE_PLAYER, 0,
+            destGUID, destName, destFlags, 0, 10890, "Psychic Scream", 32, auraType)
+    end
+
+    T.case("a healer of the killer is an assist: 2 vs 1, not a fair fight", function()
+        local ns = Setup()
+        H.guidInfo[MEND] = { class = "PRIEST", race = "Undead", sex = 2, name = "Mend", realm = "Stonespine" }
+        Heal(GANK, "Gank-Stonespine")
+        Swing(GANK, "Gank-Stonespine", H.FLAGS_HOSTILE_PLAYER, 300, 10)
+        H.Fire("PLAYER_DEAD")
+        local report = ns.db.deaths[1]
+        T.eq(report.killer.key, "Gank-Stonespine", "the damage dealer is the killer")
+        T.eq(#report.assists, 1, "the healer assists")
+        T.eq(report.assists[1].key, "Mend-Stonespine", "healer")
+    end)
+
+    T.case("a debuff on us makes an assist; a buff on an attacker too", function()
+        local ns = Setup()
+        Aura(ME, "Vati", 0x511, "DEBUFF")
+        Swing(GANK, "Gank-Stonespine", H.FLAGS_HOSTILE_PLAYER, 300, 10)
+        H.Fire("PLAYER_DEAD")
+        T.eq(#ns.db.deaths[1].assists, 1, "the fear counts")
+
+        H.serverTime = H.serverTime + 60
+        Aura(GANK, "Gank-Stonespine", H.FLAGS_HOSTILE_PLAYER, "BUFF")
+        Swing(GANK, "Gank-Stonespine", H.FLAGS_HOSTILE_PLAYER, 300, 10)
+        H.Fire("PLAYER_DEAD")
+        T.eq(#ns.db.deaths[2].assists, 1, "the buff counts")
+    end)
+
+    T.case("help outside the window, or for someone not in the fight, does not count", function()
+        local ns = Setup()
+        Heal(GANK, "Gank-Stonespine")
+        H.clock = H.clock + 20
+        Heal(STAB, "Stab-Stonespine")
+        Swing(GANK, "Gank-Stonespine", H.FLAGS_HOSTILE_PLAYER, 300, 10)
+        H.Fire("PLAYER_DEAD")
+        T.eq(#ns.db.deaths[1].assists, 0, "alone")
+    end)
+
+    T.case("a debuff alone with a mob kill is not a PvP death", function()
+        local ns = Setup()
+        Aura(ME, "Vati", 0x511, "DEBUFF")
+        Swing(MOB, "Defias Thug", H.FLAGS_HOSTILE_NPC, 200, 10)
+        H.Fire("PLAYER_DEAD")
+        T.eq(#ns.db.deaths, 0, "PvE")
+    end)
 end

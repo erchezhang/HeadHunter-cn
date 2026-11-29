@@ -33,7 +33,7 @@ Badges show *how* someone kills, not only how much:
 - **Duo**: killed a lone player together with one other enemy (2 vs 1).
 - **Gang**: killed a lone player in a group of 3 or more.
 - **Serial Killer**: 5 different victims in separate fights within a short time.
-- **Gunslinger**: most kills were fair, one on one, at a similar level.
+- **Gunslinger**: most kills were one on one at a similar level; camping one victim counts once an hour.
 - **Underdog**: killed higher level players alone.
 
 If your own group was in the fight, the kill shows as a **group fight** (for example 4 vs 3) and gives no Duo or Gang badge. It still counts toward WANTED.

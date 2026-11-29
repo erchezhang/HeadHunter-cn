@@ -50,7 +50,7 @@ return function(T, H)
         T.ok(C.IsFair("fair", nil) and not C.IsFair("fair", "duo"), "with help: not fair")
         T.ok(not C.IsGiant("giant", "gang"), "with help: no giant slaying")
 
-        T.eq(C.ReportLabel(Report(0)), "|cff40ff40Fair fight|r", "1 vs 1")
+        T.eq(C.ReportLabel(Report(0)), "Even levels", "1 vs 1: only the levels, no fairness claim")
         T.eq(C.ReportLabel(Report(1)), "|cffcc66ffDuo|r (2 vs 1)", "same level 2 vs 1: only the group")
         T.eq(C.ReportLabel(Report(2)), "|cffcc66ffPack|r (3 vs 1)", "same level 3 vs 1")
         T.eq(C.ReportLabel(Report(1, 60, 20)), "|cffff8000Bully kill|r · |cffcc66ffDuo|r (2 vs 1)", "lowbie + duo")
@@ -78,5 +78,36 @@ return function(T, H)
             "Underdog is 1 vs 1 only (HH-143)")
         T.eq(C.ReportLabel(Report(1, 0, 30, 23)), "|cffcc66ffDuo|r (2 vs 1)", "no Underdog with help")
         T.eq(C.ReportLabel(Report(0, 0, 30, 23)), "|cff40c0ffUnderdog win|r", "1 vs 1: Underdog")
+    end)
+
+    T.case("camped: a repeat death to the same enemy within 10 minutes of the one before", function()
+        local C = H.Boot({ client = "era" }).Classify
+        local function Death(minutes, killer, victim, assist)
+            local t = 1790000000 + minutes * 60
+            return { id = (victim or "Me-Firemaw") .. ":" .. t, t = t,
+                victim = { key = victim or "Me-Firemaw", level = 60 },
+                killer = { key = killer or "Camp-Stonespine", level = 60 },
+                assists = assist and { { key = assist, level = 60 } } or {} }
+        end
+        local deaths = { Death(0), Death(4), Death(10), Death(25), Death(26, "Other-Stonespine") }
+
+        T.eq(C.ReportLabel(deaths[1], deaths), "Even levels", "the first death is not camped")
+        T.eq(C.ReportLabel(deaths[2], deaths), "Even levels · |cffff4040Camped|r (2 deaths in 4 min)", "2nd")
+        T.eq(C.ReportLabel(deaths[3], deaths), "Even levels · |cffff4040Camped|r (3 deaths in 10 min)",
+            "each death within 10 minutes of the one before")
+        T.eq(C.ReportLabel(deaths[4], deaths), "Even levels", "15 minutes later the chain restarts")
+        T.eq(C.ReportLabel(deaths[5], deaths), "Even levels", "another killer")
+        T.eq(C.ReportLabel(deaths[2]), "Even levels", "without the deaths: no camping check")
+
+        local other = { Death(0), Death(2, nil, "Else-Firemaw") }
+        T.eq(C.Camped(other[2], "Camp-Stonespine", other), nil, "another victim")
+
+        local duo = { Death(0, "Mate-Stonespine", nil, "Camp-Stonespine"), Death(3) }
+        T.eq(C.Camped(duo[2], "Camp-Stonespine", duo), 2, "an assist in the earlier death counts too")
+
+        local bully = Death(1)
+        bully.killer.level = -1
+        T.eq(C.ReportLabel(bully, { Death(0), bully }), "|cffff8000Bully kill|r · |cffff4040Camped|r (2 deaths in 1 min)",
+            "next to any verdict")
     end)
 end

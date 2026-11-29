@@ -41,7 +41,8 @@ local ES = {
 
     -- Kill kinds, ranks and badges
     KILL_COWARD = "|cffff8000Abuso|r",
-    KILL_FAIR = "|cff40ff40Pelea justa|r",
+    KILL_FAIR = "Nivel parejo",
+    KILL_CAMPED = "|cffff4040Acampado|r (%d muertes en %d min)",
     KILL_GIANT = "|cff40c0ffVictoria del débil|r",
     KILL_NORMAL = "Más nivel",
     KILL_UNKNOWN = "nivel desconocido",

@@ -161,7 +161,7 @@ function DeathReports:Record(report, source)
     ns.Database:Prune()
 
     ns:Debug("Death recorded", report.id, "killer", DisplayName(report.killer), report.confidence, report.classification)
-    local tag = ns.Classify.ReportLabel(report)
+    local tag = ns.Classify.ReportLabel(report, self:Mine())
     ns:Print(string.format(L.DEATH_RECORDED, DisplayName(report.killer), Describe(report.killer), tag))
     ns.Events:Fire("HH_DEATH_RECORDED", report)
     return report
@@ -224,7 +224,7 @@ ns.SlashCommands:Register("deaths", function(args)
     for i = #deaths, #deaths - count + 1, -1 do
         local r = deaths[i]
         print(string.format("  %s  %s (%s)  %s  %s%s", date("%m-%d %H:%M", r.t), DisplayName(r.killer),
-            Describe(r.killer), ns.Classify.ReportLabel(r),
+            Describe(r.killer), ns.Classify.ReportLabel(r, deaths),
             ns.Utils.MapName(r.mapID) or "?", #r.assists > 0 and ("  +" .. #r.assists) or ""))
     end
 end, L.HELP_DEATHS)

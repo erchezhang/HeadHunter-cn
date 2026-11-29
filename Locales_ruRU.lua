@@ -40,7 +40,8 @@ local RU = {
 
     -- Kill kinds, ranks and badges
     KILL_COWARD = "|cffff8000Убийство слабого|r",
-    KILL_FAIR = "|cff40ff40Честный бой|r",
+    KILL_FAIR = "Равный уровень",
+    KILL_CAMPED = "|cffff4040Кемпинг|r (смертей: %d за %d мин)",
     KILL_GIANT = "|cff40c0ffПобеда слабого|r",
     KILL_NORMAL = "Разница в уровне",
     KILL_UNKNOWN = "уровень неизвестен",

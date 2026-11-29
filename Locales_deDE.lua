@@ -40,7 +40,8 @@ local DE = {
 
     -- Kill kinds, ranks and badges
     KILL_COWARD = "|cffff8000Rüpel-Kill|r",
-    KILL_FAIR = "|cff40ff40Fairer Kampf|r",
+    KILL_FAIR = "Gleiche Stufe",
+    KILL_CAMPED = "|cffff4040Gecampt|r (%d Tode in %d Min.)",
     KILL_GIANT = "|cff40c0ffAußenseitersieg|r",
     KILL_NORMAL = "Stufenvorteil",
     KILL_UNKNOWN = "Stufe unbekannt",
