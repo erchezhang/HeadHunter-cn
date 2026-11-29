@@ -378,7 +378,7 @@ BullyRow.__index = function(row, field)
     return rawget(row, field)
 end
 
--- faction: "Alliance" | "Horde" or nil for both. HH-160: Bullies within 30 days of their
+-- faction: "Alliance" | "Horde" or nil for both. HH-160: Bullies within BULLY_WINDOW of their
 -- newest bully kill, in Wanted.BullyBefore's order (no shared places)
 local function BullyRows(now, faction)
     local list = {}

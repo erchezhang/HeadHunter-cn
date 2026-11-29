@@ -197,7 +197,7 @@ function SiteData.WantedEntry(w)
 end
 
 -- A Hall of Shame bully from the website: an entry that is not WANTED, with the bully badge.
--- HH-160: last_coward_kill_at ends the mark 30 days later (Wanted.MergeBullies); an older
+-- HH-160: last_coward_kill_at ends the mark BULLY_WINDOW later (Wanted.MergeBullies); an older
 -- download without it keeps the bully as listed.
 function SiteData.BullyEntry(b)
     local key = SiteData.Key(b)
@@ -339,7 +339,7 @@ function SiteData:Load()
         local untilT = key and Number(d.blocked_until)
         if untilT then deadbeats[ns.Utils.CompactName(key)] = { key = key, unpaid = Number(d.unpaid) or 2, blockedUntil = untilT } end
     end
-    -- Both factions' bullies with a kill in the last 30 days (author, 2026-09-28)
+    -- Both factions' bullies with a kill in the last BULLY_WINDOW (author, 2026-09-28)
     bullies = {}
     for _, b in ipairs(type(world.bullies) == "table" and world.bullies or {}) do
         local entry = type(b) == "table" and SiteData.BullyEntry(b)

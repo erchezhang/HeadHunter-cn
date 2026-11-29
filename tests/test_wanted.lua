@@ -65,12 +65,12 @@ return function(T, H)
         local events = Track(ns)
         H.Slash("spree Grim 2 600 60 30")
         Settle()
-        H.serverTime = H.serverTime + 10 * 86400
+        H.serverTime = H.serverTime + 3 * 86400
         H.Slash("spree Grim 1 60 60 30")
         Settle()
         local entry = ns.Wanted:ByKey("Grim-Firemaw")
         T.eq(entry.cowardKills, 3, "three bully kills")
-        H.serverTime = H.serverTime + 21 * 86400
+        H.serverTime = H.serverTime + 8 * 86400
         local updated = events.updated
         H.Advance(60)
         Settle()
@@ -78,7 +78,7 @@ return function(T, H)
         T.eq(entry.cowardKills, 1, "the first two dropped out")
         T.ok(events.updated > updated, "the lists heard of it")
         T.eq(entry.badges.coward, true, "still a Bully")
-        H.serverTime = H.serverTime + 9 * 86400 + 1
+        H.serverTime = H.serverTime + 2 * 86400 + 1
         H.Advance(60)
         Settle()
         entry = ns.Wanted:ByKey("Grim-Firemaw")

@@ -25,8 +25,9 @@
 --   Rank        Ganker 5-9, Outlaw 10-19, Desperado 20-29, Most Wanted 30-49,
 --               Dead or Alive 50+
 --   Badges      Coward (the Bully mark, the Hall of Shame): a coward kill (skull or
---                 grey victim), with help or not, within the last BULLY_WINDOW (30
---                 days, HH-160 in 1.1.1); it ends by itself 30 days after the newest one
+--                 grey victim), with help or not, within the last BULLY_WINDOW (10
+--                 days, author 2026-11-30; 30 in HH-160); it ends by itself 10 days
+--                 after the newest one
 --               Gang: any kill with 3+ attackers on one victim; Duo: with exactly 2
 --                 (author 2026-09-23; group size is judged next to the levels)
 --               Serial Killer: 5+ distinct victims in separate engagements
@@ -57,8 +58,8 @@ Engine.GUNSLINGER_MIN_KILLS = 3
 Engine.GIANT_SLAYER_KILLS = 2
 Engine.WANTED_IDLE = 7 * DAY   -- WANTED ends after this long without a kill
 -- HH-160 (1.1.1, author 2026-11-12): a bully kill counts for this long; the website's
--- WantedEvaluator::BULLY_WINDOW has the same
-Engine.BULLY_WINDOW = 30 * DAY
+-- WantedEvaluator::BULLY_WINDOW has the same. 10 days since 2026-11-30 (author; was 30)
+Engine.BULLY_WINDOW = 10 * DAY
 Engine.WEIGHT = { exact = 1, inferred = 0.5, sim = 1 }
 
 -- How often Compute calls `yield` (reports, then enemies)

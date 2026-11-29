@@ -14,7 +14,7 @@
 --   Wanted:Get(id), Wanted:ByKey(key), Wanted:List() (WANTED only, sorted),
 --   Wanted:All() (every enemy with kills)
 --
--- HH-160 (1.1.1): a Bully mark lasts 30 days after the newest bully kill
+-- HH-160 (1.1.1): a Bully mark lasts 10 days (30 until 2026-11-30) after the newest bully kill
 -- (RulesEngine.BULLY_WINDOW). Each recompute counts against the clock; the expiry
 -- ticker recomputes once a bully kill drops out, so a mark ends without a new kill.
 --
@@ -277,7 +277,7 @@ end
 -- The website's Hall of Shame bullies next to ours (author, 2026-09-28): a player we
 -- know gets the bully badge and the higher bully count; one we never saw is added, not
 -- WANTED. Their alerts and the +3 bounty then work as for our own bullies.
--- HH-160: one whose newest bully kill is older than 30 days is no Bully and left out.
+-- HH-160: one whose newest bully kill is older than BULLY_WINDOW is no Bully and left out.
 -- entries: id -> entry (changed in place); site: id -> entry (Sync/SiteData.lua)
 function Wanted.MergeBullies(entries, site, now, yield)
     now = now or ns.Utils.ServerTime()
@@ -307,7 +307,7 @@ function Wanted.MergeBullies(entries, site, now, yield)
 end
 
 -- HH-160: the website's WANTED entries keep the badges it sent; one whose newest bully
--- kill fell out of the 30 days since the download is no Bully any more.
+-- kill fell out of BULLY_WINDOW since the download is no Bully any more.
 -- entries: id -> entry (changed in place)
 function Wanted.EndBullies(entries, now, yield)
     local step = Pacer(yield)
@@ -528,7 +528,7 @@ function Wanted:OnReport(report)
 end
 
 -- Timers run out without any new report: re-check against the clock. HH-160: also once
--- a bully kill falls out of the 30 days (a Bully count drops or the mark ends).
+-- a bully kill falls out of BULLY_WINDOW (a Bully count drops or the mark ends).
 function Wanted:CheckExpiry()
     local now = ns.Utils.ServerTime()
     for _, entry in pairs(entries) do

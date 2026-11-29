@@ -42,7 +42,7 @@ local function Describe(record)
 end
 
 -- A Hall of Shame bully (killed players 10+ levels lower or grey) who is not WANTED;
--- HH-160: only within 30 days of the newest bully kill, also before the next recount
+-- HH-160: only within BULLY_WINDOW of the newest bully kill, also before the next recount
 function Sighting.BullyEntry(record)
     local Wanted = ns.Wanted
     local entry = (record.key and Wanted:ByKey(record.key)) or (record.guid and Wanted:Get("guid:" .. record.guid))
