@@ -469,10 +469,8 @@ end
 -- patch of the map and zoom with it, plus crossed swords over a small "PVP" of fixed
 -- size on screen. Only that mark takes the mouse, so the area never blocks clicks on
 -- the map.
--- A duel spot (kind "duels") is drawn the same way in blue with "DUELS", and its mark
--- takes a shift-click: open a whisper to a HeadHunter there asking for an invite.
--- Marks take clicks only while Shift is held (author, 2026-10-16), so a plain click
--- goes through to the map.
+-- A duel spot (kind "duels") is drawn the same way in blue with "DUELS". A mark takes
+-- clicks only while it can act (SetClicks), so other clicks go through to the map.
 local DISCS = { { size = 1, alpha = 0.45 }, { size = 0.66, alpha = 0.7 }, { size = 0.33, alpha = 1 } }
 local AREA_KINDS = { hotspot = true, duels = true }
 
@@ -608,18 +606,24 @@ end
 
 -- An area's mark takes clicks only when it can act, else they go through to the map: a PvP
 -- mark of 2+ fires while Ctrl is held, or always while it can whisper; a duel mark the same,
--- and while Shift is held when it has a layer menu
+-- and while Shift is held when it has a layer menu. A right-click goes through to the map
+-- (it zooms out) unless it opens that menu (passRight)
 function MapMarkers.SetClicks(pin)
     local label, data = pin.label, pin.data
     if not (label and label.SetMouseClickEnabled and data) then return end
-    local enabled
+    local enabled, menu
     if pin.kind == "duels" then
-        enabled = data.whisper == true or CtrlDown() or (data.menu == true and ShiftDown())
+        menu = data.menu == true and ShiftDown()
+        enabled = data.whisper == true or CtrlDown() or menu
     else
         enabled = data.clickable == true and (data.whisper == true or CtrlDown())
     end
     pcall(label.SetMouseClickEnabled, label, enabled)
-    label.clicks = enabled
+    local passRight = not menu
+    if label.SetPassThroughButtons and label.passRight ~= passRight then
+        if passRight then pcall(label.SetPassThroughButtons, label, "RightButton") else pcall(label.SetPassThroughButtons, label) end
+    end
+    label.clicks, label.passRight = enabled, passRight
 end
 
 local function Acquire(kind)
@@ -725,7 +729,9 @@ ns.Events:Register("HH_INITIALIZED", function()
         end
     end, OWNER)
     ns.Events:Register("HH_SETTING_CHANGED", function(_, path)
-        if path == "mapPins" or path == "hotspotsPerZone" or path == "hotspotMapMinutes" then request() end
+        if path == "mapPins" or path == "hotspotsPerZone" or path == "hotspotMapMinutes" or path == "hotspotMapContinent" then
+            request()
+        end
     end, OWNER)
 end, OWNER)
 

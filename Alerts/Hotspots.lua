@@ -44,7 +44,7 @@
 -- fighting a turtle while enemies fought another Horde player nearby made us a fighter,
 -- pinged as one and kept from the alert; seen in game 2026-11-06). Enemies fighting
 -- others of our faction are still seen for the map and the pings of a fight we are in.
--- Alerts: when a zone climbs a level, inside the alert range, never for a fight we
+-- Alerts: when a zone climbs a level, as far as that level reaches (Reaches), never for a fight we
 -- are in ourselves, at most once per zone and level per LEVEL_THROTTLE. Kept quiet for
 -- our own fight, a zone alerts again once there is new activity there after it (1.0.5:
 -- it used to stay "announced" while the zone kept burning, so a later fight of others
@@ -133,13 +133,13 @@ local areaState = {}
 local areaSerial = 0
 local lastPing = 0
 
--- The zone's activity lists, for a change: each call counts as one (version), so the areas
--- are worked out again
 -- Our own key among the fighters (compact name)
 local function Me()
     return ns.Utils.CompactName(ns.Utils.UnitKey("player"))
 end
 
+-- The zone's activity lists, for a change: each call counts as one (version), so the areas
+-- are worked out again
 local function Zone(mapID)
     local zone = ns.Zones.ZoneOf(mapID)
     if not zone then return nil end
@@ -597,6 +597,7 @@ local function Match(state, areas)
             target.ignoredUntil = math.max(target.ignoredUntil or 0, entry.ignoredUntil or 0)
             target.quietSince = target.quietSince or entry.quietSince
             target.greatSince = Earlier(target.greatSince, entry.greatSince)
+            target.greatSeen = math.max(target.greatSeen or 0, entry.greatSeen or 0)
             state.entries[id] = nil
             state.aliases[id] = target.id
         end
@@ -604,14 +605,17 @@ local function Match(state, areas)
 end
 
 -- Great War: the area has had GREAT_WAR_SIDE players on each side in its window since
--- greatSince, for GREAT_WAR_HOLD or longer; dropping below forgets when it began
+-- greatSince, for GREAT_WAR_HOLD or longer; dropping below forgets when it began, and so
+-- does a look more than WINDOW after the last one that saw it (greatSeen): nothing looked
+-- because nothing happened, a quiet gap
 local function GreatWar(area, now)
     local entry = area.entry
     if area.a < Hotspots.GREAT_WAR_SIDE or area.e < Hotspots.GREAT_WAR_SIDE then
-        entry.greatSince = nil
+        entry.greatSince, entry.greatSeen = nil, nil
         return
     end
-    entry.greatSince = entry.greatSince or now
+    if entry.greatSeen and now - entry.greatSeen > Hotspots.WINDOW then entry.greatSince = nil end
+    entry.greatSince, entry.greatSeen = entry.greatSince or now, now
     if now - entry.greatSince >= Hotspots.GREAT_WAR_HOLD then area.level = Hotspots.GREAT_WAR end
 end
 
@@ -645,7 +649,7 @@ function Hotspots:Areas(zone, now)
     end
     for id, entry in pairs(state.entries) do
         if not current[id] then
-            entry.greatSince = nil
+            entry.greatSince, entry.greatSeen = nil, nil
             if now - (entry.t or 0) > self.AREA_MEMORY then state.entries[id] = nil end
         end
     end
@@ -717,10 +721,6 @@ local function IsSmall(area)
     return area.level == 0 and area.heat >= Hotspots.SMALL_HEAT and area.a > 0 and area.e > 0
 end
 
--- The area as it is now, if it burns (level 1+, and not a lone WANTED ganker) or is a
--- small fight (level 0, small = true) that never burned: what is left of a bigger fight
--- stays on the map as it last burned.
---   { zone, id, level, heat, a, e, d, x, y, t = newest activity, small }. Also kept for the map.
 -- The layers the HeadHunters fighting in `area` said they were on within WINDOW, lowest first
 local function AreaLayers(area, now)
     local since, seen, list = now - Hotspots.WINDOW, {}, {}
@@ -735,6 +735,10 @@ local function AreaLayers(area, now)
     return list
 end
 
+-- The area as it is now, if it burns (level 1+, and not a lone WANTED ganker) or is a
+-- small fight (level 0, small = true) that never burned: what is left of a bigger fight
+-- stays on the map as it last burned.
+--   { zone, id, level, heat, a, e, d, x, y, t = newest activity, small, layers }. Also kept for the map.
 local function Burning(zone, area, now)
     local entry = area.entry
     local small = IsSmall(area)

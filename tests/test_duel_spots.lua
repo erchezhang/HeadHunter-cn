@@ -483,6 +483,7 @@ return function(T, H)
         T.eq(D:InviteState(1429, "B"), "ok", "a HeadHunter there can be asked")
 
         H.units.nameplate4 = { name = "Odda Stonefist", isPlayer = true, faction = "Alliance", guid = "Player-4613-00B0B0B0" }
+        H.clock = H.clock + 0.02
         T.eq(D:LayerText(byKey.B), "Layer B (your layer)", "one of its duelists in sight: our layer")
         T.eq(D:InviteState(1429, "B"), "same", "no invite to our own layer")
         T.eq(D:InviteState(1429, "A"), "ok", "the other layer can be asked")

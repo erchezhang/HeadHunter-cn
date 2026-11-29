@@ -61,7 +61,7 @@ If your own group was in the fight, the kill shows as a **group fight** (for exa
 
 ### World map
 - A red **PVP** area shows where fights are happening: a Skirmish only in your own zone, a Battle or bigger on the whole continent (change it on the **PvP** tab of the options). A fight too small for a Skirmish, like a 1 vs 1, is a faint mark in your own zone only. The area gets darker as the fight grows and stays for 10 minutes after the last fight. From a Battle (2 fires) on, Ctrl-click it for the way to the fight; on the zone's map, click it to whisper a HeadHunter fighting there for a group invite (not one you can see: they are on your layer).
-- A blue **DUELS** area shows where players duel now, one per zone. Hover it to see a row for every layer with duels. Left-click to ask a HeadHunter for a group invite to the busiest layer you are not on; right-click to choose the layer.
+- A blue **DUELS** area shows where players duel now, one per zone. Hover it to see a row for every layer with duels. On the zone's map, click to ask a HeadHunter for a group invite to the busiest layer you are not on, Shift-right-click to choose the layer, and Ctrl-click for the way to the duels (also from the continent map).
 - A **skull** shows where a WANTED outlaw made their last kill (for 10 minutes). The map shows the 10 biggest fights, the 10 busiest duel spots and the 10 highest ranked outlaws.
 
 ![A PvP area on the world map](https://headhunterwow.com/images/screenshots/map.webp)

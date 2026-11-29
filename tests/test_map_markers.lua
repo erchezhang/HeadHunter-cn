@@ -598,6 +598,7 @@ return function(T, H)
         map:Open(1417)
         local label = Label()
         T.eq(label.clicks, true, "the zone's map: a plain click")
+        T.eq(label.passRight, true, "a right-click goes through: the map zooms out")
         label.scripts.OnClick(label, "LeftButton")
         T.ok(H.whispers[1] ~= nil, "the invite whisper opened")
         T.eq(#H.waypoints, 0, "no way")
@@ -649,6 +650,13 @@ return function(T, H)
         map:Open(1417)
         local label = Label()
         T.eq(label.clicks, true, "the zone's map: a plain click")
+        T.eq(label.passRight, true, "a plain right-click goes through: the map zooms out")
+        H.shiftDown = true
+        H.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+        T.eq(label.passRight, false, "Shift held: the right-click opens the layer menu")
+        H.shiftDown = false
+        H.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+        T.eq(label.passRight, true, "Shift let go")
         label.scripts.OnClick(label, "RightButton")
         T.eq(#H.whispers, 0, "a plain right-click is not ours")
         label.scripts.OnClick(label, "LeftButton")
@@ -677,6 +685,26 @@ return function(T, H)
         T.eq(#H.waypoints, 2, "the way from the continent too")
         T.eq(#H.whispers, 1, "never a whisper from the continent")
         H.ctrlDown = false
+        T.noErrors()
+    end)
+
+    T.case("changing how far map marks reach redraws the open map", function()
+        local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1429
+        H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
+        Battle(ns, 1417)
+        local function Shown()
+            H.Advance(0.2)
+            local n = 0
+            for _, frame in ipairs(H.AllFrames()) do
+                if rawget(frame, "discs") and frame.kind == "hotspot" and frame.shown then n = n + 1 end
+            end
+            return n
+        end
+        H.worldMap:Open(1415)
+        T.eq(Shown(), 1, "a far Battle on the continent map")
+        ns.SettingsPanel.Set(ns.SettingsPanel.Option("hotspotMapContinent"), "warzone")
+        T.eq(Shown(), 0, "gone at once when marks reach the continent only from a Warzone")
         T.noErrors()
     end)
 

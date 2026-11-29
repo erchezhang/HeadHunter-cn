@@ -875,6 +875,17 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("Great War: a quiet gap starts the 10 minutes again, also when nothing looked during it", function()
+        local ns = H.Boot({ client = "era" })
+        Counted(ns)
+        H.serverTime = H.serverTime + 100
+        Counted(ns)
+        H.serverTime = H.serverTime + 550
+        Counted(ns)
+        T.eq(ns.Hotspots:Areas(1434)[1].level, 3, "back after 9 quiet minutes: a Warzone, not a Great War")
+        T.noErrors()
+    end)
+
     T.case("Great War: fewer than 15 on a side starts the 10 minutes again", function()
         local ns = H.Boot({ client = "era" })
         BigFight(ns, 15, 15)

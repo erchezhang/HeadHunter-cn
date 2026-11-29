@@ -57,14 +57,14 @@ local DEFAULTS = {
             sound = true,
             popups = true,
             range = "adjacent", -- "adjacent" | "continent"
-            -- PvP alerts reach the whole continent from this level: "warzone" | "greatwar" | "never"
+            -- PvP alerts reach the whole continent from this level: "battle" | "warzone" | "greatwar" | "never"
             hotspotContinent = "warzone",
             whisperInvite = true, -- Join on another layer: whisper the victim for an invite
             shame = true, -- a Hall of Shame bully or Deadbeat in sight: center text and chat (author, 2026-09-28)
             glassPopup = true, -- Raise a glass when another HeadHunter busts a WANTED player (Barflies, author, 2026-10-04)
             glassPopupGap = 5, -- minutes between two glass popups, 3..15 (author, 2026-10-04)
             glassThanks = true, -- a chat line when a HeadHunter raises a glass to our catch (author, 2026-10-04)
-            duelSpots = true, -- HH-134: a chat line when a duel spot starts in the alert range (author, 2026-10-05)
+            duelSpots = true, -- HH-134: a chat line when a duel spot starts in the range of other alerts (author, 2026-10-05)
         },
         serialKillerWindowMin = 15, -- 5..15
         mapPins = true, -- HH-046: hotspot and WANTED pins on the world map
@@ -72,8 +72,8 @@ local DEFAULTS = {
         hotspotsPerZone = 3,
         -- HH-164: how many minutes a PvP area stays on the map after its last activity, 3..10
         hotspotMapMinutes = 5,
-        -- PvP areas show on the map across the whole continent from this level: "battle" |
-        -- "warzone" | "greatwar" | "never" (author, 2026-11-29)
+        -- PvP areas show on the map across the whole continent from this level: "skirmish" |
+        -- "battle" | "warzone" | "greatwar" | "never" (author, 2026-11-29)
         hotspotMapContinent = "battle",
         tooltip = true, -- HH-062: WANTED line on enemy player tooltips
         organizerMarks = true, -- HH-128: the star on tournament hosts and co-organizers
