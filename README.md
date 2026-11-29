@@ -108,8 +108,8 @@ If your own group was in the fight, the kill shows as a **group fight** (for exa
   - **欺凌者与老赖**："欺凌者：X 出现了！"或"老赖：X 出现了！"，每人每 10 分钟至多一次。
 - **You are WANTED**: with the HeadHunter Sync app, HeadHunter tells you at login when the other faction has you on its WANTED list.
   - **你被通缉了**：配合 HeadHunter Sync 应用，登录时若对方阵营的通缉名单上有你，HeadHunter 会提醒你。
-- **PvP hotspots**: Skirmish, Battle or Warzone when a big fight happens near you. The popup names the enemies in the fight and the HeadHunters of your side fighting there. Click **Help** to get the way to the fight: the HeadHunters fighting there see that you are coming, and if they are on another layer, one of them is asked for a group invite.
-  - **PvP 热点**：你附近爆发大规模战斗时，提示遭遇战、战斗或战区。弹窗会列出交战的敌人与你方参战的 HeadHunter。点击**支援**即可获得前往战场的指引：正在交战的 HeadHunter 会知道你在赶来，若他们在另一位面，其中一人会收到组队邀请。
+- **PvP hotspots**: Skirmish, Battle, Warzone or Great War when a fight happens near you. A Skirmish is said in its own zone, a Battle also in the zones bordering it, and a Warzone or Great War (15 or more on each side for 10 minutes) on the whole continent; change it on the **PvP** tab of the options. The popup names the enemies in the fight and the HeadHunters of your side fighting there. Click **Help** to get the way to the fight: the HeadHunters fighting there see that you are coming, and if they are on another layer, one of them is asked for a group invite.
+  - **PvP 热点**：你附近爆发战斗时，提示遭遇战、战斗、战区或大战。遭遇战只在其所在区域提醒，战斗还会覆盖相邻区域，战区与大战（双方各至少 15 人、持续 10 分钟）覆盖整个大陆；可在选项的 **PvP** 标签页修改。弹窗会列出交战的敌人与你方参战的 HeadHunter。点击**支援**即可获得前往战场的指引：正在交战的 HeadHunter 会知道你在赶来，若他们在另一位面，其中一人会收到组队邀请。
 - **Wars**: when a zone starts burning (1 fire), HeadHunter records the war there: every player seen fighting on both sides, with or without the addon, and your honorable kills and deaths. The war ends when the zone has been quiet for 10 minutes. HeadHunter Sync sends finished wars to the website, which shows both sides. Type `/hh wars` to see yours.
   - **战争（Wars）**：当一个区域开始燃烧（出现 1 处火点），HeadHunter 会记录那里发生的战争：双方阵营所有被看到参战的玩家（无论是否使用插件），以及你的荣誉击杀与死亡。区域安静 10 分钟后战争结束。HeadHunter Sync 会把结束的战争发送到官网，官网展示双方数据。输入 `/hh wars` 查看你参与过的战争。
 - **Honorable kills**: every honorable kill you get outside battlegrounds is kept with its time and zone. HeadHunter Sync sends them to the website, which adds up a side's kills in a big open-world fight. Type `/hh hk` to see yours.
@@ -119,10 +119,10 @@ If your own group was in the fight, the kill shows as a **group fight** (for exa
 
 ### World map · 世界地图
 
-- A red **PVP** area shows where fights are happening. It gets darker as the fight grows and stays for 10 minutes after the last fight. From a Battle (2 fires) on, click it: you get the way to the fight, and if a HeadHunter fighting there is on another layer, they are asked for a group invite.
-  - 红色 **PVP** 区域表示正在发生战斗的位置；战斗规模越大颜色越深，最后一次战斗后保留 10 分钟。从战斗规模达到“战斗”（2 处火点）起，点击它可获得前往战场的指引；若在场的 HeadHunter 位于另一位面，会收到组队邀请。
-- A blue **DUELS** area shows where players duel now, one per zone. Hover it to see a row for every layer with duels. Left-click to ask a HeadHunter for a group invite to the busiest layer you are not on; right-click to choose the layer.
-  - 蓝色 **DUELS** 区域显示当前玩家决斗的位置，每个区域一个。悬停可看到按位面分行的决斗情况；左键点击可请求 HeadHunter 组队邀请，前往你不在的、最热闹的位面；右键点击可选择位面。
+- A red **PVP** area shows where fights are happening: a Skirmish only in your own zone, a Battle or bigger on the whole continent (change it on the **PvP** tab of the options). A fight too small for a Skirmish, like a 1 vs 1, is a faint mark in your own zone only. The area gets darker as the fight grows and stays for 10 minutes after the last fight. From a Battle (2 fires) on, Ctrl-click it for the way to the fight; on the zone's map, click it to whisper a HeadHunter fighting there for a group invite (not one you can see: they are on your layer).
+  - 红色 **PVP** 区域表示正在发生战斗的位置：遭遇战只在你所在区域显示，战斗及以上在整个大陆显示（可在选项的 **PvP** 标签页修改）。规模不足以成为遭遇战的战斗（比如 1 对 1）只在你所在区域显示一个淡色标记。战斗规模越大颜色越深，最后一次战斗后保留 10 分钟。从战斗规模达到“战斗”（2 处火点）起，Ctrl+点击可获得前往战场的指引；在区域地图上，点击可密语正在交战的 HeadHunter 请求组队邀请（你能看见的除外：他们与你在同一位面）。
+- A blue **DUELS** area shows where players duel now, one per zone. Hover it to see a row for every layer with duels. On the zone's map, click to ask a HeadHunter for a group invite to the busiest layer you are not on, Shift-right-click to choose the layer, and Ctrl-click for the way to the duels (also from the continent map).
+  - 蓝色 **DUELS** 区域显示当前玩家决斗的位置，每个区域一个。悬停可看到按位面分行的决斗情况。在区域地图上，点击可请求 HeadHunter 组队邀请，前往你不在的、最热闹的位面；Shift+右键点击可选择位面；Ctrl+点击可获得前往决斗地点的路线（大陆地图上也可以）。
 - A **skull** shows where a WANTED outlaw made their last kill (for 10 minutes). The map shows the 10 biggest fights, the 10 busiest duel spots and the 10 highest ranked outlaws.
   - **骷髅**标记通缉犯最近一次击杀的位置（保留 10 分钟）。地图最多显示 10 处最大规模的战斗、10 个最热闹的决斗热点和 10 名等级最高的通缉犯。
 

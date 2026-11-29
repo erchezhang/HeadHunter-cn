@@ -16,7 +16,7 @@
 -- the reload, or is closed at the next login; HeadHunter Sync sends only closed wars.
 --
 -- ns.db.wars (per home), oldest first, kept KEEP, at most MAX_WARS:
---   { id, by (our key), zone, started, ended (nil while open), lastHot, peak (1-3),
+--   { id, by (our key), zone, started, ended (nil while open), lastHot, peak (1-4),
 --     present (false until we were in the zone during the war; HH-140, author 2026-10-10:
 --     a war we only heard of from others must not list us as a fighter),
 --     layers = { layer ids }, kills, honor, deaths (ours in the war),
@@ -109,14 +109,15 @@ end
 local function MarkHere(war)
     if not Here(war.zone) then return end
     war.present = true
-    AddLayer(war, ns.Layer:Current())
+    AddLayer(war, ns.Layer:Shared())
 end
 
 -- The zone's heat changed: a war starts at 1 fire, a burning zone keeps its war going
 function Wars:OnHotspot(zone, now)
     now = now or ns.Utils.ServerTime()
     local store = Store()
-    if not store or ns.Hotspots:Level(zone, now) == 0 then return nil end
+    local level = store and ns.Hotspots:Level(zone, now) or 0
+    if level == 0 then return nil end
     local war = self:Open(zone)
     if war and now - war.lastHot > self.END_AFTER then
         self:Close(war)
@@ -134,7 +135,7 @@ function Wars:OnHotspot(zone, now)
         ns.Events:Fire("HH_WAR_STARTED", war)
     end
     war.lastHot = math.max(war.lastHot, now)
-    war.peak = math.max(war.peak, ns.Hotspots:Level(zone, now))
+    war.peak = math.max(war.peak, level)
     MarkHere(war)
     return war
 end

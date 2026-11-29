@@ -65,7 +65,7 @@ function Toolbox.LayerLines()
     local layer, zone, age = ns.Layer:Status()
     if not layer then return "?", L.LAYER_UNKNOWN, "" end
     local name = zone and ns.Utils.MapName(zone)
-    return tostring(layer), string.format(L.LAYER_CURRENT, layer, age), name or ""
+    return tostring(layer), string.format(L.LAYER_CURRENT, layer, age or 0), name or ""
 end
 
 function Toolbox:RunCommand(cmd)

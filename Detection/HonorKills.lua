@@ -71,7 +71,7 @@ function HonorKills:Record(victimName, honor)
     local mapID = U.PlayerMapID()
     local x, y = U.PlayerPosition(mapID)
     local record = {
-        t = t, seq = seq, by = by, mapID = mapID, x = x, y = y, layer = ns.Layer:Current(),
+        t = t, seq = seq, by = by, mapID = mapID, x = x, y = y, layer = ns.Layer:Shared(),
         victim = victimName and U.PlayerKey(victimName) or nil, honor = honor,
     }
     list[#list + 1] = record

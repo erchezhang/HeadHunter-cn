@@ -389,13 +389,13 @@ return function(T, H)
         H.playerMap = 1436
         for _, p in ipairs(ns.MapMarkers:PinsFor(1436)) do if p.kind == "duels" then pin = p end end
         text = Flat(pin.lines)
-        T.ok(text:find("Shift-click: whisper a HeadHunter for a group invite to Layer 3", 1, true) ~= nil, "shift-click names the layer")
+        T.ok(text:find("Click: whisper a HeadHunter for a group invite to Layer 3", 1, true) ~= nil, "a click names the layer")
         T.ok(text:find("Shift-right-click: choose the layer", 1, true) ~= nil, "shift-right-click hint")
         ns.DuelSpots:AskInvite(1436, 3)
         ns.DuelSpots:AskInvite(1436, 3)
         for _, p in ipairs(ns.MapMarkers:PinsFor(1436)) do if p.kind == "duels" then pin = p end end
         text = Flat(pin.lines)
-        T.ok(text:find("Shift-click: whisper", 1, true) ~= nil, "after asking: still the click hint")
+        T.ok(text:find("Click: whisper", 1, true) ~= nil, "after asking: still the click hint")
         H.playerMap = 1429
         H.mapRects["1436:1415"] = { 0.3, 0.4, 0.6, 0.8 }
         local onContinent = false
@@ -453,6 +453,85 @@ return function(T, H)
         H.Slash("sim duels clear")
         T.ok(H.Printed("Test duel spots removed"), "cleared")
         T.eq(#ns.DuelSpots:Active(), 0, "no spots left")
+        T.noErrors()
+    end)
+
+    T.case("Forever: HeadHunters who report the same duelists are one layer, the others a layer of their own", function()
+        local ns = H.Boot({ client = "forever" })
+        ns.Layer.isPrivate = true
+        OurLayer(5)
+        local P, D = ns.Protocol, ns.DuelSpots
+        H.units.nameplate4 = { name = "Odda Stonefist", isPlayer = true, faction = "Alliance", guid = "Player-4613-00B0B0B0" }
+        local seenKey = ns.Utils.UnitKey("nameplate4")
+        T.ok(seenKey ~= nil, "a player we can see")
+        H.units.nameplate4 = nil
+        local list = DuelList(ns, 10, 5)
+        Ping(ns, 1429, "Brakka Hunter", list, 3)
+        Ping(ns, 1429, "Wren Hunter", { list[1] }, 8)
+        local other = {}
+        for i = 1, 10 do
+            other[i] = { a = P.NameHash(i % 2 == 0 and seenKey or ("Far" .. i)), b = P.NameHash("Away" .. (i % 4)),
+                t = H.serverTime - i * 30 }
+        end
+        Ping(ns, 1429, "Zulgar Hunter", other, 3)
+        local byKey = {}
+        for _, spot in ipairs(D:Active()) do byKey[spot.layerKey] = spot end
+        T.ok(byKey.A and byKey.B and not byKey.C, "two layers, whatever numbers older clients sent")
+        T.eq(byKey.A.duels, 10, "Brakka and Wren saw the same duelists: one layer")
+        T.eq(D:LayerText(byKey.A), "Layer A", "named by a letter")
+        T.eq(D:LayerText(byKey.B), "Layer B", "not known to be ours")
+        T.eq(D:InviteState(1429, "B"), "ok", "a HeadHunter there can be asked")
+
+        H.units.nameplate4 = { name = "Odda Stonefist", isPlayer = true, faction = "Alliance", guid = "Player-4613-00B0B0B0" }
+        H.clock = H.clock + 0.02
+        T.eq(D:LayerText(byKey.B), "Layer B (your layer)", "one of its duelists in sight: our layer")
+        T.eq(D:InviteState(1429, "B"), "same", "no invite to our own layer")
+        T.eq(D:InviteState(1429, "A"), "ok", "the other layer can be asked")
+        local pin
+        for _, p in ipairs(ns.MapMarkers:PinsFor(1429)) do if p.kind == "duels" then pin = p end end
+        T.eq(pin.layerKey, "A", "the click asks for the layer we are not on")
+        T.ok(Flat(pin.lines):find("group invite to Layer A", 1, true) ~= nil, "and says so")
+
+        Ping(ns, 1429, "Kara Hunter", { { a = list[1].a, b = other[1].b, t = H.serverTime } }, 3)
+        T.eq(#D:Active(), 1, "a duelist of both: one layer after all")
+        T.eq(D:Active()[1].layerKey, "A", "kept as the first")
+        T.noErrors()
+    end)
+
+    T.case("Forever: our duels make our layer and go out without a number", function()
+        local ns = H.Boot({ client = "forever" })
+        ns.Layer.isPrivate = true
+        H.inGuild = true
+        OurLayer(5)
+        local zone, layerKey = ns.DuelSpots:OnDuelSeen({ winner = "Tovik Firemaw", loser = "Marla Firemaw",
+            t = H.serverTime, winnerLevel = 30, loserLevel = 30 })
+        T.eq(zone, 1429, "our zone")
+        T.eq(layerKey, "A", "a layer of its own")
+        T.ok(ns.DuelSpots:OnOurLayer(1429, "A"), "our duel: our layer")
+        T.eq(ns.DuelSpots:AdoptLayer(5, 1429), 0, "nothing waits for a number")
+        for _ = 1, 10 do H.Advance(1) end
+        local found
+        for _, m in ipairs(H.sent) do
+            local _, typeCode, records = ns.Protocol.Unpack(m.message)
+            if typeCode == "Z" then found = records[1] end
+        end
+        T.ok(found ~= nil, "a duel spot ping was sent")
+        local _, _, _, _, layer, duels = ns.Protocol.DecodeDuelSpot(found)
+        T.eq(layer, nil, "no private number sent")
+        T.eq(#duels, 1, "our duel")
+        T.noErrors()
+    end)
+
+    T.case("Forever: /hh sim duels makes our layer and two others by their duelists", function()
+        local ns = H.Boot({ client = "forever" })
+        ns.Layer.isPrivate = true
+        H.Slash("sim duels")
+        T.ok(H.Printed("Test duel spots in Elwynn Forest: on your layer, and on layers B and C"), "told, without waiting for a number")
+        local keys = {}
+        for _, spot in ipairs(ns.DuelSpots:Active()) do keys[#keys + 1] = spot.layerKey end
+        table.sort(keys)
+        T.eq(table.concat(keys, ","), "A,B,C", "three layers")
+        T.eq(ns.DuelSpots:AskInvite(1429, "B"), "sim", "the made-up HeadHunter gets no whisper")
         T.noErrors()
     end)
 
