@@ -18,6 +18,7 @@ local IT = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: modalità debug (righe di debug in chat); |cffffff00/hh debug memory|r: cosa HeadHunter tiene in memoria.",
     MEMORY_HEADER = "Memoria: %.1f MB in uso, %.1f MB dopo aver liberato ciò che non serve più. Stime:",
     MEMORY_REST = "  Codice, finestre e il resto: %.1f MB",
+    MEMORY_BUSY = "  È in corso un ricalcolo: le liste vecchie e nuove restano entrambe in memoria fino alla fine. Richiedi tra qualche secondo.",
     HELP_LOG = "|cffffff00/hh log [clear]|r: finestra del registro di debug",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r: quali API di WoW offre questo client; 'watch' registra i segnali di combattimento e morte, 'witness' registra la morte di altri giocatori vicini, 'screenshot [1-10]' scatta uno screenshot di prova, con quella qualità se indicata",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r: dati simulati; 'send' li condivide con altri personaggi (debug); 'demo' riempie tutte le schede per gli screenshot",

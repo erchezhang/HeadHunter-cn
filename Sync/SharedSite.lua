@@ -287,12 +287,20 @@ function SharedSite:OnRecord(record, sender, now)
     slot.vouches[voucher] = math.max(slot.vouches[voucher] or 0, gen)
     if real == "P" then
         postersVersion = postersVersion + 1
-        if created then ns.Wanted:RequestRecompute() end
+        local target = slot.entry.target
+        if created and target and target.id then ns.Wanted:RequestSome({ [target.id] = true }) end
         if NoteCounting(slot, now) then ns.Events:Fire("HH_BOUNTY_UPDATED") end
     elseif Counts(slot, now) ~= before and real ~= "D" then
-        ns.Wanted:RequestRecompute()
+        ns.Wanted:RequestSome({ [key] = true })
     end
     return true
+end
+
+-- HH-167: the WANTED entry a removed slot was about: a poster's target, else the player
+local function Affected(affected, kind, key, slot)
+    if kind == "D" then return end
+    local id = kind == "P" and slot.entry and slot.entry.target and slot.entry.target.id or (kind ~= "P" and key)
+    if id then affected[id] = true end
 end
 
 -------------------------------------------------
@@ -457,23 +465,30 @@ local ENDS = {
 function SharedSite:Prune(now)
     now = now or ns.Utils.ServerTime()
     local bountiesBefore = Size("P")
+    local affected = {}
     for kind, ends in pairs(ENDS) do
         for key, slot in pairs(store[kind]) do
-            if ends(slot.entry) <= now then store[kind][key] = nil end
+            if ends(slot.entry) <= now then
+                Affected(affected, kind, key, slot)
+                store[kind][key] = nil
+            end
         end
     end
     for _, kind in ipairs(self.KINDS) do
         for key, slot in pairs(store[kind]) do
             local holds = false
             for voucher, gen in pairs(slot.vouches) do holds = holds or Holds(voucher, gen, now) end
-            if not holds then store[kind][key] = nil end
+            if not holds then
+                Affected(affected, kind, key, slot)
+                store[kind][key] = nil
+            end
         end
     end
+    if next(affected) then ns.Wanted:RequestSome(affected) end
     postersVersion = postersVersion + 1
     local changed = false
     for _, slot in pairs(store.P) do changed = NoteCounting(slot, now) or changed end
     local gone = Size("P") ~= bountiesBefore
-    if gone then ns.Wanted:RequestRecompute() end
     if changed or gone then ns.Events:Fire("HH_BOUNTY_UPDATED") end
 end
 

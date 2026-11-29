@@ -87,6 +87,9 @@ Hotspots.MAP_MINUTES_DEFAULT = 5
 Hotspots.MAP_MINUTES_MAX = 10
 Hotspots.TICK = 5
 Hotspots.FIGHT_RECENT = 15
+-- HH-167: an alert needs an enemy seen fighting, or a death, in its area this recently
+-- (author, 2026-11-30: a Battle alert came two minutes after the enemies in it were gone)
+Hotspots.LIVE_WINDOW = 60
 Hotspots.PING_INTERVAL = 30
 Hotspots.LEVEL_THROTTLE = 300
 Hotspots.IGNORE_TIME = 600
@@ -200,9 +203,10 @@ function Hotspots:AddFighter(mapID, who, t, x, y, enemyIds, extra)
 end
 
 -- "Grimtusk (34 Rogue), Dusk (?? Mage)": up to MAX_PING_NAMES enemies seen fighting
--- in one area (HH-163) within the window, newest first; nil when no names are known
+-- in one area (HH-163) within NOW_WINDOW, as the counts next to them (HH-167: no enemy
+-- who left minutes ago), newest first; nil when no names are known
 function Hotspots:EnemyNames(area, now)
-    local since = (now or ns.Utils.ServerTime()) - self.WINDOW
+    local since = (now or ns.Utils.ServerTime()) - self.NOW_WINDOW
     local list = {}
     for _, enemy in pairs(area.names) do
         if enemy.t >= since then list[#list + 1] = enemy end
@@ -1077,6 +1081,17 @@ end
 
 -- One area's alert, when it climbs a level: never for our own fight there, nor while
 -- [Ignore] mutes it or the alert does not reach us (Reaches)
+-- HH-167: an enemy was seen fighting, or someone died, in the area within LIVE_WINDOW
+function Hotspots.Live(area, now)
+    local since = now - Hotspots.LIVE_WINDOW
+    for _, list in ipairs({ area.enemies, area.deaths }) do
+        for _, item in pairs(list) do
+            if (Stamp(item) or 0) >= since then return true end
+        end
+    end
+    return false
+end
+
 local function AlertArea(zone, area, now, me)
     local entry, level, lone = area.entry, area.level, IsLone(zone, area)
     if (entry.announced or 0) >= level then return end
@@ -1092,6 +1107,7 @@ local function AlertArea(zone, area, now, me)
     end
     if entry.ignoredUntil and ns.Utils.Now() < entry.ignoredUntil then return end
     if not Hotspots.Reaches(zone, level) then return end
+    if not Hotspots.Live(area, now) then return end
     entry.announced = level
 
     local zoneName = ns.Utils.MapName(zone) or L.UNKNOWN_ZONE
@@ -1297,15 +1313,38 @@ function Hotspots.InOurFight(data, sender, now)
     return false
 end
 
--- HH-165: a group member within fight range who fights in this area, or an enemy engaged
--- with us here (not proven yet): our own fight, so no alert. Returns { t } or nil
+-- HH-165: a party member who fights in this area (author, 2026-11-30: at any distance,
+-- a corpse run apart is still our fight), a raid member only within fight range (a raid
+-- spread over a zone fights several fights), or an enemy engaged with us here (not proven
+-- yet): our own fight, so no alert. In a raid, party1-4 are our own party. Returns { t } or nil
+-- HH-167: our group's compact names -> unit, read again only after GROUP_ROSTER_UPDATE (it
+-- was read for every area of every ping), or while a member's name is not known yet
+local roster, rosterStale = {}, true
+
+local function Roster()
+    if not rosterStale then return roster end
+    rosterStale = false
+    roster = {}
+    local U = ns.Utils
+    for _, unit in ipairs(GROUP_UNITS) do
+        local who = U.CompactName(U.UnitKey(unit))
+        if who and not (roster[who] and roster[who]:match("^party")) then
+            roster[who] = unit
+        elseif not who and U.UnitGUID(unit) then
+            rosterStale = true
+        end
+    end
+    return roster
+end
+
 function Hotspots.OurSideFights(zone, area, now)
     local U = ns.Utils
     if Hotspots.Engaged() and ns.Zones.ZoneOf(U.PlayerMapID()) == zone then return { t = now } end
-    for _, unit in ipairs(GROUP_UNITS) do
-        local who = U.CompactName(U.UnitKey(unit))
-        local fighter = who and RecentFighter(area.fighters, who, now)
-        if fighter and U.UnitInFightRange(unit) then return fighter end
+    local group = Roster()
+    for who in pairs(area.fighters) do
+        local unit = group[who]
+        local fighter = unit and RecentFighter(area.fighters, who, now)
+        if fighter and (unit:match("^party") or U.UnitInFightRange(unit)) then return fighter end
     end
     return nil
 end
@@ -1567,6 +1606,7 @@ ns.Events:Register("HH_INITIALIZED", function()
         if zone then ScheduleDeathCheck(zone) end
     end, OWNER)
     ns.Events:Register("HH_FIGHT_PROVEN", function(_, enemyGUID) Hotspots:OnFightProven(enemyGUID) end, OWNER)
+    ns.Events:Register("GROUP_ROSTER_UPDATE", function() rosterStale = true end, OWNER)
     ns.Events:Register("HH_COMBAT_JUDGED", function(_, proven)
         if not proven then pending = nil end
     end, OWNER)

@@ -17,6 +17,7 @@ local FR = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r : mode débogage (lignes de débogage dans le chat) ; |cffffff00/hh debug memory|r : ce que HeadHunter garde en mémoire.",
     MEMORY_HEADER = "Mémoire : %.1f Mo utilisés, %.1f Mo après libération de ce qui ne sert plus. Estimations :",
     MEMORY_REST = "  Code, fenêtres et le reste : %.1f Mo",
+    MEMORY_BUSY = "  Un recalcul est en cours : les anciennes et les nouvelles listes sont toutes deux en mémoire jusqu'à la fin. Redemandez dans quelques secondes.",
     HELP_LOG = "|cffffff00/hh log [clear]|r : fenêtre du journal de débogage",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r : quelles API de WoW ce client propose ; 'watch' note les signaux de combat et de mort, 'witness' note la mort des autres joueurs proches, 'screenshot [1-10]' prend une capture d'écran de test, à cette qualité si elle est donnée",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r : données simulées ; 'send' les partage avec d'autres personnages (débogage) ; 'demo' remplit tous les onglets pour des captures d'écran",

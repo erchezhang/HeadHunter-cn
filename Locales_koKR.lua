@@ -17,6 +17,7 @@ local KR = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: 디버그 모드 켜기/끄기 (디버그 줄을 채팅에 표시); |cffffff00/hh debug memory|r: HeadHunter가 사용하는 메모리.",
     MEMORY_HEADER = "메모리: %.1f MB 사용 중, 사용하지 않는 메모리 정리 후 %.1f MB. 추정치:",
     MEMORY_REST = "  코드, 창 및 기타: %.1f MB",
+    MEMORY_BUSY = "  재계산 중입니다: 끝날 때까지 이전 목록과 새 목록이 모두 메모리에 있습니다. 몇 초 후에 다시 확인하세요.",
     HELP_LOG = "|cffffff00/hh log [clear]|r: 디버그 로그 창 표시",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r: 이 클라이언트가 제공하는 WoW API 보고; 'watch'는 실시간 전투/죽음 신호 기록, 'witness'는 근처 다른 플레이어의 죽음 기록, 'screenshot [1-10]'은 시험용 스크린샷을 한 장 찍습니다 (숫자를 주면 그 품질로)",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r: 모의 데이터 입력; 'send'는 다른 캐릭터와 공유 (디버그); 'demo'는 스크린샷용으로 모든 탭을 채움",

@@ -17,6 +17,7 @@ local RU = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: режим отладки (строки отладки в чат); |cffffff00/hh debug memory|r: что HeadHunter держит в памяти.",
     MEMORY_HEADER = "Память: %.1f МБ занято, %.1f МБ после очистки неиспользуемого. Оценки:",
     MEMORY_REST = "  Код, окна и прочее: %.1f МБ",
+    MEMORY_BUSY = "  Идёт пересчёт: до его конца в памяти и старые, и новые списки. Спросите снова через несколько секунд.",
     HELP_LOG = "|cffffff00/hh log [clear]|r: окно журнала отладки",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r: какие API WoW есть в этом клиенте; 'watch' пишет сигналы боя и смерти, 'witness' пишет смерти других игроков рядом, 'screenshot [1-10]' делает пробный скриншот, с этим качеством, если указано",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r: тестовые данные; 'send' делится ими с другими персонажами (отладка); 'demo' заполняет все вкладки для скриншотов",

@@ -1300,7 +1300,7 @@ local shownOngoing -- the ongoing count last logged (debug)
 function MainWindow:Refresh()
     sinceRefresh = 0
     if not (frame and frame:IsShown()) then return end
-    if current.tab == "duels" then ns.HighNoon:Ensure() end
+    if current.tab == "duels" then ns.HighNoon:Ensure(true) end
     local event = self:OpenEvent()
     local columns = event and self.COLUMNS.event or self.COLUMNS[current.tab] or self.COLUMNS.events
     local section = self.SectionOf(current.tab)

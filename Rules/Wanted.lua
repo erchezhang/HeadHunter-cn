@@ -21,9 +21,10 @@
 -- HH-167 (author, 2026-11-30: a player saw 175 MB; every new report made 26 MB of garbage
 -- recounting 5000 enemies over 5000 reports): a report added or updated recounts only the
 -- enemies it names, from an index of each enemy's reports (ComputeSome), with the same
--- engine and merges as a full recount. The full recount stays for what touches everyone:
--- login, catches, the website's lists, settings and the timers, and for more than
--- PARTIAL_MAX enemies waiting at once (a login catch-up).
+-- engine and merges as a full recount. So does a catch and a list record other HeadHunters
+-- shared (RequestSome: one outlaw each). The full recount stays for what touches everyone:
+-- login, our own website download, settings and the timers, and for more than PARTIAL_MAX
+-- enemies waiting at once (a login catch-up).
 
 local addonName, ns = ...
 local L = ns.L
@@ -513,18 +514,27 @@ function Wanted:RequestRecompute()
     self:Schedule()
 end
 
--- HH-167: a report added or updated: the enemies it names now and named before
-function Wanted:OnReport(report)
-    local before, now = Index(report)
-    for _, ids in ipairs({ before, now }) do
-        for id in pairs(ids) do
-            if not pendingIds[id] then
-                pendingIds[id] = true
-                pendingCount = pendingCount + 1
-            end
+-- HH-167: a recount of these enemies only (id -> true)
+function Wanted:RequestSome(ids)
+    for id in pairs(ids) do
+        if not pendingIds[id] then
+            pendingIds[id] = true
+            pendingCount = pendingCount + 1
         end
     end
     self:Schedule()
+end
+
+-- HH-167: a report added or updated: the enemies it names now and named before
+function Wanted:OnReport(report)
+    local before, now = Index(report)
+    self:RequestSome(before)
+    self:RequestSome(now)
+end
+
+-- HH-167: a full recount is under way (the old list and the new one both live until it ends)
+function Wanted:IsComputing()
+    return computing
 end
 
 -- Timers run out without any new report: re-check against the clock. HH-160: also once
@@ -557,8 +567,11 @@ ns.Events:Register("HH_INITIALIZED", function()
     local onReport = function(_, report) Wanted:OnReport(report) end
     ns.Events:Register("HH_REPORT_ADDED", onReport, OWNER)
     ns.Events:Register("HH_REPORT_UPDATED", onReport, OWNER)
-    ns.Events:Register("HH_JUSTICE_ADDED", request, OWNER)
-    ns.Events:Register("HH_JUSTICE_UPDATED", request, OWNER)
+    local onCatch = function(_, record)
+        if record and record.outlaw then Wanted:RequestSome({ [record.outlaw] = true }) else request() end
+    end
+    ns.Events:Register("HH_JUSTICE_ADDED", onCatch, OWNER)
+    ns.Events:Register("HH_JUSTICE_UPDATED", onCatch, OWNER)
     ns.Events:Register("HH_SETTING_CHANGED", function(_, path)
         if path == "serialKillerWindowMin" or path == "testWantedKills" then request() end
     end, OWNER)

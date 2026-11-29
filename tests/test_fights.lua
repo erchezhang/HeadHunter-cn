@@ -127,16 +127,21 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("a group member within fight range who fights there keeps us quiet; out of range we are told", function()
+    T.case("a party member who fights there keeps us quiet at any distance; a raid member only in range", function()
         local ns = H.Boot({ client = "forever" })
-        H.units.party1 = { name = "Vieta Theory", isPlayer = true, inCombat = true, inRange = true }
-        Ping(ns, "Vieta Theory", Ids(1, 3), true)
-        T.ok(not H.Printed("Skirmish"), "Vieta's fight is ours")
-
-        ns = H.Boot({ client = "forever" })
         H.units.party1 = { name = "Vieta Theory", isPlayer = true, inCombat = true, inRange = false }
         Ping(ns, "Vieta Theory", Ids(1, 3), true)
-        T.ok(H.Printed("Skirmish"), "far away: her fight is news")
+        T.ok(not H.Printed("Skirmish"), "our party: Vieta's fight is ours, also on a corpse run apart")
+
+        ns = H.Boot({ client = "forever" })
+        H.units.raid7 = { name = "Vieta Theory", isPlayer = true, inCombat = true, inRange = true }
+        Ping(ns, "Vieta Theory", Ids(1, 3), true)
+        T.ok(not H.Printed("Skirmish"), "a raid member next to us")
+
+        ns = H.Boot({ client = "forever" })
+        H.units.raid7 = { name = "Vieta Theory", isPlayer = true, inCombat = true, inRange = false }
+        Ping(ns, "Vieta Theory", Ids(1, 3), true)
+        T.ok(H.Printed("Skirmish"), "a raid member far away: their fight is news")
         T.noErrors()
     end)
 
@@ -213,6 +218,22 @@ return function(T, H)
         ns.Duels:OnDuelFinished()
         Bite()
         T.ok(ns.Fights:Proven(), "no duel: an enemy pet")
+        T.noErrors()
+    end)
+
+    T.case("HH-167: an alert needs a fight in the last minute, and names only the enemies of the last two", function()
+        local ns = H.Boot({ client = "forever" })
+        local function PingAt(sender, ids, ago, names)
+            local record = ns.Protocol.EncodeHotspot(1429, H.serverTime - ago, 0.4, 0.6, ids, names, nil, nil, nil, true)
+            H.Deliver(ns.Protocol.Pack("A", "P", { record }), sender)
+        end
+        PingAt("Vieta Theory", Ids(1, 3), 90)
+        T.ok(not H.Printed("Skirmish"), "a fight seen 90 s ago is no news")
+        PingAt("Kira Dawn", Ids(4, 5), 150, { { name = "Mr Munch", class = "SHAMAN", level = 58 } })
+        PingAt("Kira Dawn", Ids(4, 5), 2, { { name = "Eloria Talador", class = "PRIEST", level = 47 } })
+        T.ok(H.Printed("Skirmish"), "a fresh fight there is")
+        T.ok(H.Printed("Eloria Talador"), "the enemy fighting now is named")
+        T.ok(not H.Printed("Mr Munch"), "one gone for over two minutes is not")
         T.noErrors()
     end)
 

@@ -491,6 +491,7 @@ local TW = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r：開關除錯模式（除錯資訊回顯到聊天）；|cffffff00/hh debug memory|r：HeadHunter 佔用的記憶體。",
     MEMORY_HEADER = "記憶體：已用 %.1f MB，清理無用記憶體後 %.1f MB。估算：",
     MEMORY_REST = "  程式碼、視窗及其他：%.1f MB",
+    MEMORY_BUSY = "  正在重新計算：結束前新舊列表都在記憶體中。請幾秒後再查看。",
     HELP_LOG = "|cffffff00/hh log [clear]|r：顯示除錯日誌視窗",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r：報告此客戶端提供了哪些 WoW API；'watch' 記錄即時戰鬥與死亡訊號，'witness' 記錄附近其他玩家的死亡，'screenshot [1-10]' 截一張圖來測試，給出數字時用該畫質",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r：注入模擬資料；'send' 與其他角色共享（除錯），'demo' 用虛構資料填滿每個頁籤供截圖",

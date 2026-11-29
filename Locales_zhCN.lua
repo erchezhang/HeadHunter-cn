@@ -490,6 +490,7 @@ local CN = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r：开关调试模式（调试信息回显到聊天）；|cffffff00/hh debug memory|r：HeadHunter 占用的内存。",
     MEMORY_HEADER = "内存：已用 %.1f MB，清理无用内存后 %.1f MB。估算：",
     MEMORY_REST = "  代码、窗口及其他：%.1f MB",
+    MEMORY_BUSY = "  正在重新计算：结束前新旧列表都在内存中。请几秒后再查看。",
     HELP_LOG = "|cffffff00/hh log [clear]|r：显示调试日志窗口",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r：报告此客户端提供了哪些 WoW API；'watch' 记录实时战斗与死亡信号，'witness' 记录附近其他玩家的死亡，'screenshot [1-10]' 截一张图来测试，给出数字时用该画质",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r：注入模拟数据；'send' 与其他角色共享（调试），'demo' 用虚构数据填满每个页签供截图",

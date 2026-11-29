@@ -115,4 +115,5 @@ function Memory:Report()
         end
     end
     print(string.format(L.MEMORY_REST, math.max(0, (after or 0) / 1024 - total / MB)))
+    if ns.Wanted:IsComputing() or ns.HighNoon:IsComputing() then print(L.MEMORY_BUSY) end
 end

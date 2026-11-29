@@ -17,6 +17,7 @@ local BR = {
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: modo de depuração (linhas de depuração no chat); |cffffff00/hh debug memory|r: o que o HeadHunter guarda na memória.",
     MEMORY_HEADER = "Memória: %.1f MB em uso, %.1f MB depois de liberar o que não é mais usado. Estimativas:",
     MEMORY_REST = "  Código, janelas e o resto: %.1f MB",
+    MEMORY_BUSY = "  Uma recontagem está em andamento: as listas antigas e as novas ficam na memória até ela terminar. Pergunte de novo em alguns segundos.",
     HELP_LOG = "|cffffff00/hh log [clear]|r: janela do registro de depuração",
     HELP_PROBE = "|cffffff00/hh probe [watch|witness|screenshot]|r: quais APIs do WoW este cliente oferece; 'watch' registra sinais de combate e morte, 'witness' registra mortes de outros jogadores por perto, 'screenshot [1-10]' tira uma captura de tela de teste, com essa qualidade se informada",
     HELP_SIM = "|cffffff00/hh sim death|sighting|send|demo ...|r: dados simulados; 'send' compartilha com outros personagens (depuração); 'demo' preenche todas as abas para capturas de tela",

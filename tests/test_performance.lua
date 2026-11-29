@@ -126,6 +126,24 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("a catch and a list record other HeadHunters shared recount only their player", function()
+        local ns = H.Boot({ client = "era" })
+        H.Advance(ns.Wanted.DEBOUNCE)
+        for _ = 1, 10 do H.Advance(0) end
+        local full, some = 0, 0
+        local ComputeNow, ComputeSome = ns.Wanted.ComputeNow, ns.Wanted.ComputeSome
+        ns.Wanted.ComputeNow = function(...) full = full + 1; return ComputeNow(...) end
+        ns.Wanted.ComputeSome = function(...) some = some + 1; return ComputeSome(...) end
+        local record = ns.Protocol.EncodeJustice("Gank-Stonespine", H.serverTime - 10, 1429, "Hunter-Firemaw")
+        ns.Justice:OnPeer(record, "Hunter-Firemaw")
+        H.Advance(ns.Wanted.DEBOUNCE)
+        ns.Wanted:RequestSome({ ["Shared-Stonespine"] = true })
+        H.Advance(ns.Wanted.DEBOUNCE)
+        T.eq(full, 0, "no full recount")
+        T.eq(some, 2, "one recount each")
+        T.noErrors()
+    end)
+
     T.case("at 5000 reports: a new report and a resolved GUID make little garbage", function()
         local ns = H.Boot({ client = "era" })
         H.Advance(ns.Wanted.DEBOUNCE)

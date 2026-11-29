@@ -137,9 +137,22 @@ end
 
 -- Players seen lately (target, mouseover, nameplates, our opponent at the countdown):
 -- the duel message can come when the duelist is no longer targeted.
--- key -> { level, class, race, sex, at }
+-- key -> { level, class, race, sex, at }. HH-167: updated in place, and the ones older
+-- than SEEN_WINDOW are dropped at most once per SWEEP_INTERVAL (a busy city filled it with
+-- every player passing by)
 Duels.SEEN_WINDOW = 600
+Duels.SWEEP_INTERVAL = 60
 local seenUnits = {}
+local sweptAt = 0
+ns.Memory:Track("players seen lately (duels)", function() return seenUnits end)
+
+local function Sweep(now)
+    if now - sweptAt < Duels.SWEEP_INTERVAL then return end
+    sweptAt = now
+    for key, seen in pairs(seenUnits) do
+        if now - seen.at >= Duels.SEEN_WINDOW then seenUnits[key] = nil end
+    end
+end
 
 -- Also remembers the unit's target, unless `noTarget`
 function Duels:RememberUnit(unit, noTarget)
@@ -148,14 +161,18 @@ function Duels:RememberUnit(unit, noTarget)
     local key = U.UnitKey(unit)
     if not key then return end
     local level = U.UnitLevel(unit)
-    local old = seenUnits[key] or {}
-    seenUnits[key] = {
-        level = level and level >= 1 and level or old.level,
-        class = U.UnitClass(unit) or old.class,
-        race = U.UnitRace(unit) or old.race,
-        sex = U.UnitSex(unit) or old.sex,
-        at = U.Now(),
-    }
+    local now = U.Now()
+    Sweep(now)
+    local seen = seenUnits[key]
+    if not seen then
+        seen = {}
+        seenUnits[key] = seen
+    end
+    seen.level = level and level >= 1 and level or seen.level
+    seen.class = U.UnitClass(unit) or seen.class
+    seen.race = U.UnitRace(unit) or seen.race
+    seen.sex = U.UnitSex(unit) or seen.sex
+    seen.at = now
     self:CheckWaiting(key)
     if not noTarget then self:RememberUnit(unit .. "target", true) end
 end
