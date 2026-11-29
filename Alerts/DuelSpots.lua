@@ -601,6 +601,16 @@ function DuelSpots:AskInvite(zone, layerKey)
     return "opened", target
 end
 
+-- The way to the newest duel on that zone and layer (a waypoint, or coordinates in chat);
+-- returns how it was given (MapMarkers.GuideAndTell)
+function DuelSpots:Way(zone, layerKey)
+    local bucket = spots[zone] and spots[zone][layerKey]
+    local newest = bucket and Newest(bucket)
+    local zoneName = ns.Utils.MapName(zone) or L.UNKNOWN_ZONE
+    return ns.MapMarkers.GuideAndTell(zone, newest and newest.x, newest and newest.y,
+        string.format(L.MAP_DUELS_TITLE, zoneName), string.format(L.DUEL_SPOT_WAYPOINT, zoneName))
+end
+
 -------------------------------------------------
 -- Alerts
 -------------------------------------------------

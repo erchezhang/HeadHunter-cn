@@ -389,13 +389,13 @@ return function(T, H)
         H.playerMap = 1436
         for _, p in ipairs(ns.MapMarkers:PinsFor(1436)) do if p.kind == "duels" then pin = p end end
         text = Flat(pin.lines)
-        T.ok(text:find("Shift-click: whisper a HeadHunter for a group invite to Layer 3", 1, true) ~= nil, "shift-click names the layer")
+        T.ok(text:find("Click: whisper a HeadHunter for a group invite to Layer 3", 1, true) ~= nil, "a click names the layer")
         T.ok(text:find("Shift-right-click: choose the layer", 1, true) ~= nil, "shift-right-click hint")
         ns.DuelSpots:AskInvite(1436, 3)
         ns.DuelSpots:AskInvite(1436, 3)
         for _, p in ipairs(ns.MapMarkers:PinsFor(1436)) do if p.kind == "duels" then pin = p end end
         text = Flat(pin.lines)
-        T.ok(text:find("Shift-click: whisper", 1, true) ~= nil, "after asking: still the click hint")
+        T.ok(text:find("Click: whisper", 1, true) ~= nil, "after asking: still the click hint")
         H.playerMap = 1429
         H.mapRects["1436:1415"] = { 0.3, 0.4, 0.6, 0.8 }
         local onContinent = false

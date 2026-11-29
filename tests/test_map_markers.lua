@@ -624,6 +624,62 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("a DUELS mark clicks like a PvP mark: a click whispers on its zone's map, Shift-right-click chooses, Ctrl-click the way", function()
+        local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1417
+        H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
+        H.units.nameplate9 = { name = "Defias Thug", isPlayer = false, guid = "Creature-0-4613-0-5-116-0000ABCD" }
+        local P = ns.Protocol
+        for _, layer in ipairs({ 3, 4 }) do
+            local duels = {}
+            for i = 1, 10 do
+                duels[i] = { a = P.NameHash("Duelist" .. (i % 5) .. "-Firemaw"), b = P.NameHash("Duelist" .. ((i + 1) % 5) .. "-Firemaw"),
+                    t = H.serverTime - i * 61 }
+            end
+            local record = P.EncodeDuelSpot(1417, H.serverTime, 0.3, 0.4, layer, duels)
+            H.Deliver(P.Pack("A", "Z", { record }), "Host" .. layer .. "-Firemaw")
+        end
+        local map = H.worldMap
+        local function Label()
+            H.Advance(0.2)
+            for _, frame in ipairs(H.AllFrames()) do
+                if rawget(frame, "discs") and frame.kind == "duels" and frame.shown then return frame.label end
+            end
+        end
+        map:Open(1417)
+        local label = Label()
+        T.eq(label.clicks, true, "the zone's map: a plain click")
+        label.scripts.OnClick(label, "RightButton")
+        T.eq(#H.whispers, 0, "a plain right-click is not ours")
+        label.scripts.OnClick(label, "LeftButton")
+        T.ok(H.whispers[1] ~= nil, "the invite whisper opened")
+        T.eq(#H.waypoints, 0, "no way")
+        H.ctrlDown = true
+        label.scripts.OnClick(label, "LeftButton")
+        T.eq(#H.waypoints, 1, "Ctrl-click: the way to the duels")
+        T.ok(H.Printed("Waypoint set to the duels in Arathi Highlands"), "and says so")
+        T.eq(#H.whispers, 1, "no second whisper")
+        H.ctrlDown = false
+        T.ok(label.data.menu, "two layers to choose from")
+        local lines = {}
+        for _, line in ipairs(label.data.lines) do lines[#lines + 1] = type(line) == "table" and line[1] or line end
+        local text = table.concat(lines, "\n")
+        T.ok(text:find("Click: whisper", 1, true) and text:find("Shift-right-click: choose the layer", 1, true)
+            and text:find("Ctrl-click: the way to the duels", 1, true), "the hints")
+        map:Open(1415)
+        label = Label()
+        T.eq(label.clicks, false, "the continent: a plain click goes through, the map opens the zone")
+        T.ok(not label.data.menu, "no layer menu from the continent")
+        H.ctrlDown = true
+        H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+        T.eq(label.clicks, true, "Ctrl held: the mark takes the click")
+        label.scripts.OnClick(label, "LeftButton")
+        T.eq(#H.waypoints, 2, "the way from the continent too")
+        T.eq(#H.whispers, 1, "never a whisper from the continent")
+        H.ctrlDown = false
+        T.noErrors()
+    end)
+
     T.case("a world map that loads later is picked up", function()
         local ns = H.Boot({ client = "era" })
         H.playerMap = 1417

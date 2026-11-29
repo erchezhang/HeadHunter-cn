@@ -183,7 +183,9 @@ end
 -- HeadHunters to ask on the layer a click asks for, and the click hint. group: from
 -- DuelSpots:ByZone. layerKey is the layer the click asks an invite for (else the busiest
 -- layer, so the click says we are on it or nobody can be asked). HH-145: the click hint
--- says when we are not in that zone.
+-- says when we are not in that zone. Clicks as on a PvP mark (author, 2026-11-29): on its
+-- zone's map a click whispers (whisper), Shift-right-click chooses the layer (menu; a
+-- plain right-click zooms the map out), and Ctrl-click gives the way on any map.
 local function DuelPin(group, mapID, now)
     local x, y, zoneWidth = MapMarkers.Project(group.zone, group.x, group.y, mapID)
     if not x then return nil end
@@ -200,17 +202,21 @@ local function DuelPin(group, mapID, now)
         lines[#lines + 1] = string.format(L.DUEL_SPOT_HEADHUNTERS, DuelSpots:InviterNames(target.zone, target.layerKey))
     end
     lines[#lines + 1] = ns.Utils.Ago(math.max(0, now - group.t))
-    local inZone = DuelSpots:InZone(group.zone)
+    local onZoneMap = ns.Zones.ZoneOf(mapID) == group.zone and DuelSpots:InZone(group.zone)
+    local whisper = false
     if target then
         local state = DuelSpots:InviteState(target.zone, target.layerKey, now)
         if state == "away" then
             lines[#lines + 1] = string.format(L.DUEL_SPOT_CLICK_AWAY, ns.Utils.MapName(group.zone) or L.UNKNOWN_ZONE)
-        else
+        elseif onZoneMap then
+            whisper = state == "ok"
             lines[#lines + 1] = string.format(L.DUEL_SPOT_CLICK, DuelSpots:LayerText(target))
         end
     end
     local choices = DuelSpots:MenuSpots(group)
-    if #choices > 0 and inZone then lines[#lines + 1] = L.DUEL_SPOT_RIGHT_CLICK end
+    local menu = #choices > 0 and onZoneMap
+    if menu then lines[#lines + 1] = L.DUEL_SPOT_RIGHT_CLICK end
+    lines[#lines + 1] = L.DUEL_SPOT_CTRL_WAY
     return {
         kind = "duels",
         id = "duels:" .. group.zone,
@@ -220,6 +226,8 @@ local function DuelPin(group, mapID, now)
         zone = group.zone,
         layerKey = target and target.layerKey or group.spots[1].layerKey,
         choices = choices,
+        whisper = whisper,
+        menu = menu,
         lines = lines,
     }
 end
@@ -483,21 +491,23 @@ local function CtrlDown()
     return IsControlKeyDown ~= nil and IsControlKeyDown() == true
 end
 
--- Shift-click: a whisper asking for an invite to the top duel layer; shift-right-click:
--- choose the layer from a menu. From another zone both only say to come there first (HH-145).
+-- A duel mark (DuelPin): Ctrl-click the way to the duels; on its zone's map a click the
+-- whisper asking for an invite to the top layer we are not on, Shift-right-click the layer
+-- from a menu
 local function DuelClick(label, button)
     local data = label.data
-    if not data or data.kind ~= "duels" or not ShiftDown() then return end
-    if button == "RightButton" and ns.DuelSpots:InZone(data.zone) then
-        local entries = MapMarkers.DuelMenu(data)
-        if #entries == 0 then
-            ns:Print(L.DUEL_SPOT_SAME_LAYER)
-            return
-        end
-        ns.Select.ContextMenu(label, L.DUEL_SPOT_MENU_TITLE, entries)
+    if not data or data.kind ~= "duels" then return end
+    if CtrlDown() then
+        ns.DuelSpots:Way(data.zone, data.layerKey)
+    elseif button == "RightButton" then
+        if not (data.menu and ShiftDown()) then return end
+        ns.Select.ContextMenu(label, L.DUEL_SPOT_MENU_TITLE, MapMarkers.DuelMenu(data))
+        return
+    elseif data.whisper then
+        ns.DuelSpots:AskInvite(data.zone, data.layerKey)
+    else
         return
     end
-    ns.DuelSpots:AskInvite(data.zone, data.layerKey)
     Retooltip(label)
 end
 
@@ -597,14 +607,14 @@ local function Style(pin)
 end
 
 -- An area's mark takes clicks only when it can act, else they go through to the map: a PvP
--- mark of 2+ fires while Ctrl is held, or always while it can whisper; a duel mark while
--- Shift is held
+-- mark of 2+ fires while Ctrl is held, or always while it can whisper; a duel mark the same,
+-- and while Shift is held when it has a layer menu
 function MapMarkers.SetClicks(pin)
     local label, data = pin.label, pin.data
     if not (label and label.SetMouseClickEnabled and data) then return end
     local enabled
     if pin.kind == "duels" then
-        enabled = ShiftDown()
+        enabled = data.whisper == true or CtrlDown() or (data.menu == true and ShiftDown())
     else
         enabled = data.clickable == true and (data.whisper == true or CtrlDown())
     end
