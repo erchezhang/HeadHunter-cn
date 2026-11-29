@@ -88,14 +88,15 @@ local function OutlawName(entry)
 end
 
 -- One PvP area on its own zone's map (HH-163: a zone shows up to N of them), with its
--- layer line (Hotspots:LayerText). From 2 fires a click opens the invite whisper when a
--- HeadHunter there can be asked (`whisper`), and Ctrl-click gives the way to the fight, as
--- the game's own map pins take Ctrl-click (author, 2026-11-29)
+-- layer line (Hotspots:LayerText). From 2 fires, or a Skirmish in our zone (Joinable), a
+-- click opens the invite whisper when a HeadHunter there can be asked (`whisper`), and
+-- Ctrl-click gives the way to the fight, as the game's own map pins take Ctrl-click
+-- (author, 2026-11-29)
 local function HotspotPin(spot, mapID, now)
     local x, y, zoneWidth = MapMarkers.Project(spot.zone, spot.x, spot.y, mapID)
     if not x then return nil end
     local zoneName = ns.Utils.MapName(spot.zone) or L.UNKNOWN_ZONE
-    local clickable = spot.level >= ns.Hotspots.INVITE_LEVEL
+    local clickable = ns.Hotspots.Joinable(spot)
     local lines = {
         string.format(L.MAP_HOTSPOT_TITLE, L["HOTSPOT_LEVEL_" .. spot.level], zoneName),
         ns.Hotspots.Describe(spot.a, spot.e, spot.d),
@@ -123,7 +124,7 @@ end
 -- HH-163: on a continent or the world map, one PvP mark per zone at its hottest area,
 -- shaded by that area's level; the tooltip has a row per area (hottest first, with its
 -- layer line). A click goes through and the map opens the zone; Ctrl-click gives the way
--- to the hottest area of 2+ fires (its area and helpLevel). No whisper from here: the
+-- to the hottest area that takes clicks (Joinable; its area and helpLevel). No whisper from here: the
 -- layer is read on the zone's map (author, 2026-11-29). spots: the zone's shown areas.
 local function ZoneHotspotPin(spots, mapID, now)
     local hottest = spots[1]
@@ -137,7 +138,7 @@ local function ZoneHotspotPin(spots, mapID, now)
         if layer then text = string.format(L.MAP_HOTSPOT_ROW, text, layer) end
         lines[#lines + 1] = { L["HOTSPOT_LEVEL_" .. spot.level],
             string.format(L.MAP_HOTSPOT_ROW, text, ns.Utils.Ago(math.max(0, now - spot.t))) }
-        if not target and spot.level >= ns.Hotspots.INVITE_LEVEL then target = spot end
+        if not target and ns.Hotspots.Joinable(spot) then target = spot end
     end
     lines[#lines + 1] = L.MAP_HOTSPOT_OPEN
     if target then lines[#lines + 1] = L.HOTSPOT_CTRL_WAY end

@@ -302,7 +302,7 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("a PvP area of 2+ fires takes a click for help; a Skirmish does not", function()
+    T.case("a PvP area of 2+ fires takes a click for help; a Skirmish only in our zone", function()
         local ns = H.Boot({ client = "era" })
         H.playerMap = 1417
         Battle(ns, 1417)
@@ -317,8 +317,16 @@ return function(T, H)
         Ping(ns, 1436, "Alpha-Firemaw", Ids(1, 4))
         local skirmish = ns.MapMarkers:PinsFor(1436)[1]
         T.eq(skirmish.level, 1, "Skirmish")
+        T.ok(skirmish.clickable, "in our zone: clickable")
+        T.ok(Find("Click: whisper", skirmish.lines), "a click whispers")
+        T.ok(Find("Ctrl-click: the way to the fight", skirmish.lines), "Ctrl-click gives the way")
+
+        ns.Database:SetSetting("hotspotMapContinent", "skirmish")
+        H.playerMap = 1429
+        skirmish = ns.MapMarkers:PinsFor(1436)[1]
+        T.eq(skirmish.level, 1, "a Skirmish elsewhere, shown as the map reaches that far")
         T.ok(not skirmish.clickable, "no click")
-        T.ok(not Find("Click:", skirmish.lines), "no click hint")
+        T.ok(not Find("Click", skirmish.lines), "no click hint")
         T.noErrors()
     end)
 

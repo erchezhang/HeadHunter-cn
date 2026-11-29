@@ -104,8 +104,8 @@ Hotspots.SMALL_HEAT = 2
 Hotspots.ALERT_CONTINENT_FROM = { battle = Hotspots.BATTLE, warzone = Hotspots.WARZONE, greatwar = Hotspots.GREAT_WAR }
 Hotspots.MAP_CONTINENT_FROM = { skirmish = Hotspots.SKIRMISH, battle = Hotspots.BATTLE, warzone = Hotspots.WARZONE,
     greatwar = Hotspots.GREAT_WAR }
--- From this level (Battle) a click on the map's PvP mark is Help (author, 2026-10-08):
--- never for a Skirmish
+-- From this level (Battle) a click on the map's PvP mark is Help (author, 2026-10-08); a
+-- Skirmish only in the zone we are in (Joinable, author 2026-11-29)
 Hotspots.INVITE_LEVEL = Hotspots.BATTLE
 -- Help asks only a fighter whose newest ping is at most this old: still fighting there
 -- (pings go out every PING_INTERVAL while in combat). A player who won or left is not
@@ -1049,6 +1049,13 @@ function Hotspots:OnHelp(record, sender)
         combat = true,
     })
     ns.Events:Fire("HH_HELP_COMING", zone, sender)
+end
+
+-- Whether the map's mark of a burning area takes clicks (the invite whisper, the way): from
+-- INVITE_LEVEL anywhere, a Skirmish only in the zone we are in
+function Hotspots.Joinable(spot)
+    if spot.level >= Hotspots.INVITE_LEVEL then return true end
+    return spot.level >= Hotspots.SKIRMISH and ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) == spot.zone
 end
 
 -- Whether an alert at `level` about a fight in `zone` reaches us: a Skirmish only inside
