@@ -65,6 +65,7 @@ Detection\Classify.lua
 Detection\DeathReports.lua
 Detection\EraDeaths.lua
 Detection\ForeverDeaths.lua
+Detection\Fights.lua
 Detection\HonorKills.lua
 
 # Sync (M2)

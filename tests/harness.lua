@@ -266,6 +266,8 @@ function H.Install(opts)
     H.cleu = {}
     -- Death recap (Forever): nil = no recap, otherwise a list of recap events
     H.recap = nil
+    -- Damage meter (Forever, HH-165): the hits we took in the last combat, { isMob = bool }
+    H.meterTaken = {}
 
     _G.WOW_PROJECT_CLASSIC = 2
     _G.WOW_PROJECT_MAINLINE = 1
@@ -280,6 +282,16 @@ function H.Install(opts)
         GetRecapEvents = function() return H.recap end,
         GetRecapMaxHealth = function() return 100 end,
         GetRecapLink = function() return "[You died.]" end,
+    } or nil
+    _G.C_DamageMeter = (client == CLIENTS.forever) and {
+        IsDamageMeterAvailable = function() return true end,
+        GetCombatSessionSourceFromType = function(_, _, guid)
+            local spells = {}
+            for i, hit in ipairs(H.meterTaken) do
+                spells[i] = { spellID = 6603, creatureName = hit.name or "", combatSpellDetails = { isMob = hit.isMob } }
+            end
+            return guid and { combatSpells = spells, totalAmount = 0, maxAmount = 0 } or nil
+        end,
     } or nil
 
     _G.CreateFrame = function(_, name) return NewFrame(name) end

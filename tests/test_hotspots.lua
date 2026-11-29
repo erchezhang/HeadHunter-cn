@@ -196,6 +196,7 @@ return function(T, H)
             faction = "Horde", isPlayer = true, guid = "Player-4613-00ABCDEF" }
         H.units.nameplate1target = H.units.player
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        ns.Fights:Prove()
         H.Advance(5) -- tick
         -- in combat the outbox flushes every 10 s (Transport.COMBAT_FLUSH_INTERVAL)
         H.Advance(10)
@@ -289,6 +290,7 @@ return function(T, H)
             faction = "Horde", isPlayer = true, guid = "Player-4613-00ABCDEF" }
         H.units.nameplate1target = H.units.player
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        ns.Fights:Prove()
         H.Advance(5)
         Ping(ns, 1429, "Vieta Theory", Ids(1, 3))
         T.eq(ns.Hotspots:Now(1429), 2, "our own fight is seen")
@@ -296,6 +298,7 @@ return function(T, H)
         H.units.nameplate1 = nil
         H.units.nameplate1target = nil
         H.serverTime = H.serverTime + ns.Hotspots.WINDOW + 100
+        H.clock = H.clock + ns.Hotspots.WINDOW + 100
         H.printed = {}
         local record = ns.Protocol.EncodeHotspot(1429, H.serverTime - 1, 0.4, 0.6, { "00ABCDEF" }, nil, nil,
             { "A0000001", "A0000002", "A0000003" })
@@ -311,6 +314,7 @@ return function(T, H)
             faction = "Horde", isPlayer = true, guid = "Player-4613-00ABCDEF" }
         H.units.nameplate1target = H.units.player
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        ns.Fights:Prove()
         H.Advance(5)
         H.popups = {}
         Ping(ns, 1429, "Vieta Theory", Ids(1, 3))
@@ -665,6 +669,7 @@ return function(T, H)
         H.units.nameplate1target = H.units.player
         H.units.nameplate2target = H.units.nameplate4
         H.units.nameplate5target = H.units.nameplate2
+        ns.Fights:Prove()
         H.Advance(5) -- tick
         -- Another HeadHunter fought two other enemies here 4 minutes ago
         Ping(ns, 1429, "Other Hunter", { "OLD00001", "OLD00002" }, 240)
@@ -700,6 +705,7 @@ return function(T, H)
         T.eq(fighting, 2, "the attacker and the close group member's enemy")
         T.eq(idle, 1, "the one targeting nobody of ours")
         T.eq(unknown, 2, "two hidden combat flags")
+        ns.Fights:Prove()
         H.Advance(5) -- tick
         local nowA, nowE = ns.Hotspots:Now(1429)
         T.eq(nowE, 2, "the map shows 2 enemies")
@@ -751,6 +757,7 @@ return function(T, H)
     T.case("our own 1 vs 1 shows 1 vs 1 on our map, also after we die in it", function()
         local ns = H.Boot({ client = "forever" })
         OneOnOne()
+        ns.Fights:Prove()
         H.Advance(5)
         T.eq(table.concat({ ns.Hotspots:Now(1429) }, " vs "), "1 vs 1", "while fighting")
         local me = ns.Utils.UnitKey("player")
@@ -782,6 +789,7 @@ return function(T, H)
         H.units.nameplate2 = { name = "Quester", realm = "Reaper", level = 30, class = "MAGE", race = "Gnome",
             faction = "Alliance", isPlayer = true, guid = "Player-4613-00D00D00", inCombat = true }
         H.units.nameplate2target = { name = "Boar", level = 10, isPlayer = false, guid = "Creature-0-1-2-3-4-5" }
+        ns.Fights:Prove()
         H.Advance(5)
         T.eq(table.concat({ ns.Hotspots:Now(1429) }, " vs "), "1 vs 1", "the quester is not on our side")
         H.units.nameplate2target = H.units.nameplate1

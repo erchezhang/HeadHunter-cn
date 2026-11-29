@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Only real fights count.** An enemy player who only had you targeted used to make you a fighter in a PvP area, so a group member killing mobs next to you could get a Skirmish alert about "your" fight. Now you count only once you hit an enemy player, one hits you, you heal someone who is fighting, or someone dies. On Classic Era this is known at once from the combat log. On WoW Forever, where addons can't read the combat log, HeadHunter asks the game's damage meter when your combat ends whether a player hit you, so your fight is shared a few seconds late. Duels never count.
+- **No alert about your group's fight.** A group member near you who is fighting there keeps your alerts about that fight quiet, as your own fight does.
+- **Enemy healers count.** An enemy in combat who has a player fighting you targeted, like a priest healing the rogue on you, now counts as fighting on the map.
+- **Wars say who really fought.** Each player in a war record now says whether they were seen hitting the other side. The website counts those, and shows players who were only seen nearby apart.
+
 - **"Fair fight" is now "Even levels".** The label only ever checked that the killer was within 3 levels of you and that nobody else joined in. It never saw your health, the mobs on you or camping, so calling it fair promised too much. It now says what it checks, in plain white instead of green.
 - **Camped.** Die to the same player again within 10 minutes and the death says so: "Even levels · Camped (3 deaths in 6 min)", next to whatever else it was. You see it in chat, in the report popup, on your deaths tab and in `/hh deaths`, and everyone sees it in the recent kills on that player's WANTED poster. If someone camps you, put a bounty on them: "Camped me" is the bounty's first reason.
 - **Camping is no Gunslinger.** Gunslinger, the badge for players who mostly win fair 1 vs 1 fights, counted every kill. Killing the same player three times while they ran back from the graveyard made you one. Now one victim counts once an hour. The website counts the same way.
