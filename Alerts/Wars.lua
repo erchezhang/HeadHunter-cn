@@ -109,7 +109,7 @@ end
 local function MarkHere(war)
     if not Here(war.zone) then return end
     war.present = true
-    AddLayer(war, ns.Layer:Current())
+    AddLayer(war, ns.Layer:Shared())
 end
 
 -- The zone's heat changed: a war starts at 1 fire, a burning zone keeps its war going

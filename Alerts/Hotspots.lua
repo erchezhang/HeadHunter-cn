@@ -1338,7 +1338,7 @@ function Hotspots:Tick()
     local mapID = U.PlayerMapID()
     local place, x, y = ns.Zones.ToZone(mapID, U.PlayerPosition(mapID))
     local now = U.ServerTime()
-    local layer = ns.Layer:Current()
+    local layer = ns.Layer:Shared()
     local counts = { a = #allies, e = #ids }
     local zone = self:AddFighter(place, Me(), now, x, y, ids,
         { enemies = enemies, layer = layer, allies = allies, counts = counts })

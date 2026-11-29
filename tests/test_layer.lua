@@ -27,15 +27,17 @@ return function(T, H)
         _G.canaccessvalue = nil
     end)
 
-    T.case("current layer: from nameplates, stale after 60 s, cleared on zone change, rescanned", function()
+    T.case("current layer: from nameplates, kept until a move, cleared on zone change, rescanned", function()
         local ns = H.Boot({ client = "era" })
         T.eq(ns.Layer:Current(), nil, "unknown at first")
         H.units.nameplate1 = NPC(777)
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
         T.eq(ns.Layer:Current(), 777, "read from the NPC nameplate")
         H.units.nameplate1 = nil
-        H.clock = H.clock + 61
-        T.eq(ns.Layer:Current(), nil, "stale and nothing to rescan")
+        H.clock = H.clock + 600
+        T.eq(ns.Layer:Current(), 777, "kept: ten minutes of fighting players read no layer")
+        H.Fire("GROUP_JOINED")
+        T.eq(ns.Layer:Current(), nil, "a group joined may move us")
         H.units.target = NPC(778)
         T.eq(ns.Layer:Current(), 778, "rescanned from the target")
         H.Fire("ZONE_CHANGED_NEW_AREA")
@@ -44,6 +46,44 @@ return function(T, H)
         H.units.mouseover = NPC(9)
         H.Slash("layer")
         T.ok(H.Printed("Your layer: 9"), "/hh layer")
+        T.noErrors()
+    end)
+
+    T.case("after a move the NPCs still in view are not read for 10 s; pets never", function()
+        local ns = H.Boot({ client = "era" })
+        H.units.nameplate1 = NPC(777)
+        H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        H.Fire("GROUP_LEFT")
+        T.eq(ns.Layer:Current(), nil, "the NPC of the layer we may have left is not read")
+        H.clock = H.clock + ns.Layer.STALE_FOR + 1
+        T.eq(ns.Layer:Current(), 777, "read again after STALE_FOR")
+        H.Fire("ZONE_CHANGED_NEW_AREA")
+        H.units.nameplate1 = { name = "Searing Totem", isPlayer = false, playerControlled = true,
+            guid = "Creature-0-4613-0-555-2523-0000ABCD" }
+        T.eq(ns.Layer:Current(), nil, "a totem carries the layer it was made on: never read")
+        T.noErrors()
+    end)
+
+    T.case("Era: Nova World Buffs' number first; Forever from build 71037: numbers are our own", function()
+        local ns = H.Boot({ client = "era" })
+        H.units.target = NPC(777)
+        _G.NWB_CurrentLayer = 2
+        T.eq(ns.Layer:Current(), 2, "Nova World Buffs' layer")
+        T.eq(ns.Layer:Shared(), 2, "shared with other players")
+        _G.NWB_CurrentLayer = 0
+        T.eq(ns.Layer:Current(), 777, "the NPC when it knows none")
+        _G.NWB_CurrentLayer = nil
+
+        local forever = H.Boot({ client = "forever" })
+        H.units.target = NPC(777)
+        T.eq(forever.Layer:Shared(), 777, "an older Forever build: shared")
+        forever.Layer.isPrivate = nil
+        local build = _G.GetBuildInfo
+        _G.GetBuildInfo = function() return "1.0.0", "71037", "Nov 20 2026", 16001 end
+        T.eq(forever.Layer:Current(), 777, "our own number, for ourselves")
+        T.eq(forever.Layer:Shared(), nil, "nothing for others to compare with")
+        T.eq(forever.Layer:Compare(777, 1429), nil, "nor compared")
+        _G.GetBuildInfo = build
         T.noErrors()
     end)
 
