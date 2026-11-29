@@ -97,6 +97,13 @@ return function(T, H)
         T.eq(ns.Database:GetSetting("gangChatColor"), "ff9f40", "a player's own orange stays")
     end)
 
+    T.case("PvP alerts reach the whole continent from a Warzone and map marks from a Battle by default", function()
+        local ns = H.Boot({ client = "era", savedDB = { schemaVersion = 6, settings = { alerts = { range = "adjacent" } } } })
+        T.eq(ns.Database:GetSetting("alerts.hotspotContinent"), "warzone", "alerts")
+        T.eq(ns.Database:GetSetting("hotspotMapContinent"), "battle", "map marks")
+        T.eq(ns.Database:GetSetting("alerts.range"), "adjacent", "the other alerts keep their range")
+    end)
+
     T.case("debug setting restores debug mode", function()
         local ns = H.Boot({ client = "era", savedDB = { settings = { debug = true } } })
         T.eq(ns.debugMode, true, "debugMode")

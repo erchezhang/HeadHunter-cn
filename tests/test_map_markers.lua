@@ -112,6 +112,7 @@ return function(T, H)
 
     T.case("a fight at a dungeon entrance shows on the zone map, not only the continent", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1426
         DungeonEntrance()
         Ping(ns, 9002, "Alpha-Firemaw", Ids(1, 12), 5, 0.5, 0.5)
         local spots = ns.Hotspots:Active()
@@ -170,6 +171,7 @@ return function(T, H)
 
     T.case("fire pin on its zone, projected on the continent, absent elsewhere", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1417
         Battle(ns, 1417)
         local pins = ns.MapMarkers:PinsFor(1417)
         T.eq(#pins, 1, "one pin on Arathi")
@@ -198,6 +200,7 @@ return function(T, H)
 
     T.case("HH-163: the zone map shows each area at its fight; the continent one mark per zone with a row per area", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1417
         Ping(ns, 1417, "Alpha-Firemaw", Ids(1, 12), nil, 0.2, 0.2)
         Ping(ns, 1417, "Bravo-Firemaw", Ids(20, 23), nil, 0.8, 0.8)
         local pins = ns.MapMarkers:PinsFor(1417)
@@ -207,7 +210,7 @@ return function(T, H)
         T.ok(pins[1].clickable, "Shift-click Help on the zone map")
         near(pins[2].x, 0.8, "the Skirmish at its fight")
         T.ok(pins[1].id ~= pins[2].id, "each its own mark")
-        T.eq(ns.Hotspots:Help(1417, "Skirmish", true, pins[2].area), "waypoint", "Help from a mark")
+        T.eq(ns.Hotspots:Help(1417, "Skirmish", pins[2].area), "waypoint", "Help from a mark")
         near(H.waypoints[#H.waypoints].x, 0.8, "the way to that area's fight")
 
         H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
@@ -217,7 +220,8 @@ return function(T, H)
         near(pin.x, 0.54, "at the hottest area")
         near(pin.y, 0.34, "at the hottest area")
         T.eq(pin.level, 2, "shaded as the hottest area")
-        T.ok(not pin.clickable, "no click of its own: the map opens the zone")
+        T.ok(pin.clickable and not pin.whisper, "the way on a Ctrl-click, no whisper; a plain click opens the zone")
+        T.ok(Find("Ctrl-click: the way to the fight", pin.lines), "says so")
         T.ok(Find("Arathi Highlands", pin.lines), "the zone's name")
         local rows = {}
         for _, line in ipairs(pin.lines) do
@@ -245,8 +249,9 @@ return function(T, H)
             local zone = 5000 + i
             H.maps[zone] = { mapID = zone, name = "Zone " .. i, mapType = 3, parentMapID = 1415 }
             H.mapRects[zone .. ":1415"] = { 0.1, 0.2, 0.1, 0.2 }
-            Ping(ns, zone, "Hunter" .. i .. "-Firemaw", Ids(1, 3 + i), nil, 0.5, 0.5)
-            Ping(ns, zone, "Other" .. i .. "-Firemaw", Ids(1, 3 + i), nil, 0.1, 0.1)
+            Ping(ns, zone, "Hunter" .. i .. "-Firemaw", Ids(1, 12), nil, 0.5, 0.5)
+            Ping(ns, zone, "Other" .. i .. "-Firemaw", Ids(13, 24), nil, 0.5, 0.5)
+            Ping(ns, zone, "Third" .. i .. "-Firemaw", Ids(25, 24 + i), nil, 0.5, 0.5)
         end
         local pins = ns.MapMarkers:PinsFor(1415)
         T.eq(#pins, 10, "10 marks")
@@ -268,25 +273,66 @@ return function(T, H)
         T.ok(text:find("≈12 Horde fighting 1 Alliance", 1, true) ~= nil, "both sides: " .. text)
     end)
 
-    T.case("a PvP area of 2+ fires takes a click for help; a Skirmish does not", function()
+    T.case("the map shows a Skirmish in our zone, a Battle anywhere by default, farther from the level chosen", function()
         local ns = H.Boot({ client = "era" })
+        local function Shown()
+            local zones = {}
+            for _, spot in ipairs(ns.Hotspots:Active()) do zones[spot.zone] = spot.level end
+            return zones
+        end
+        Ping(ns, 1436, "Alpha-Firemaw", Ids(1, 4))
+        Battle(ns, 1417)
+        T.eq(Shown()[1436], nil, "no Skirmish in Westfall from Elwynn")
+        T.eq(Shown()[1417], 2, "a Battle in Arathi, far from Elwynn")
+        ns.SettingsPanel.Set(ns.SettingsPanel.Option("hotspotMapContinent"), "warzone")
+        T.eq(Shown()[1417], nil, "not with the map from a Warzone")
+        Ping(ns, 1436, "Bravo-Firemaw", Ids(5, 12))
+        T.eq(Shown()[1436], 2, "a Battle next door shows whatever the setting")
+        Ping(ns, 1417, "Charlie-Firemaw", Ids(13, 24))
+        T.eq(Shown()[1417], 3, "a Warzone in Arathi")
+        ns.SettingsPanel.Set(ns.SettingsPanel.Option("hotspotMapContinent"), "never")
+        T.eq(Shown()[1417], nil, "never: nothing farther than next door")
+        T.eq(Shown()[1436], 2, "next door still")
+        Ping(ns, 1434, "Echo-Firemaw", Ids(60, 63))
+        T.eq(Shown()[1434], nil, "a far Skirmish: not with never")
+        ns.SettingsPanel.Set(ns.SettingsPanel.Option("hotspotMapContinent"), "skirmish")
+        T.eq(Shown()[1434], 1, "with the map from a Skirmish")
+        H.playerMap = 1417
+        T.eq(#ns.MapMarkers:PinsFor(1417), 1, "everything in the zone we are in")
+        T.noErrors()
+    end)
+
+    T.case("a PvP area of 2+ fires takes a click for help; a Skirmish only in our zone", function()
+        local ns = H.Boot({ client = "era" })
+        H.playerMap = 1417
         Battle(ns, 1417)
         local battle = ns.MapMarkers:PinsFor(1417)[1]
         T.eq(battle.level, 2, "Battle")
         T.ok(battle.clickable, "clickable")
         T.eq(battle.zone, 1417, "knows its zone")
-        T.ok(Find("Shift-click", battle.lines), "says what a click does")
+        T.ok(Find("Click: whisper", battle.lines), "a click whispers")
+        T.ok(Find("Ctrl-click: the way to the fight", battle.lines), "Ctrl-click gives the way")
 
+        H.playerMap = 1436
         Ping(ns, 1436, "Alpha-Firemaw", Ids(1, 4))
         local skirmish = ns.MapMarkers:PinsFor(1436)[1]
         T.eq(skirmish.level, 1, "Skirmish")
+        T.ok(skirmish.clickable, "in our zone: clickable")
+        T.ok(Find("Click: whisper", skirmish.lines), "a click whispers")
+        T.ok(Find("Ctrl-click: the way to the fight", skirmish.lines), "Ctrl-click gives the way")
+
+        ns.Database:SetSetting("hotspotMapContinent", "skirmish")
+        H.playerMap = 1429
+        skirmish = ns.MapMarkers:PinsFor(1436)[1]
+        T.eq(skirmish.level, 1, "a Skirmish elsewhere, shown as the map reaches that far")
         T.ok(not skirmish.clickable, "no click")
-        T.ok(not Find("Shift-click", skirmish.lines), "no click hint")
+        T.ok(not Find("Click", skirmish.lines), "no click hint")
         T.noErrors()
     end)
 
     T.case("HH-164: a PvP area stays 5 min after the last activity by default; new activity restarts it", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1417
         Battle(ns, 1417) -- pings 5 s ago
         T.eq(#ns.MapMarkers:PinsFor(1417), 1, "burning")
         T.eq(ns.Hotspots:Heat(1417), 14, "heat now")
@@ -303,6 +349,7 @@ return function(T, H)
 
     T.case("HH-164: the setting keeps a PvP area 3 to 10 min; raising it shows a quiet area again as it last was", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1417
         ns.SettingsPanel.Set(ns.SettingsPanel.Option("hotspotMapMinutes"), 3)
         Battle(ns, 1417)
         H.serverTime = H.serverTime + 2 * 60
@@ -441,6 +488,7 @@ return function(T, H)
 
     T.case("pins drawn on the shown map, follow map changes, zoom and data", function()
         local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1417
         local map, M = H.worldMap, ns.MapMarkers
         map:Open(1417)
         T.eq(M:ShownCount(), 0, "nothing yet")
@@ -495,6 +543,7 @@ return function(T, H)
 
     T.case("other addons' pins on the map never cover ours; tooltips stay above", function()
         local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1417
         local map, M = H.worldMap, ns.MapMarkers
         local canvas = map.ScrollContainer.Child
         canvas.strata, canvas.frameLevel = "HIGH", 10
@@ -542,32 +591,134 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("an area's mark takes clicks only while Shift is held", function()
+    T.case("a PvP mark of 2+ fires: a click whispers on its zone's map, Ctrl-click gives the way on both maps", function()
         local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1417
+        H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
         local map = H.worldMap
-        map:Open(1417)
         Battle(ns, 1417)
-        H.Advance(0.2)
-        local label
-        for _, frame in ipairs(H.AllFrames()) do
-            if rawget(frame, "discs") and frame.shown then label = frame.label end
+        local function Label()
+            H.Advance(0.2)
+            for _, frame in ipairs(H.AllFrames()) do
+                if rawget(frame, "discs") and frame.shown then return frame.label end
+            end
         end
-        T.eq(label.clicks, false, "a plain click goes through to the map")
+        map:Open(1417)
+        local label = Label()
+        T.eq(label.clicks, true, "the zone's map: a plain click")
+        T.eq(label.passRight, true, "a right-click goes through: the map zooms out")
         label.scripts.OnClick(label, "LeftButton")
-        T.eq(#H.waypoints + #H.whispers, 0, "and does nothing")
+        T.ok(H.whispers[1] ~= nil, "the invite whisper opened")
+        T.eq(#H.waypoints, 0, "no way")
+        H.ctrlDown = true
+        label.scripts.OnClick(label, "LeftButton")
+        T.ok(H.Printed("Arathi Highlands"), "Ctrl-click: the way to the fight")
+        T.eq(#H.whispers, 1, "no second whisper")
+        H.ctrlDown = false
+        H.printed = {}
+        map:Open(1415)
+        label = Label()
+        T.eq(label.clicks, false, "the continent: a plain click goes through, the map opens the zone")
+        label.scripts.OnClick(label, "LeftButton")
+        T.ok(not H.Printed("Arathi Highlands"), "and does nothing of ours")
+        H.ctrlDown = true
+        H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+        T.eq(label.clicks, true, "Ctrl held: the mark takes the click")
+        label.scripts.OnClick(label, "LeftButton")
+        T.ok(H.Printed("Arathi Highlands"), "the way to the zone's Battle")
+        T.eq(#H.whispers, 1, "never a whisper from the continent")
+        H.ctrlDown = false
+        H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
+        T.eq(label.clicks, false, "Ctrl let go")
+        T.noErrors()
+    end)
+
+    T.case("a DUELS mark clicks like a PvP mark: a click whispers on its zone's map, Shift-right-click chooses, Ctrl-click the way", function()
+        local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1417
+        H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
+        H.units.nameplate9 = { name = "Defias Thug", isPlayer = false, guid = "Creature-0-4613-0-5-116-0000ABCD" }
+        local P = ns.Protocol
+        for _, layer in ipairs({ 3, 4 }) do
+            local duels = {}
+            for i = 1, 10 do
+                duels[i] = { a = P.NameHash("Duelist" .. (i % 5) .. "-Firemaw"), b = P.NameHash("Duelist" .. ((i + 1) % 5) .. "-Firemaw"),
+                    t = H.serverTime - i * 61 }
+            end
+            local record = P.EncodeDuelSpot(1417, H.serverTime, 0.3, 0.4, layer, duels)
+            H.Deliver(P.Pack("A", "Z", { record }), "Host" .. layer .. "-Firemaw")
+        end
+        local map = H.worldMap
+        local function Label()
+            H.Advance(0.2)
+            for _, frame in ipairs(H.AllFrames()) do
+                if rawget(frame, "discs") and frame.kind == "duels" and frame.shown then return frame.label end
+            end
+        end
+        map:Open(1417)
+        local label = Label()
+        T.eq(label.clicks, true, "the zone's map: a plain click")
+        T.eq(label.passRight, true, "a plain right-click goes through: the map zooms out")
         H.shiftDown = true
         H.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
-        T.eq(label.clicks, true, "Shift held: the mark takes the click")
-        label.scripts.OnClick(label, "LeftButton")
-        T.ok(H.Printed("Arathi Highlands"), "Help: the way to the fight")
+        T.eq(label.passRight, false, "Shift held: the right-click opens the layer menu")
         H.shiftDown = false
         H.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-        T.eq(label.clicks, false, "Shift let go")
+        T.eq(label.passRight, true, "Shift let go")
+        label.scripts.OnClick(label, "RightButton")
+        T.eq(#H.whispers, 0, "a plain right-click is not ours")
+        label.scripts.OnClick(label, "LeftButton")
+        T.ok(H.whispers[1] ~= nil, "the invite whisper opened")
+        T.eq(#H.waypoints, 0, "no way")
+        H.ctrlDown = true
+        label.scripts.OnClick(label, "LeftButton")
+        T.eq(#H.waypoints, 1, "Ctrl-click: the way to the duels")
+        T.ok(H.Printed("Waypoint set to the duels in Arathi Highlands"), "and says so")
+        T.eq(#H.whispers, 1, "no second whisper")
+        H.ctrlDown = false
+        T.ok(label.data.menu, "two layers to choose from")
+        local lines = {}
+        for _, line in ipairs(label.data.lines) do lines[#lines + 1] = type(line) == "table" and line[1] or line end
+        local text = table.concat(lines, "\n")
+        T.ok(text:find("Click: whisper", 1, true) and text:find("Shift-right-click: choose the layer", 1, true)
+            and text:find("Ctrl-click: the way to the duels", 1, true), "the hints")
+        map:Open(1415)
+        label = Label()
+        T.eq(label.clicks, false, "the continent: a plain click goes through, the map opens the zone")
+        T.ok(not label.data.menu, "no layer menu from the continent")
+        H.ctrlDown = true
+        H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+        T.eq(label.clicks, true, "Ctrl held: the mark takes the click")
+        label.scripts.OnClick(label, "LeftButton")
+        T.eq(#H.waypoints, 2, "the way from the continent too")
+        T.eq(#H.whispers, 1, "never a whisper from the continent")
+        H.ctrlDown = false
+        T.noErrors()
+    end)
+
+    T.case("changing how far map marks reach redraws the open map", function()
+        local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1429
+        H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
+        Battle(ns, 1417)
+        local function Shown()
+            H.Advance(0.2)
+            local n = 0
+            for _, frame in ipairs(H.AllFrames()) do
+                if rawget(frame, "discs") and frame.kind == "hotspot" and frame.shown then n = n + 1 end
+            end
+            return n
+        end
+        H.worldMap:Open(1415)
+        T.eq(Shown(), 1, "a far Battle on the continent map")
+        ns.SettingsPanel.Set(ns.SettingsPanel.Option("hotspotMapContinent"), "warzone")
+        T.eq(Shown(), 0, "gone at once when marks reach the continent only from a Warzone")
         T.noErrors()
     end)
 
     T.case("a world map that loads later is picked up", function()
         local ns = H.Boot({ client = "era" })
+        H.playerMap = 1417
         _G.WorldMapFrame = H.NewWorldMap()
         H.worldMap = _G.WorldMapFrame
         H.Fire("ADDON_LOADED", "Blizzard_WorldMap")

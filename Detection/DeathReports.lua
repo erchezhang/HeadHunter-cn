@@ -152,7 +152,7 @@ function DeathReports:Record(report, source)
         report.mapID = U.PlayerMapID()
         report.x, report.y = U.PlayerPosition(report.mapID)
     end
-    report.layer = report.layer or ns.Layer:Current()
+    report.layer = report.layer or ns.Layer:Shared()
     if report.helpers == nil then report.helpers = DeathReports.CountHelpers() end
     report.confidence = report.confidence or source or "inferred"
     report.classification = ns.Classify.Report(report)

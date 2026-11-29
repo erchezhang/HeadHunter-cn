@@ -73,7 +73,7 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("Help sends a quiet help note, never chat", function()
+    T.case("Help sends a quiet help note, never in chat", function()
         -- Forever: the channel reaches everyone (on Era the note goes to guild and group)
         local ns = H.Boot({ client = "forever" })
         Ping(ns, 1436, "Alpha Hunter", Ids(1, 10))
@@ -82,7 +82,7 @@ return function(T, H)
         local note
         for _, m in ipairs(H.sent) do if m.message:find("^1AB:") then note = m end end
         T.ok(note ~= nil, "help note sent as an addon message")
-        T.eq(#H.chatSent, 0, "no chat")
+        for _, line in ipairs(H.chatSent) do T.eq(line.chatType, "WHISPER", "only the invite whisper is chat") end
         T.noErrors()
     end)
 
@@ -101,6 +101,109 @@ return function(T, H)
         H.printed = {}
         H.Deliver(Help(2), "Iron-Firemaw")
         T.ok(not H.Printed("is coming to the fight"), "once a minute per helper")
+        T.noErrors()
+    end)
+
+    T.case("no help note from a player already in our fight or our group", function()
+        local ns = H.Boot({ client = "era" })
+        local U = ns.Utils
+        local function Help(seconds)
+            return ns.Protocol.Pack("A", "B", { ns.Protocol.EncodeHelp(1436, H.serverTime + seconds) })
+        end
+        ns.Hotspots:AddFighter(1436, U.CompactName(U.UnitKey("player")), H.serverTime, 0.4, 0.6, {})
+        ns.Hotspots:AddFighter(1436, U.CompactName("Iron-Firemaw"), H.serverTime, 0.4, 0.6, {})
+        H.Deliver(Help(0), "Iron-Firemaw")
+        T.ok(not H.Printed("is coming to the fight"), "a fighter there")
+
+        H.units.party1 = { name = "Catava", isPlayer = true, inCombat = true, inRange = true }
+        H.Deliver(Help(1), "Catava-Firemaw")
+        T.ok(not H.Printed("is coming to the fight"), "a group member close to us")
+
+        H.units.party1.inRange = false
+        H.Deliver(Help(2), "Catava-Firemaw")
+        T.ok(not H.Printed("is coming to the fight"), "a group member far away")
+
+        H.units.party1 = nil
+        H.Deliver(Help(3), "Catava-Firemaw")
+        T.ok(H.Printed("Catava%]|h|r is coming to the fight"), "the same player out of our group is told")
+        T.noErrors()
+    end)
+
+    T.case("Help sends no help note while we fight there ourselves", function()
+        local ns = H.Boot({ client = "forever" })
+        local U = ns.Utils
+        Ping(ns, 1436, "Alpha Hunter", Ids(1, 10))
+        ns.Hotspots:Help(1436, "Battle")
+        H.Advance(3)
+        local function Notes()
+            local count = 0
+            for _, m in ipairs(H.sent) do if m.message:find("^1AB:") then count = count + 1 end end
+            return count
+        end
+        T.eq(Notes(), 1, "a note while away")
+        H.sent = {}
+        H.Advance(60)
+        ns.Hotspots:AddFighter(1436, U.CompactName(U.UnitKey("player")), H.serverTime, 0.4, 0.6, {})
+        ns.Hotspots:Help(1436, "Battle")
+        H.Advance(3)
+        T.eq(Notes(), 0, "no note once we fight there")
+        T.noErrors()
+    end)
+
+    T.case("a PvP mark says which layers its HeadHunters fight on", function()
+        local ns = H.Boot({ client = "era" })
+        local function Lines(mapID)
+            return table.concat(ns.MapMarkers:PinsFor(mapID)[1].lines, "\n")
+        end
+        Ping(ns, 1429, "Alpha-Firemaw", Ids(1, 10))
+        T.ok(Lines(1429):find("Layer unknown", 1, true) ~= nil, "nobody said their layer")
+        Ping(ns, 1429, "Alpha-Firemaw", Ids(1, 10), nil, 9)
+        Ping(ns, 1429, "Bravo-Firemaw", Ids(1, 2), nil, 3)
+        T.ok(Lines(1429):find("Layer 3, Layer 9", 1, true) ~= nil, "each layer, lowest first")
+        OurLayer(9)
+        T.ok(Lines(1429):find("Layer 3, Layer 9 (your layer)", 1, true) ~= nil, "ours marked")
+        H.mapRects["1429:1415"] = { 0.4, 0.5, 0.6, 0.7 }
+        local rows = {}
+        for _, line in ipairs(ns.MapMarkers:PinsFor(1415)[1].lines) do
+            if type(line) == "table" then rows[#rows + 1] = line[2] end
+        end
+        T.ok(rows[1]:find("Layer 3, Layer 9", 1, true) ~= nil, "in the continent's row too: " .. rows[1])
+        T.noErrors()
+    end)
+
+    T.case("the map asks a HeadHunter who fought in the last 5 minutes; the popup only one fighting now", function()
+        local ns = H.Boot({ client = "era" })
+        OurLayer(7)
+        Ping(ns, 1429, "Alpha-Firemaw", Ids(1, 10), nil, 9)
+        H.serverTime = H.serverTime + 180
+        local lines = table.concat(ns.MapMarkers:PinsFor(1429)[1].lines, "\n")
+        T.ok(lines:find("Click: whisper", 1, true) ~= nil, "the mark still offers the whisper after 3 minutes")
+        ns.Hotspots:MapInvite(1429)
+        T.eq(H.whispers[1] and H.whispers[1].target, "Alpha", "a whisper opened to them")
+        ns.Hotspots:Help(1429, "Battle")
+        T.eq(#H.chatSent, 0, "the popup sends none: their fight is over")
+        T.noErrors()
+    end)
+
+    T.case("in our zone: no whisper to a HeadHunter in sight; the mark says our layer; Forever shows no numbers", function()
+        local ns = H.Boot({ client = "forever" })
+        local P = ns.Protocol
+        local function From(sender, allies, layer)
+            local record = P.EncodeHotspot(1429, H.serverTime - 5, 0.4, 0.6, Ids(1, 10), nil, layer, allies)
+            H.Deliver(P.Pack("A", "P", { record }), sender)
+        end
+        From("Alpha Hunter", { "00A1A1A1" }, 4242)
+        local function Lines() return table.concat(ns.MapMarkers:PinsFor(1429)[1].lines, "\n") end
+        T.ok(Lines():find("Click: whisper", 1, true) ~= nil, "layer unknown: the whisper is offered")
+        T.ok(Lines():find("Layer 4242", 1, true) ~= nil, "an older Forever build still shares numbers")
+        ns.Layer.isPrivate = true
+        T.ok(not Lines():find("Layer", 1, true), "Forever's private numbers: no layer line")
+        H.units.nameplate3 = { name = "Alpha", realm = "Hunter", isPlayer = true, faction = "Alliance",
+            guid = "Player-4613-00A1A1A1" }
+        H.clock = H.clock + 0.02
+        T.ok(Lines():find("Your layer", 1, true) ~= nil, "a player of the fight in sight: our layer")
+        T.ok(not Lines():find("Click: whisper", 1, true), "and no whisper to the HeadHunter we can see")
+        T.ok(Lines():find("Ctrl-click: the way to the fight", 1, true) ~= nil, "the way still")
         T.noErrors()
     end)
 
@@ -165,10 +268,11 @@ return function(T, H)
         ns.Hotspots:Help(1417, "Battle")
         T.eq(#H.chatSent, 1, "from Elwynn Forest: one whisper to the fight in Arathi Highlands")
         T.eq(H.chatSent[1].target, "Alpha-Firemaw", "to the fighter")
+        H.playerMap = 1437
         local pin = ns.MapMarkers:PinsFor(1417)[1]
         local text = table.concat(pin.lines, "\n")
-        T.ok(text:find("Shift-click: the way to the fight, and a whisper", 1, true) ~= nil, "the map can still open a whisper")
-        ns.Hotspots:Help(1417, "Battle", true)
+        T.ok(text:find("Click: whisper", 1, true) ~= nil, "the map can still open a whisper")
+        ns.Hotspots:MapInvite(1417)
         T.eq(#H.chatSent, 1, "from the map: nothing sent")
         T.eq(H.whispers[1].target, "Alpha", "a whisper opened to the fighter, asked or not")
         T.ok(H.whispers[1].text:find("invite", 1, true) ~= nil, "asking for an invite, for the player to send")

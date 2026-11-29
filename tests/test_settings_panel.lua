@@ -28,11 +28,17 @@ return function(T, H)
         T.ok(ns.MinimapButton:IsShown(), "shown again")
     end)
 
-    T.case("HH-163: PvP areas per zone on the Display page, 3 by default, 1 to 3", function()
+    T.case("HH-163: PvP areas per zone on the PvP page, 3 by default, 1 to 3", function()
         local ns = H.Boot({ client = "era" })
         local S = ns.SettingsPanel
         local option = S.Option("hotspotsPerZone")
-        T.eq(S.PageOf("hotspotsPerZone"), "display", "Display page")
+        T.eq(S.PageOf("hotspotsPerZone"), "pvp", "PvP page")
+        for _, key in ipairs({ "hotspotContinent", "hotspotMapContinent", "hotspotMapMinutes", "whisper", "whisperText" }) do
+            T.eq(S.PageOf(key), "pvp", key .. " on the PvP page")
+        end
+        T.eq(S.PageOf("range"), "general", "the alert range for the other alerts stays")
+        T.eq(table.concat(S.Option("hotspotContinent").choices, ","), "battle,warzone,greatwar,never", "alerts from a Battle up")
+        T.eq(table.concat(S.Option("hotspotMapContinent").choices, ","), "skirmish,battle,warzone,greatwar,never", "map marks from a Skirmish up")
         T.eq(S.Get(option), 3, "3 by default")
         S.Set(option, 0)
         T.eq(ns.db.settings.hotspotsPerZone, 1, "at least 1")
@@ -65,17 +71,29 @@ return function(T, H)
         T.ok(not S.Available(text), "greyed out while the whisper is off")
     end)
 
-    T.case("range cycles; unknown choices are refused", function()
-        local ns = H.Boot({ client = "era" })
+    T.case("a choice is a dropdown of its own values; unknown choices are refused", function()
+        local ns = H.Boot({ client = "forever", options = "settings" })
         local S = ns.SettingsPanel
         local range = S.Option("range")
         T.eq(S.Get(range), "adjacent", "default")
-        T.eq(S.NextChoice(range), "continent", "next")
-        S.Set(range, S.NextChoice(range))
-        T.eq(ns.db.settings.alerts.range, "continent", "written")
-        T.eq(S.NextChoice(range), "adjacent", "wraps around")
+        local map, alerts
+        for _, frame in ipairs(H.AllFrames()) do
+            if rawget(frame, "initialize") then
+                local entries = H.OpenDropdown(frame)
+                local texts = {}
+                for i, info in ipairs(entries) do texts[i] = info.text end
+                local list = table.concat(texts, ", ")
+                if list == "Skirmish (1 fire), Battle (2 fires), Warzone (3 fires), Great War (4 fires), Never" then map = entries end
+                if list == "Battle (2 fires), Warzone (3 fires), Great War (4 fires), Never" then alerts = entries end
+            end
+        end
+        T.ok(map ~= nil, "a dropdown for the map marks' reach")
+        T.ok(alerts ~= nil and alerts[2].checked, "one for the alerts', on Warzone")
+        map[3].func()
+        T.eq(ns.db.settings.hotspotMapContinent, "warzone", "picked from the dropdown")
         T.eq(S.Set(range, "everywhere"), false, "refused")
-        T.eq(ns.db.settings.alerts.range, "continent", "unchanged")
+        T.eq(ns.db.settings.alerts.range, "adjacent", "unchanged")
+        T.noErrors()
     end)
 
     T.case("Serial Killer window stays within 5 to 15 minutes", function()

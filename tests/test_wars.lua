@@ -51,6 +51,17 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("Forever's private layer numbers from older clients' pings are not kept", function()
+        local ns = H.Boot({ client = "forever" })
+        ns.Layer.isPrivate = true
+        Battle(ns, 1417, 3)
+        local war = ns.Wars:Open(1417)
+        T.ok(war ~= nil, "a war")
+        T.eq(#war.layers, 0, "no layer kept")
+        T.eq(ns.Hotspots:Active()[1].layers, nil, "nor on the PvP mark")
+        T.noErrors()
+    end)
+
     T.case("a pause under 10 minutes is the same war; 10 cold minutes end it", function()
         local ns = H.Boot({ client = "era" })
         Battle(ns, 1417)
@@ -92,6 +103,7 @@ return function(T, H)
         H.units.nameplate2 = { name = "Rowan", realm = "Firemaw", level = 58, class = "PRIEST", race = "Human",
             faction = "Alliance", isPlayer = true, guid = "Player-1-00FEDCBA", inCombat = true, guild = "Iron Posse" }
         H.units.nameplate1target = H.units.player
+        H.units.nameplate2target = H.units.nameplate1
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
         Ping(ns, 1417, "Alpha-Firemaw", Ids(1, 10))
         H.Advance(5)
