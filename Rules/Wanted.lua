@@ -17,6 +17,13 @@
 -- HH-160 (1.1.1): a Bully mark lasts 30 days after the newest bully kill
 -- (RulesEngine.BULLY_WINDOW). Each recompute counts against the clock; the expiry
 -- ticker recomputes once a bully kill drops out, so a mark ends without a new kill.
+--
+-- HH-167 (author, 2026-11-30: a player saw 175 MB; every new report made 26 MB of garbage
+-- recounting 5000 enemies over 5000 reports): a report added or updated recounts only the
+-- enemies it names, from an index of each enemy's reports (ComputeSome), with the same
+-- engine and merges as a full recount. The full recount stays for what touches everyone:
+-- login, catches, the website's lists, settings and the timers, and for more than
+-- PARTIAL_MAX enemies waiting at once (a login catch-up).
 
 local addonName, ns = ...
 local L = ns.L
@@ -30,11 +37,20 @@ Wanted.BUDGET_MS = 3         -- per frame
 Wanted.EXPIRY_CHECK = 60     -- seconds
 -- Entries merged or compared between yields of a paced recount
 Wanted.YIELD_ENTRIES = 100
+-- HH-167: more enemies than this waiting for a recount make one full recount instead
+Wanted.PARTIAL_MAX = 50
 
 local entries = {}           -- id -> entry
 local computing = false
-local dirty = false
 local scheduled = false
+-- HH-167: a full recount asked for, and the enemy ids waiting for their own (id -> true)
+local fullPending = false
+local pendingIds, pendingCount = {}, 0
+-- HH-167: enemy id -> { report -> true }, and report -> { enemy id -> true }; weak keys,
+-- so a pruned report goes with the garbage
+local WEAK_KEYS = { __mode = "k" }
+local reportsByEnemy = {}
+local idsByReport = setmetatable({}, WEAK_KEYS)
 
 function Wanted:Get(id)
     return id and entries[id]
@@ -117,6 +133,42 @@ local function Pacer(yield)
     end
 end
 
+-- One enemy's new entry against the one before (either may be nil): adds the events to
+-- `fire`, and says whether the list changed
+local function Compare(entry, before, fire)
+    if not entry then
+        if before and before.wanted then fire[#fire + 1] = { "HH_WANTED_EXPIRED", before } end
+        return before ~= nil
+    end
+    if entry.wanted and not (before and before.wanted) then
+        fire[#fire + 1] = { "HH_WANTED_ADDED", entry }
+        return true
+    elseif entry.wanted and before and before.wanted and RankOrder(entry) > RankOrder(before) then
+        fire[#fire + 1] = { "HH_WANTED_RANK", entry, before.rank }
+        return true
+    elseif before and before.wanted and not entry.wanted then
+        if entry.lastCaught and entry.lastCaught ~= before.lastCaught then
+            fire[#fire + 1] = { "HH_WANTED_CAUGHT", entry, before }
+        else
+            fire[#fire + 1] = { "HH_WANTED_EXPIRED", entry }
+        end
+        return true
+    elseif before and before.atLarge and not entry.atLarge and not entry.wanted
+            and entry.caughtAtLarge and entry.caughtAtLarge ~= before.caughtAtLarge then
+        fire[#fire + 1] = { "HH_WANTED_CAUGHT", entry, before }
+        return true
+    end
+    return not before or (entry.wanted and entry.kills ~= before.kills)
+        or (entry.atLarge or false) ~= (before.atLarge or false)
+        or (entry.badges and entry.badges.coward or false) ~= (before.badges and before.badges.coward or false)
+        or (entry.cowardKills or 0) ~= (before.cowardKills or 0)
+end
+
+local function Announce(fire, changed)
+    for _, event in ipairs(fire) do ns.Events:Fire(unpack(event)) end
+    if changed then ns.Events:Fire("HH_WANTED_UPDATED") end
+end
+
 -- Compare old and new, then swap the list in and fire the change events at once. The
 -- comparison yields now and then; the swap and the events never do, so nobody sees a
 -- half-published list.
@@ -127,41 +179,25 @@ local function Publish(newEntries, yield)
     local changed = false
     for id, entry in pairs(newEntries) do
         step()
-        local before = old[id]
-        if entry.wanted and not (before and before.wanted) then
-            changed = true
-            fire[#fire + 1] = { "HH_WANTED_ADDED", entry }
-        elseif entry.wanted and before and before.wanted and RankOrder(entry) > RankOrder(before) then
-            changed = true
-            fire[#fire + 1] = { "HH_WANTED_RANK", entry, before.rank }
-        elseif before and before.wanted and not entry.wanted then
-            changed = true
-            if entry.lastCaught and entry.lastCaught ~= before.lastCaught then
-                fire[#fire + 1] = { "HH_WANTED_CAUGHT", entry, before }
-            else
-                fire[#fire + 1] = { "HH_WANTED_EXPIRED", entry }
-            end
-        elseif before and before.atLarge and not entry.atLarge and not entry.wanted
-                and entry.caughtAtLarge and entry.caughtAtLarge ~= before.caughtAtLarge then
-            changed = true
-            fire[#fire + 1] = { "HH_WANTED_CAUGHT", entry, before }
-        elseif not before or (entry.wanted and entry.kills ~= before.kills)
-                or (entry.atLarge or false) ~= (before.atLarge or false)
-                or (entry.badges and entry.badges.coward or false) ~= (before.badges and before.badges.coward or false)
-                or (entry.cowardKills or 0) ~= (before.cowardKills or 0) then
-            changed = true
-        end
+        if Compare(entry, old[id], fire) then changed = true end
     end
     for id, before in pairs(old) do
         step()
-        if not newEntries[id] then
-            changed = true
-            if before.wanted then fire[#fire + 1] = { "HH_WANTED_EXPIRED", before } end
-        end
+        if not newEntries[id] and Compare(nil, before, fire) then changed = true end
     end
     entries = newEntries
-    for _, event in ipairs(fire) do ns.Events:Fire(unpack(event)) end
-    if changed then ns.Events:Fire("HH_WANTED_UPDATED") end
+    Announce(fire, changed)
+end
+
+-- HH-167: only these enemies (id -> true) take their new entries (nil: gone)
+local function PublishSome(ids, newEntries)
+    local fire = {}
+    local changed = false
+    for id in pairs(ids) do
+        if Compare(newEntries[id], entries[id], fire) then changed = true end
+        entries[id] = newEntries[id]
+    end
+    Announce(fire, changed)
 end
 
 -- HH-047 level window (features.md section 4): the WANTED popup, and the Decline
@@ -302,31 +338,101 @@ function Wanted.MergeBountyTargets(entries, site, yield)
     return entries
 end
 
--- Synchronous recompute (tests, and the coroutine body). The website's lists other
--- HeadHunters shared in game merge after our own download (HH-141, Sync/SharedSite.lua).
+-- HH-167: the enemies a report names (killer and assists), as id -> true
+local function EnemyIdsOf(report)
+    local EnemyId = ns.RulesEngine.EnemyId
+    local ids = {}
+    local id = EnemyId(report.killer)
+    if id then ids[id] = true end
+    for _, assist in ipairs(report.assists or {}) do
+        id = EnemyId(assist)
+        if id then ids[id] = true end
+    end
+    return ids
+end
+
+-- HH-167: files a report under the enemies it names now, out of those it named before
+-- (a GUID-only enemy completed to a key). Returns both id sets
+local function Index(report)
+    local before = idsByReport[report] or {}
+    local now = EnemyIdsOf(report)
+    for id in pairs(before) do
+        if not now[id] and reportsByEnemy[id] then reportsByEnemy[id][report] = nil end
+    end
+    for id in pairs(now) do
+        reportsByEnemy[id] = reportsByEnemy[id] or setmetatable({}, WEAK_KEYS)
+        reportsByEnemy[id][report] = true
+    end
+    idsByReport[report] = now
+    return before, now
+end
+
+-- A relayed report counts only once a second source has it (HH-121); a pruned one never
+local function Counts(report)
+    return ns.Reports:Get(report.id) == report and ns.Relay.Counts(report)
+end
+
+-- The merges after the engine, the same for a full recount and for some enemies:
+-- `filter` keeps the website's lists to those enemies (nil: all of them). The website's
+-- lists other HeadHunters shared in game merge after our own download (HH-141,
+-- Sync/SharedSite.lua)
+local function Assemble(result, catches, now, filter, yield)
+    filter = filter or function(list) return list end
+    Wanted.MergeSite(result, filter(ns.SiteData:Wanted()), catches, now, yield)
+    -- Test entries from /hh dev (Core/Dev.lua), this client only
+    Wanted.MergeSite(result, filter(ns.Dev.TestEntries("wanted")), catches, now)
+    Wanted.MergeBullies(result, filter(ns.SiteData:Bullies()), now, yield)
+    Wanted.MergeSite(result, filter(ns.SharedSite:Wanted()), catches, now, yield)
+    Wanted.MergeBullies(result, filter(ns.SharedSite:Bullies()), now, yield)
+    Wanted.MergeBullies(result, filter(ns.Dev.TestEntries("shame")), now)
+    Wanted.EndBullies(result, now, yield)
+    Wanted.MergeBountyTargets(result, filter(ns.SiteData:BountyTargets()), yield)
+    Wanted.MergeBountyTargets(result, filter(ns.SharedSite:BountyTargets()), yield)
+    Wanted.FromSightings(result, function(key) return ns.EnemyCache:ByKey(key) end, yield)
+    return result
+end
+
+local function EngineOptions(catches, only)
+    return { serialWindow = SerialWindow(), wantedKills = Wanted.TestThreshold(), catches = catches, only = only }
+end
+
+-- Synchronous recompute (tests, and the coroutine body). Also files every report anew
+-- in the index the partial recounts use.
 function Wanted:ComputeNow(yield)
     local reports = {}
-    -- A relayed report counts only once a second source has it (HH-121)
+    reportsByEnemy = {}
     for _, report in ns.Reports:All() do
-        if ns.Relay.Counts(report) then reports[#reports + 1] = report end
+        Index(report)
+        if Counts(report) then reports[#reports + 1] = report end
     end
     local now = ns.Utils.ServerTime()
     local catches = ns.Justice:CatchesByOutlaw()
-    local result = ns.RulesEngine.Compute(reports, now,
-        { serialWindow = SerialWindow(), wantedKills = Wanted.TestThreshold(), catches = catches },
-        yield)
-    Wanted.MergeSite(result, ns.SiteData:Wanted(), catches, now, yield)
-    -- Test entries from /hh dev (Core/Dev.lua), this client only
-    Wanted.MergeSite(result, ns.Dev.TestEntries("wanted"), catches, now)
-    Wanted.MergeBullies(result, ns.SiteData:Bullies(), now, yield)
-    Wanted.MergeSite(result, ns.SharedSite:Wanted(), catches, now, yield)
-    Wanted.MergeBullies(result, ns.SharedSite:Bullies(), now, yield)
-    Wanted.MergeBullies(result, ns.Dev.TestEntries("shame"), now)
-    Wanted.EndBullies(result, now, yield)
-    Wanted.MergeBountyTargets(result, ns.SiteData:BountyTargets(), yield)
-    Wanted.MergeBountyTargets(result, ns.SharedSite:BountyTargets(), yield)
-    Wanted.FromSightings(result, function(key) return ns.EnemyCache:ByKey(key) end, yield)
+    local result = ns.RulesEngine.Compute(reports, now, EngineOptions(catches), yield)
+    Assemble(result, catches, now, nil, yield)
     Publish(result, yield)
+    return result
+end
+
+-- HH-167: recounts only these enemies (id -> true) from their own reports
+function Wanted:ComputeSome(ids)
+    local reports, taken = {}, {}
+    for id in pairs(ids) do
+        for report in pairs(reportsByEnemy[id] or {}) do
+            if not taken[report] and Counts(report) then
+                taken[report] = true
+                reports[#reports + 1] = report
+            end
+        end
+    end
+    local now = ns.Utils.ServerTime()
+    local catches = ns.Justice:CatchesByOutlaw()
+    local result = ns.RulesEngine.Compute(reports, now, EngineOptions(catches, ids))
+    Assemble(result, catches, now, function(list)
+        local some = {}
+        for id in pairs(ids) do some[id] = list and list[id] end
+        return some
+    end)
+    PublishSome(ids, result)
     return result
 end
 
@@ -370,24 +476,52 @@ local function RunBudgeted()
             return
         end
         computing = false
-        if dirty then Wanted:RequestRecompute() end
+        Wanted:Schedule()
     end
     Step()
 end
 
-function Wanted:RequestRecompute()
-    if computing then
-        dirty = true
-        return
-    end
-    if scheduled then return end
-    scheduled = true
-    C_Timer.After(self.DEBOUNCE, function()
-        scheduled = false
-        dirty = false
+-- After DEBOUNCE: one full recount when asked for or when too many enemies wait, else only
+-- the waiting enemies. A full recount covers what waited before it started.
+local function Run()
+    scheduled = false
+    if computing then return end
+    if fullPending or pendingCount > Wanted.PARTIAL_MAX then
+        fullPending = false
+        pendingIds, pendingCount = {}, 0
         computing = true
         RunBudgeted()
-    end)
+    elseif pendingCount > 0 then
+        local ids = pendingIds
+        pendingIds, pendingCount = {}, 0
+        Wanted:ComputeSome(ids)
+    end
+end
+
+function Wanted:Schedule()
+    if computing or scheduled or not (fullPending or pendingCount > 0) then return end
+    scheduled = true
+    C_Timer.After(self.DEBOUNCE, Run)
+end
+
+-- A full recount: everything may have changed
+function Wanted:RequestRecompute()
+    fullPending = true
+    self:Schedule()
+end
+
+-- HH-167: a report added or updated: the enemies it names now and named before
+function Wanted:OnReport(report)
+    local before, now = Index(report)
+    for _, ids in ipairs({ before, now }) do
+        for id in pairs(ids) do
+            if not pendingIds[id] then
+                pendingIds[id] = true
+                pendingCount = pendingCount + 1
+            end
+        end
+    end
+    self:Schedule()
 end
 
 -- Timers run out without any new report: re-check against the clock. HH-160: also once
@@ -417,8 +551,9 @@ end
 
 ns.Events:Register("HH_INITIALIZED", function()
     local request = function() Wanted:RequestRecompute() end
-    ns.Events:Register("HH_REPORT_ADDED", request, OWNER)
-    ns.Events:Register("HH_REPORT_UPDATED", request, OWNER)
+    local onReport = function(_, report) Wanted:OnReport(report) end
+    ns.Events:Register("HH_REPORT_ADDED", onReport, OWNER)
+    ns.Events:Register("HH_REPORT_UPDATED", onReport, OWNER)
     ns.Events:Register("HH_JUSTICE_ADDED", request, OWNER)
     ns.Events:Register("HH_JUSTICE_UPDATED", request, OWNER)
     ns.Events:Register("HH_SETTING_CHANGED", function(_, path)

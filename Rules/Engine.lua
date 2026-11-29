@@ -153,9 +153,10 @@ local function Merged(first, second)
 end
 
 -- reports: array of report tables. yield: optional function called now and then
--- (the runtime passes coroutine.yield to spread the work over frames).
+-- (the runtime passes coroutine.yield to spread the work over frames). only: an optional
+-- set of enemy ids to collect, the others are skipped (HH-167, Rules/Wanted.lua).
 -- Returns id -> { kills = {...}, info = enemy table, infoT = time }
-function Engine.CollectKills(reports, yield)
+function Engine.CollectKills(reports, yield, only)
     local classify = ns.Classify.Enemy
     local byEnemy = {}
     for index, report in ipairs(reports) do
@@ -178,7 +179,7 @@ function Engine.CollectKills(reports, yield)
         for _, assist in ipairs(report.assists or {}) do Take(assist) end
         for _, enemy in ipairs(enemies) do
             local id = Engine.EnemyId(enemy)
-            if id then
+            if id and (not only or only[id]) then
                 local bucket = byEnemy[id]
                 if not bucket then
                     bucket = { kills = {} }
@@ -412,10 +413,11 @@ function Engine.Evaluate(kills, now, opts, catches)
 end
 
 -- reports: array. opts.catches: enemy id -> array of catch times (Sync/Justice.lua).
--- Returns id -> entry (every enemy with at least one kill)
+-- opts.only: only these enemy ids (CollectKills). Returns id -> entry (every enemy with at
+-- least one kill)
 function Engine.Compute(reports, now, opts, yield)
     opts = opts or {}
-    local byEnemy = Engine.CollectKills(reports, yield)
+    local byEnemy = Engine.CollectKills(reports, yield, opts.only)
     local entries = {}
     local processed = 0
     for id, bucket in pairs(byEnemy) do

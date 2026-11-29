@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Much lighter with many reports.** Every new death report made HeadHunter work out WANTED again for every player it knew, and every new player you saw made it look through all your stored reports. With thousands of reports, as on a busy realm, that showed as 100+ MB in memory meters and small stutters in cities. Now only the players a report is about are worked out again, and a new face only touches the reports that need it: a new report went from about 26 MB of throwaway memory to almost none.
+
 - **Only real fights count.** An enemy player who only had you targeted used to make you a fighter in a PvP area, so a group member killing mobs next to you could get a Skirmish alert about "your" fight. Now you count only once you hit an enemy player, one hits you, you heal someone who is fighting, or someone dies. On Classic Era this is known at once from the combat log. On WoW Forever, where addons can't read the combat log, HeadHunter asks the game's damage meter when your combat ends whether a player hit you, so your fight is shared a few seconds late. Duels never count.
 - **No alert about your group's fight.** A group member near you who is fighting there keeps your alerts about that fight quiet, as your own fight does.
 - **Enemy healers count.** An enemy in combat who has a player fighting you targeted, like a priest healing the rogue on you, now counts as fighting on the map.
