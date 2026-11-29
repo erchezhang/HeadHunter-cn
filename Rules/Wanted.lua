@@ -51,6 +51,8 @@ local pendingIds, pendingCount = {}, 0
 local WEAK_KEYS = { __mode = "k" }
 local reportsByEnemy = {}
 local idsByReport = setmetatable({}, WEAK_KEYS)
+ns.Memory:Track("WANTED list", function() return entries end)
+ns.Memory:Track("WANTED report index", function() return reportsByEnemy end)
 
 function Wanted:Get(id)
     return id and entries[id]

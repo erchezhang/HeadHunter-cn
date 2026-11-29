@@ -134,6 +134,7 @@ local ownEnemies = {}
 -- heat, announced (highest level said in this burst), quietSince (our own fight's latest
 -- moment), ignoredUntil (GetTime()), spot (its last hot state, for the map: MapTime) }
 local areaState = {}
+ns.Memory:Track("PvP areas", function() return zones end)
 local areaSerial = 0
 local lastPing = 0
 

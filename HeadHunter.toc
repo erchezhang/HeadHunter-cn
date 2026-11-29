@@ -49,6 +49,7 @@ Core\Expansion.lua
 Core\Events.lua
 Core\Utils.lua
 Core\Log.lua
+Core\Memory.lua
 Core\Dev.lua
 Core\Database.lua
 Core\Guards.lua

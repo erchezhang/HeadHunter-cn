@@ -60,6 +60,7 @@ DuelSpots.ICON = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\swords"
 local spots = {}
 -- "zone:layer" -> the spot as it last was, for the map (MAP_TIME)
 local remembered = {}
+ns.Memory:Track("duel spots", function() return remembered end)
 -- "zone:layer" -> true while the spot is announced, so the chat line comes once per start
 local announced = {}
 local unsent = false

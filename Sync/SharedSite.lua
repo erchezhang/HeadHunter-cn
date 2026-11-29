@@ -64,6 +64,7 @@ SharedSite.PRUNE_EVERY = 60
 local store = { W = {}, B = {}, D = {}, P = {} }
 -- voucher -> { gen, previous, changedAt }
 local lists = {}
+ns.Memory:Track("website lists shared in game", function() return lists end)
 -- voucher -> list of arrival times, for the rate limit
 local arrivals = {}
 -- what we broadcast this session: kind .. key -> encoded payload

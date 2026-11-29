@@ -34,6 +34,7 @@ local senderLog = {}            -- compact sender -> array of GetTime() of accep
 -- weak keys), so a resolved GUID visits only them, not every report
 local incomplete = {}
 local WEAK_KEYS = { __mode = "k" }
+ns.Memory:Track("reports waiting for a name", function() return incomplete end)
 
 local function Store()
     return ns.db and ns.db.reports

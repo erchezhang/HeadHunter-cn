@@ -19,6 +19,8 @@ local REFRESH_INTERVAL = 2
 
 local byGUID = {}      -- guid -> record (records with a full key)
 local partial = {}     -- guid -> { guid, givenName, class, race, sex, lastSeen } (key not known yet)
+ns.Memory:Track("players seen (by GUID)", function() return byGUID end)
+ns.Memory:Track("players seen (GUID only)", function() return partial end)
 local lastRefresh = {} -- guid -> GetTime() of last unit refresh
 
 local function Records()

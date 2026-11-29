@@ -107,6 +107,25 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("/hh debug memory: sizes by saved section and runtime table, shared tables once", function()
+        local ns = H.Boot({ client = "era" })
+        local M = ns.Memory
+        local shared = { a = "x", b = { 1, 2, 3 } }
+        local seen = {}
+        local first = M.Estimate({ shared, shared }, seen)
+        T.ok(first > M.TABLE_BYTES * 3, "the outer table, shared and its list")
+        T.eq(M.Estimate(shared, seen), 0, "already counted")
+        Fill(ns, 200, 50)
+        ns.Wanted:ComputeNow()
+        local names = {}
+        for _, row in ipairs(M:Measure()) do names[row[1]] = row[2] end
+        T.ok((names["saved reports"] or 0) > 0, "saved reports measured")
+        T.ok((names["WANTED list"] or 0) > 0, "the WANTED list measured")
+        H.Slash("debug memory")
+        T.ok(H.Printed("saved reports"), "printed")
+        T.noErrors()
+    end)
+
     T.case("at 5000 reports: a new report and a resolved GUID make little garbage", function()
         local ns = H.Boot({ client = "era" })
         H.Advance(ns.Wanted.DEBOUNCE)
