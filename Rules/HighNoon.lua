@@ -267,6 +267,7 @@ end
 -------------------------------------------------
 
 local players = {}
+ns.Memory:Track("duel rankings", function() return players end)
 local lists = {}          -- faction -> listed players, best first
 local scheduled = false
 local computing = false

@@ -53,6 +53,7 @@ local reportsByEnemy = {}
 local idsByReport = setmetatable({}, WEAK_KEYS)
 ns.Memory:Track("WANTED list", function() return entries end)
 ns.Memory:Track("WANTED report index", function() return reportsByEnemy end)
+ns.Memory:Track("WANTED report index (by report)", function() return idsByReport end)
 
 function Wanted:Get(id)
     return id and entries[id]

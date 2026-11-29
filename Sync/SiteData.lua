@@ -49,6 +49,9 @@ local RACES = {
 local FACTIONS = { alliance = "Alliance", horde = "Horde" }
 
 local world, wanted, duelists, deadbeats, bullies, tournaments, busted, glasses, posters, bountyTargets, punished, gangs
+ns.Memory:Track("website lists (read for HeadHunter)", function()
+    return { wanted, duelists, deadbeats, bullies, tournaments, busted, glasses, posters, bountyTargets, punished, gangs }
+end)
 local wornBuckles, buckleFinds, wornByOwner
 
 -------------------------------------------------

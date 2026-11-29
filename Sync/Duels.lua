@@ -55,6 +55,7 @@ Duels.KNOCKOUT_FORMAT = "%1$s has defeated %2$s in a duel"
 Duels.RETREAT_FORMAT = "%2$s has fled from %1$s in a duel"
 
 local byPair = {}           -- "a|b" (sorted) -> array of times, for the dedupe
+ns.Memory:Track("duel lookup", function() return byPair end)
 local senderLog = {}
 local unshared = {}         -- "a|b" -> { t, heard }: our witnessed duels waiting to be shared
 local waiting = {}          -- { duel, at }: duels waiting for a level, oldest first
