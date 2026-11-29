@@ -173,8 +173,8 @@ end
 -- who: compact name (the key); extra: { sender = name to whisper, layer, enemies =
 -- { { name, class, level } } } from 0.1.8 pings (HH-111); allies = short ids of our
 -- side in combat, the fighter among them (0.4.0+; nil from older pings: the fighter
--- counts alone); counts = { a, e }, how many of each side the fighter counted (1.0.6+,
--- more than a ping names in a big fight). HH-163: enemies, allies and names keep the
+-- counts alone; its first id is the fighter's own, `id`); counts = { a, e }, how many of
+-- each side the fighter counted (1.0.6+, more than a ping names in a big fight). HH-163: enemies, allies and names keep the
 -- ping's place, for the areas.
 function Hotspots:AddFighter(mapID, who, t, x, y, enemyIds, extra)
     local zone, data = Zone(mapID)
@@ -182,7 +182,8 @@ function Hotspots:AddFighter(mapID, who, t, x, y, enemyIds, extra)
     extra = extra or {}
     local counts = extra.counts or {}
     data.fighters[who] = { t = t, x = x, y = y, sender = extra.sender, layer = extra.layer,
-        allies = extra.allies ~= nil or nil, enemies = enemyIds, a = counts.a, e = counts.e }
+        allies = extra.allies ~= nil or nil, enemies = enemyIds, a = counts.a, e = counts.e,
+        id = extra.allies and extra.allies[1] }
     for _, id in ipairs(enemyIds or {}) do Seen(data.enemies, id, t, x, y) end
     for _, id in ipairs(extra.allies or {}) do Seen(data.allies, id, t, x, y) end
     for _, enemy in ipairs(extra.enemies or {}) do
@@ -850,9 +851,15 @@ local function OwnFaction()
 end
 Hotspots.OwnFaction = OwnFaction
 
--- "Layer 3, Layer 7 (your layer)": the layers a spot's HeadHunters fight on (author,
--- 2026-11-29), worded like a duel mark's; "Layer unknown" when none of them knows it
-function Hotspots.LayerText(spot)
+-- The layer line of a spot's tooltip (author, 2026-11-29), or nil for none. "Your layer"
+-- when one of its players is in sight (InSight); else, where layer numbers are shared
+-- between players (Era), its HeadHunters' layers worded like a duel mark's ("Layer 3,
+-- Layer 7 (your layer)") or "Layer unknown". Forever's numbers are each player's own
+-- (Detection/Layer.lua), so there only the sight tells.
+function Hotspots:LayerText(spot, now)
+    local area = self:FindArea(spot.zone, spot.id, now)
+    if area and self.InSight(spot.zone, area) then return L.HOTSPOT_YOUR_LAYER end
+    if ns.Layer.Private() then return nil end
     if not spot.layers or #spot.layers == 0 then return L.DUEL_SPOT_LAYER_UNKNOWN end
     local parts = {}
     for i, layer in ipairs(spot.layers) do
@@ -914,19 +921,37 @@ end
 -- the newest fighter there, without the hourly limit. HH-163: areaId is the area of the
 -- popup or the map mark: the way to that fight and a fighter there; without it, the zone.
 -- No note while we fight there ourselves (a popup clicked once we had joined the fight).
+-- The map's mark does the parts on their own (author, 2026-11-29): Ctrl-click Way, a click
+-- on its zone's map MapInvite.
 function Hotspots:Help(zone, title, fromMap, areaId)
+    local how = self:Way(zone, title, areaId)
+    self:AskInvite(zone, areaId, fromMap)
+    return how
+end
+
+-- The quiet "help on the way" note to the players fighting there (HH-111)
+local function NoteHelp(zone)
+    local now = ns.Utils.ServerTime()
+    if WeFightThere(zones[zone], now) then return end
+    ns.Transport:Queue(ns.Protocol.TYPES.HELP, ns.Protocol.EncodeHelp(zone, now),
+        ns.Transport.PRIORITY.alert, "B:" .. zone)
+end
+
+-- The way to the fight (a waypoint, or coordinates in chat) and the help note; returns how
+-- the way was given (MapMarkers.GuideAndTell)
+function Hotspots:Way(zone, title, areaId)
     local x, y = self:Place(zone, areaId)
     local zoneName = ns.Utils.MapName(zone) or L.UNKNOWN_ZONE
     local how = ns.MapMarkers.GuideAndTell(zone, x, y, string.format(L.GUIDE_HOTSPOT, title, zoneName),
         string.format(L.HOTSPOT_WAYPOINT, zoneName))
+    NoteHelp(zone)
+    return how
+end
 
+-- The invite whisper of Help: sent from the popup, only opened from the map (fromMap);
+-- returns the InviteState
+function Hotspots:AskInvite(zone, areaId, fromMap)
     local U = ns.Utils
-    local now = U.ServerTime()
-    if not WeFightThere(zones[zone], now) then
-        ns.Transport:Queue(ns.Protocol.TYPES.HELP, ns.Protocol.EncodeHelp(zone, now),
-            ns.Transport.PRIORITY.alert, "B:" .. zone)
-    end
-
     local state, target = self:InviteState(zone, nil, fromMap, areaId)
     if state == "ok" and fromMap then
         U.OpenWhisper(U.PlayerKey(target.sender), ns.Invites.WhisperText())
@@ -939,7 +964,14 @@ function Hotspots:Help(zone, title, fromMap, areaId)
     elseif state == "asked" then
         ns:Print(string.format(L.INVITE_ALREADY_ASKED, ns.Invites.Minutes(target)))
     end
-    return how
+    return state
+end
+
+-- A click on a PvP mark on its zone's map: the invite whisper opened, and the help note
+function Hotspots:MapInvite(zone, areaId)
+    local state = self:AskInvite(zone, areaId, true)
+    if state == "ok" then NoteHelp(zone) end
+    return state
 end
 
 -- A fighter whose newest ping is at most `recent` seconds old. A ping stamped ahead of
@@ -950,20 +982,28 @@ local function IsStillFighting(fighter, now, recent)
     return age >= -recent and age <= recent
 end
 
--- The newest other fighter who said which layer they are on, is still fighting
--- (IsStillFighting: INVITE_RECENT, or INVITE_MAP_RECENT with noLimit), can be whispered
--- and was not asked for an invite in the last hour (any, with noLimit); also the seconds
--- until the first of the ones we asked is free again. With a zone: inside it only
--- fighters on another layer than ours (from another zone layers cannot be compared, and
--- any fighter can invite).
+-- Whether a fighter in the zone we are in may be on another layer: not in sight (`seen`,
+-- Hotspots.SeenIds), and not on our layer by the numbers. A layer nobody knows is no
+-- reason to keep the whisper from the player (author, 2026-11-29)
+local function MaybeElsewhere(fighter, zone, seen)
+    if fighter.id and seen[fighter.id] then return false end
+    return ns.Layer:Compare(fighter.layer, zone) ~= "same"
+end
+
+-- The newest other fighter who is still fighting (IsStillFighting: INVITE_RECENT, or
+-- INVITE_MAP_RECENT with noLimit), can be whispered and was not asked for an invite in
+-- the last hour (any, with noLimit); also the seconds until the first of the ones we asked
+-- is free again. With a zone: inside it only fighters who may be on another layer
+-- (MaybeElsewhere; from another zone any fighter can invite).
 function Hotspots.InviteTarget(data, me, zone, now, noLimit)
     now = now or ns.Utils.ServerTime()
     local here = zone and ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) == zone
+    local seen = here and Hotspots.SeenIds() or nil
     local recent = noLimit and Hotspots.INVITE_MAP_RECENT or Hotspots.INVITE_RECENT
     local best, left
     for who, fighter in pairs(data.fighters) do
-        if who ~= me and fighter.sender and fighter.layer and IsStillFighting(fighter, now, recent)
-                and (not here or ns.Layer:Compare(fighter.layer, zone) == "different") then
+        if who ~= me and fighter.sender and IsStillFighting(fighter, now, recent)
+                and (not here or MaybeElsewhere(fighter, zone, seen)) then
             local wait = not noLimit and ns.Invites:Left(fighter.sender, now)
             if wait then
                 left = math.min(left or wait, wait)
@@ -1147,6 +1187,35 @@ for i = 1, 4 do SCAN_UNITS[#SCAN_UNITS + 1] = "party" .. i end
 for i = 1, 4 do SCAN_UNITS[#SCAN_UNITS + 1] = "party" .. i .. "target" end
 for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "raid" .. i end
 for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "raid" .. i .. "target" end
+
+local SIGHT_UNITS = { "target", "focus", "mouseover" }
+for i = 1, 40 do SIGHT_UNITS[#SIGHT_UNITS + 1] = "nameplate" .. i end
+
+-- Short ids of the players in sight now (target, focus, mouseover, nameplates; never us).
+-- Only players on our own layer can be seen, so a fight with one of them in sight is on
+-- our layer (author, 2026-11-29: Forever's layer numbers are each player's own)
+function Hotspots.SeenIds()
+    local U = ns.Utils
+    local me, seen = U.UnitGUID("player"), {}
+    for _, unit in ipairs(SIGHT_UNITS) do
+        local guid = U.UnitIsPlayer(unit) and U.UnitGUID(unit)
+        if guid and guid ~= me then seen[Hotspots.ShortId(guid)] = true end
+    end
+    return seen
+end
+
+-- Whether one of the players of a fight's `data` (zone or area) is in sight, from inside
+-- its zone (SeenIds)
+function Hotspots.InSight(zone, data)
+    if ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) ~= zone then return false end
+    local seen = Hotspots.SeenIds()
+    for _, list in ipairs({ data.allies, data.enemies }) do
+        for id in pairs(list) do
+            if seen[id] then return true end
+        end
+    end
+    return false
+end
 for i = 1, 40 do SCAN_UNITS[#SCAN_UNITS + 1] = "nameplate" .. i end
 
 local fightingEnemies, fightingAllies = {}, {} -- guid -> Now() last seen in combat

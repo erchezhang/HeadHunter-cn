@@ -215,10 +215,9 @@ local BR = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300Zona de PvP|r · |cffff9933%s|r em %s",
-    HOTSPOT_MAP_CLICK = "|cff00ff00Shift-clique: o caminho até a luta e um sussurro a um HeadHunter de lá em outra camada pedindo um convite de grupo|r",
-    HOTSPOT_MAP_CLICK_WAY = "|cff00ff00Shift-clique: o caminho para a luta|r",
-    HOTSPOT_ZONE_CLICK = "|cff00ff00Clique: o caminho até a luta e um sussurro a um HeadHunter de lá em outra camada pedindo um convite de grupo|r",
-    HOTSPOT_ZONE_CLICK_WAY = "|cff00ff00Clique: o caminho para a luta|r",
+    HOTSPOT_YOUR_LAYER = "Sua camada",
+    HOTSPOT_CLICK_WHISPER = "|cff00ff00Clique: sussurrar a um HeadHunter de lá pedindo um convite de grupo|r",
+    HOTSPOT_CTRL_WAY = "|cff00ff00Ctrl-clique: o caminho até a luta|r",
     MAP_PVP = "PVP",
     MAP_DUELS = "DUELOS",
     MAP_DUELS_TITLE = "|cff3399ffDuelos|r em %s",

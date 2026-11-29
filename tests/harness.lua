@@ -250,6 +250,8 @@ function H.Install(opts)
     _G.ChatEdit_GetActiveWindow = function() return H.whispers[1] and chatBox or nil end
     H.shiftDown = false
     _G.IsShiftKeyDown = function() return H.shiftDown end
+    H.ctrlDown = false
+    _G.IsControlKeyDown = function() return H.ctrlDown end
     _G.UnitAffectingCombat = function(unit)
         local u = H.units[unit]
         if u and unit ~= "player" and u.inCombat ~= nil then return u.inCombat end

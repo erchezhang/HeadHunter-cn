@@ -73,7 +73,7 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("Help sends a quiet help note, never chat", function()
+    T.case("Help sends a quiet help note, never in chat", function()
         -- Forever: the channel reaches everyone (on Era the note goes to guild and group)
         local ns = H.Boot({ client = "forever" })
         Ping(ns, 1436, "Alpha Hunter", Ids(1, 10))
@@ -82,7 +82,7 @@ return function(T, H)
         local note
         for _, m in ipairs(H.sent) do if m.message:find("^1AB:") then note = m end end
         T.ok(note ~= nil, "help note sent as an addon message")
-        T.eq(#H.chatSent, 0, "no chat")
+        for _, line in ipairs(H.chatSent) do T.eq(line.chatType, "WHISPER", "only the invite whisper is chat") end
         T.noErrors()
     end)
 
@@ -177,11 +177,32 @@ return function(T, H)
         Ping(ns, 1429, "Alpha-Firemaw", Ids(1, 10), nil, 9)
         H.serverTime = H.serverTime + 180
         local lines = table.concat(ns.MapMarkers:PinsFor(1429)[1].lines, "\n")
-        T.ok(lines:find("and a whisper", 1, true) ~= nil, "the mark still offers the whisper after 3 minutes")
+        T.ok(lines:find("Click: whisper", 1, true) ~= nil, "the mark still offers the whisper after 3 minutes")
         ns.Hotspots:Help(1429, "Battle", true)
         T.eq(H.whispers[1] and H.whispers[1].target, "Alpha", "a whisper opened to them")
         ns.Hotspots:Help(1429, "Battle")
         T.eq(#H.chatSent, 0, "the popup sends none: their fight is over")
+        T.noErrors()
+    end)
+
+    T.case("in our zone: no whisper to a HeadHunter in sight; the mark says our layer; Forever shows no numbers", function()
+        local ns = H.Boot({ client = "forever" })
+        local P = ns.Protocol
+        local function From(sender, allies, layer)
+            local record = P.EncodeHotspot(1429, H.serverTime - 5, 0.4, 0.6, Ids(1, 10), nil, layer, allies)
+            H.Deliver(P.Pack("A", "P", { record }), sender)
+        end
+        From("Alpha Hunter", { "00A1A1A1" }, 4242)
+        local function Lines() return table.concat(ns.MapMarkers:PinsFor(1429)[1].lines, "\n") end
+        T.ok(Lines():find("Click: whisper", 1, true) ~= nil, "layer unknown: the whisper is offered")
+        T.ok(Lines():find("Layer 4242", 1, true) ~= nil, "an older Forever build still shares numbers")
+        ns.Layer.isPrivate = true
+        T.ok(not Lines():find("Layer", 1, true), "Forever's private numbers: no layer line")
+        H.units.nameplate3 = { name = "Alpha", realm = "Hunter", isPlayer = true, faction = "Alliance",
+            guid = "Player-4613-00A1A1A1" }
+        T.ok(Lines():find("Your layer", 1, true) ~= nil, "a player of the fight in sight: our layer")
+        T.ok(not Lines():find("Click: whisper", 1, true), "and no whisper to the HeadHunter we can see")
+        T.ok(Lines():find("Ctrl-click: the way to the fight", 1, true) ~= nil, "the way still")
         T.noErrors()
     end)
 
@@ -249,7 +270,7 @@ return function(T, H)
         H.playerMap = 1437
         local pin = ns.MapMarkers:PinsFor(1417)[1]
         local text = table.concat(pin.lines, "\n")
-        T.ok(text:find("Click: the way to the fight, and a whisper", 1, true) ~= nil, "the map can still open a whisper")
+        T.ok(text:find("Click: whisper", 1, true) ~= nil, "the map can still open a whisper")
         ns.Hotspots:Help(1417, "Battle", true)
         T.eq(#H.chatSent, 1, "from the map: nothing sent")
         T.eq(H.whispers[1].target, "Alpha", "a whisper opened to the fighter, asked or not")

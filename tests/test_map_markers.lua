@@ -220,8 +220,8 @@ return function(T, H)
         near(pin.x, 0.54, "at the hottest area")
         near(pin.y, 0.34, "at the hottest area")
         T.eq(pin.level, 2, "shaded as the hottest area")
-        T.ok(pin.clickable and pin.shift, "Help on a Shift-click; a plain click opens the zone")
-        T.ok(Find("Shift-click", pin.lines), "says so")
+        T.ok(pin.clickable and not pin.whisper, "the way on a Ctrl-click, no whisper; a plain click opens the zone")
+        T.ok(Find("Ctrl-click: the way to the fight", pin.lines), "says so")
         T.ok(Find("Arathi Highlands", pin.lines), "the zone's name")
         local rows = {}
         for _, line in ipairs(pin.lines) do
@@ -310,7 +310,8 @@ return function(T, H)
         T.eq(battle.level, 2, "Battle")
         T.ok(battle.clickable, "clickable")
         T.eq(battle.zone, 1417, "knows its zone")
-        T.ok(Find("Click: the way to the fight", battle.lines), "says what a click does")
+        T.ok(Find("Click: whisper", battle.lines), "a click whispers")
+        T.ok(Find("Ctrl-click: the way to the fight", battle.lines), "Ctrl-click gives the way")
 
         H.playerMap = 1436
         Ping(ns, 1436, "Alpha-Firemaw", Ids(1, 4))
@@ -582,7 +583,7 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("a PvP mark of 2+ fires takes a plain click on its zone's map, a Shift-click on the continent's", function()
+    T.case("a PvP mark of 2+ fires: a click whispers on its zone's map, Ctrl-click gives the way on both maps", function()
         local ns = H.Boot({ client = "era", worldMap = true })
         H.playerMap = 1417
         H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
@@ -598,21 +599,28 @@ return function(T, H)
         local label = Label()
         T.eq(label.clicks, true, "the zone's map: a plain click")
         label.scripts.OnClick(label, "LeftButton")
-        T.ok(H.Printed("Arathi Highlands"), "Help: the way to the fight")
+        T.ok(H.whispers[1] ~= nil, "the invite whisper opened")
+        T.eq(#H.waypoints, 0, "no way")
+        H.ctrlDown = true
+        label.scripts.OnClick(label, "LeftButton")
+        T.ok(H.Printed("Arathi Highlands"), "Ctrl-click: the way to the fight")
+        T.eq(#H.whispers, 1, "no second whisper")
+        H.ctrlDown = false
         H.printed = {}
         map:Open(1415)
         label = Label()
         T.eq(label.clicks, false, "the continent: a plain click goes through, the map opens the zone")
         label.scripts.OnClick(label, "LeftButton")
         T.ok(not H.Printed("Arathi Highlands"), "and does nothing of ours")
-        H.shiftDown = true
-        H.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
-        T.eq(label.clicks, true, "Shift held: the mark takes the click")
+        H.ctrlDown = true
+        H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+        T.eq(label.clicks, true, "Ctrl held: the mark takes the click")
         label.scripts.OnClick(label, "LeftButton")
-        T.ok(H.Printed("Arathi Highlands"), "Help for the zone's Battle")
-        H.shiftDown = false
-        H.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
-        T.eq(label.clicks, false, "Shift let go")
+        T.ok(H.Printed("Arathi Highlands"), "the way to the zone's Battle")
+        T.eq(#H.whispers, 1, "never a whisper from the continent")
+        H.ctrlDown = false
+        H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
+        T.eq(label.clicks, false, "Ctrl let go")
         T.noErrors()
     end)
 

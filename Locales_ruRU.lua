@@ -215,10 +215,9 @@ local RU = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300PvP-зона|r · |cffff9933%s|r, %s",
-    HOTSPOT_MAP_CLICK = "|cff00ff00Shift+ЛКМ: путь к бою и шёпот HeadHunter там на другом слое с просьбой пригласить в группу|r",
-    HOTSPOT_MAP_CLICK_WAY = "|cff00ff00Shift+ЛКМ: путь к бою|r",
-    HOTSPOT_ZONE_CLICK = "|cff00ff00ЛКМ: путь к бою и шёпот HeadHunter там на другом слое с просьбой пригласить в группу|r",
-    HOTSPOT_ZONE_CLICK_WAY = "|cff00ff00ЛКМ: путь к бою|r",
+    HOTSPOT_YOUR_LAYER = "Ваш слой",
+    HOTSPOT_CLICK_WHISPER = "|cff00ff00ЛКМ: шёпот HeadHunter там с просьбой пригласить в группу|r",
+    HOTSPOT_CTRL_WAY = "|cff00ff00Ctrl+ЛКМ: путь к бою|r",
     MAP_PVP = "PVP",
     MAP_DUELS = "ДУЭЛИ",
     MAP_DUELS_TITLE = "|cff3399ffДуэли|r: %s",

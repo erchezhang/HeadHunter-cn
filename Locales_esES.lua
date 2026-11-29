@@ -216,10 +216,9 @@ local ES = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300Zona JcJ|r · |cffff9933%s|r en %s",
-    HOTSPOT_MAP_CLICK = "|cff00ff00Mayús-clic: el camino al combate y un susurro a un HeadHunter de allí en otra capa pidiendo una invitación de grupo|r",
-    HOTSPOT_MAP_CLICK_WAY = "|cff00ff00Mayús-clic: el camino al combate|r",
-    HOTSPOT_ZONE_CLICK = "|cff00ff00Clic: el camino al combate y un susurro a un HeadHunter de allí en otra capa pidiendo una invitación de grupo|r",
-    HOTSPOT_ZONE_CLICK_WAY = "|cff00ff00Clic: el camino al combate|r",
+    HOTSPOT_YOUR_LAYER = "Tu capa",
+    HOTSPOT_CLICK_WHISPER = "|cff00ff00Clic: susurrar a un HeadHunter de allí pidiendo una invitación de grupo|r",
+    HOTSPOT_CTRL_WAY = "|cff00ff00Ctrl-clic: el camino al combate|r",
     MAP_PVP = "JcJ",
     MAP_DUELS = "DUELOS",
     MAP_DUELS_TITLE = "|cff3399ffDuelos|r en %s",

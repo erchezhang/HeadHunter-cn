@@ -215,10 +215,9 @@ local KR = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300PvP 지역|r · |cffff9933%s|r, %s",
-    HOTSPOT_MAP_CLICK = "|cff00ff00Shift-클릭: 전투로 가는 길, 그리고 다른 레이어에 있는 그곳 HeadHunter에게 파티 초대를 요청하는 귓속말|r",
-    HOTSPOT_MAP_CLICK_WAY = "|cff00ff00Shift-클릭: 전투로 가는 길|r",
-    HOTSPOT_ZONE_CLICK = "|cff00ff00클릭: 전투로 가는 길, 그리고 다른 레이어에 있는 그곳 HeadHunter에게 파티 초대를 요청하는 귓속말|r",
-    HOTSPOT_ZONE_CLICK_WAY = "|cff00ff00클릭: 전투로 가는 길|r",
+    HOTSPOT_YOUR_LAYER = "내 레이어",
+    HOTSPOT_CLICK_WHISPER = "|cff00ff00클릭: 그곳 HeadHunter에게 파티 초대를 요청하는 귓속말|r",
+    HOTSPOT_CTRL_WAY = "|cff00ff00Ctrl-클릭: 전투로 가는 길|r",
     MAP_PVP = "PVP",
     MAP_DUELS = "결투",
     MAP_DUELS_TITLE = "|cff3399ff결투|r, %s",

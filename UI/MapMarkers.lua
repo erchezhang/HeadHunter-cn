@@ -87,9 +87,10 @@ local function OutlawName(entry)
     return entry.key and ns.Utils.DisplayName(entry.key) or entry.name
 end
 
--- One PvP area on its own zone's map (HH-163: a zone shows up to N of them), with the
--- layers its HeadHunters fight on and, from 2 fires, Help on a plain click (author,
--- 2026-11-29: the zone map is where the layers are read, so a click whispers)
+-- One PvP area on its own zone's map (HH-163: a zone shows up to N of them), with its
+-- layer line (Hotspots:LayerText). From 2 fires a click opens the invite whisper when a
+-- HeadHunter there can be asked (`whisper`), and Ctrl-click gives the way to the fight, as
+-- the game's own map pins take Ctrl-click (author, 2026-11-29)
 local function HotspotPin(spot, mapID, now)
     local x, y, zoneWidth = MapMarkers.Project(spot.zone, spot.x, spot.y, mapID)
     if not x then return nil end
@@ -98,13 +99,12 @@ local function HotspotPin(spot, mapID, now)
     local lines = {
         string.format(L.MAP_HOTSPOT_TITLE, L["HOTSPOT_LEVEL_" .. spot.level], zoneName),
         ns.Hotspots.Describe(spot.a, spot.e, spot.d),
-        ns.Hotspots.LayerText(spot),
-        ns.Utils.Ago(math.max(0, now - spot.t)),
     }
-    if clickable then
-        local state = ns.Hotspots:InviteState(spot.zone, now, true, spot.id)
-        lines[#lines + 1] = state == "ok" and L.HOTSPOT_ZONE_CLICK or L.HOTSPOT_ZONE_CLICK_WAY
-    end
+    lines[#lines + 1] = ns.Hotspots:LayerText(spot, now)
+    lines[#lines + 1] = ns.Utils.Ago(math.max(0, now - spot.t))
+    local whisper = clickable and ns.Hotspots:InviteState(spot.zone, now, true, spot.id) == "ok"
+    if whisper then lines[#lines + 1] = L.HOTSPOT_CLICK_WHISPER end
+    if clickable then lines[#lines + 1] = L.HOTSPOT_CTRL_WAY end
     return {
         kind = "hotspot",
         id = "hot:" .. spot.zone .. ":" .. tostring(spot.id),
@@ -115,37 +115,32 @@ local function HotspotPin(spot, mapID, now)
         zone = spot.zone,
         area = spot.id,
         clickable = clickable,
+        whisper = whisper,
         lines = lines,
     }
 end
 
 -- HH-163: on a continent or the world map, one PvP mark per zone at its hottest area,
 -- shaded by that area's level; the tooltip has a row per area (hottest first, with its
--- layers). A click goes through and the map opens the zone; a Shift-click is Help for the
--- hottest area of 2+ fires (author, 2026-11-29), its area and helpLevel.
--- spots: the zone's shown areas, hottest first.
+-- layer line). A click goes through and the map opens the zone; Ctrl-click gives the way
+-- to the hottest area of 2+ fires (its area and helpLevel). No whisper from here: the
+-- layer is read on the zone's map (author, 2026-11-29). spots: the zone's shown areas.
 local function ZoneHotspotPin(spots, mapID, now)
     local hottest = spots[1]
     local x, y, zoneWidth = MapMarkers.Project(hottest.zone, hottest.x, hottest.y, mapID)
     if not x then return nil end
     local lines = { string.format(L.MAP_HOTSPOT_ZONE_TITLE, ns.Utils.MapName(hottest.zone) or L.UNKNOWN_ZONE) }
-    for _, spot in ipairs(spots) do
-        local text = string.format(L.MAP_HOTSPOT_ROW, ns.Hotspots.Describe(spot.a, spot.e, spot.d), ns.Hotspots.LayerText(spot))
-        lines[#lines + 1] = { L["HOTSPOT_LEVEL_" .. spot.level],
-            string.format(L.MAP_HOTSPOT_ROW, text, ns.Utils.Ago(math.max(0, now - spot.t))) }
-    end
-    lines[#lines + 1] = L.MAP_HOTSPOT_OPEN
     local target
     for _, spot in ipairs(spots) do
-        if spot.level >= ns.Hotspots.INVITE_LEVEL then
-            target = spot
-            break
-        end
+        local text = ns.Hotspots.Describe(spot.a, spot.e, spot.d)
+        local layer = ns.Hotspots:LayerText(spot, now)
+        if layer then text = string.format(L.MAP_HOTSPOT_ROW, text, layer) end
+        lines[#lines + 1] = { L["HOTSPOT_LEVEL_" .. spot.level],
+            string.format(L.MAP_HOTSPOT_ROW, text, ns.Utils.Ago(math.max(0, now - spot.t))) }
+        if not target and spot.level >= ns.Hotspots.INVITE_LEVEL then target = spot end
     end
-    if target then
-        local state = ns.Hotspots:InviteState(target.zone, now, true, target.id)
-        lines[#lines + 1] = state == "ok" and L.HOTSPOT_MAP_CLICK or L.HOTSPOT_MAP_CLICK_WAY
-    end
+    lines[#lines + 1] = L.MAP_HOTSPOT_OPEN
+    if target then lines[#lines + 1] = L.HOTSPOT_CTRL_WAY end
     return {
         kind = "hotspot",
         id = "hot:" .. hottest.zone,
@@ -157,7 +152,6 @@ local function ZoneHotspotPin(spots, mapID, now)
         area = target and target.id,
         helpLevel = target and target.level,
         clickable = target ~= nil,
-        shift = true,
         lines = lines,
     }
 end
@@ -485,6 +479,10 @@ local function ShiftDown()
     return IsShiftKeyDown ~= nil and IsShiftKeyDown() == true
 end
 
+local function CtrlDown()
+    return IsControlKeyDown ~= nil and IsControlKeyDown() == true
+end
+
 -- Shift-click: a whisper asking for an invite to the top duel layer; shift-right-click:
 -- choose the layer from a menu. From another zone both only say to come there first (HH-145).
 local function DuelClick(label, button)
@@ -503,12 +501,18 @@ local function DuelClick(label, button)
     Retooltip(label)
 end
 
--- A click on a PvP mark of 2+ fires (Shift-click on a continent's mark): Help, as in the
--- Battle popup, with a whisper opened instead of sent
+-- A PvP mark of 2+ fires: Ctrl-click the way to the fight; a click on its zone's map the
+-- invite whisper, opened for the player to send
 local function HotspotClick(label)
     local data = label.data
-    if not data or data.kind ~= "hotspot" or not data.clickable or (data.shift and not ShiftDown()) then return end
-    ns.Hotspots:Help(data.zone, L["HOTSPOT_LEVEL_" .. (data.helpLevel or data.level)], true, data.area)
+    if not data or data.kind ~= "hotspot" or not data.clickable then return end
+    if CtrlDown() then
+        ns.Hotspots:Way(data.zone, L["HOTSPOT_LEVEL_" .. (data.helpLevel or data.level)], data.area)
+    elseif data.whisper then
+        ns.Hotspots:MapInvite(data.zone, data.area)
+    else
+        return
+    end
     Retooltip(label)
 end
 
@@ -592,9 +596,9 @@ local function Style(pin)
     end
 end
 
--- An area's mark takes clicks only when it can act: a PvP mark that can help on its zone's
--- map always, a continent's PvP mark and a duel mark only while Shift is held (else the
--- click goes through to the map)
+-- An area's mark takes clicks only when it can act, else they go through to the map: a PvP
+-- mark of 2+ fires while Ctrl is held, or always while it can whisper; a duel mark while
+-- Shift is held
 function MapMarkers.SetClicks(pin)
     local label, data = pin.label, pin.data
     if not (label and label.SetMouseClickEnabled and data) then return end
@@ -602,7 +606,7 @@ function MapMarkers.SetClicks(pin)
     if pin.kind == "duels" then
         enabled = ShiftDown()
     else
-        enabled = data.clickable == true and (not data.shift or ShiftDown())
+        enabled = data.clickable == true and (data.whisper == true or CtrlDown())
     end
     pcall(label.SetMouseClickEnabled, label, enabled)
     label.clicks = enabled

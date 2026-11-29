@@ -215,10 +215,9 @@ local DE = {
 
     -- World map pins and guiding
     MAP_HOTSPOT_TITLE = "|cffff3300PvP-Gebiet|r · |cffff9933%s|r in %s",
-    HOTSPOT_MAP_CLICK = "|cff00ff00Umschalt-Klick: der Weg zum Kampf und ein Flüstern an einen HeadHunter dort auf einer anderen Ebene mit der Bitte um eine Gruppeneinladung|r",
-    HOTSPOT_MAP_CLICK_WAY = "|cff00ff00Umschalt-Klick: der Weg zum Kampf|r",
-    HOTSPOT_ZONE_CLICK = "|cff00ff00Klick: der Weg zum Kampf und ein Flüstern an einen HeadHunter dort auf einer anderen Ebene mit der Bitte um eine Gruppeneinladung|r",
-    HOTSPOT_ZONE_CLICK_WAY = "|cff00ff00Klick: der Weg zum Kampf|r",
+    HOTSPOT_YOUR_LAYER = "Deine Ebene",
+    HOTSPOT_CLICK_WHISPER = "|cff00ff00Klick: einen HeadHunter dort um eine Gruppeneinladung anflüstern|r",
+    HOTSPOT_CTRL_WAY = "|cff00ff00Strg-Klick: der Weg zum Kampf|r",
     MAP_PVP = "PVP",
     MAP_DUELS = "DUELLE",
     MAP_DUELS_TITLE = "|cff3399ffDuelle|r in %s",
