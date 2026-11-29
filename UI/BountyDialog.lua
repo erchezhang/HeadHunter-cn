@@ -113,6 +113,25 @@ local function CreateDialog()
 end
 
 -- Opens the dialog for one enemy id; false (with a chat line) when we cannot post on them
+-- The reason the dialog starts on (HH-166): "Ganked me while I fought mobs" when our newest
+-- death to this enemy was Pressed by mobs and not Camped, else the first one ("Camped me")
+function BountyDialog.DefaultReason(targetId)
+    local deaths = ns.DeathReports:Mine()
+    for i = #deaths, 1, -1 do
+        local report = deaths[i]
+        if ns.Classify.TookPart(report, targetId) then
+            local mobs = type(report.pressed) == "table" and report.pressed.mobs == true
+            if mobs and not ns.Classify.Camped(report, targetId, deaths) then
+                for index, id in ipairs(ns.Bounties.REASONS) do
+                    if id == "mobs" then return index end
+                end
+            end
+            return 1
+        end
+    end
+    return 1
+end
+
 function BountyDialog:Open(targetId)
     local ok, reason = ns.Bounties:CanPost(targetId)
     if not ok then
@@ -120,7 +139,8 @@ function BountyDialog:Open(targetId)
         return false
     end
     frame = frame or CreateDialog()
-    self.values = { target = targetId, reason = 1, gold = self.DEFAULT_GOLD, days = self.DEFAULT_DAYS }
+    self.values = { target = targetId, reason = BountyDialog.DefaultReason(targetId), gold = self.DEFAULT_GOLD,
+        days = self.DEFAULT_DAYS }
     frame.target:SetText(string.format(L.BOUNTY_DLG_TARGET, ns.Bounties.TargetName(targetId)))
     frame.gold:SetText(tostring(self.values.gold))
     frame.reason:Refresh()

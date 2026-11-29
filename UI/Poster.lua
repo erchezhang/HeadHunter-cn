@@ -101,7 +101,7 @@ function Poster.Content(id, now)
         local camped = ns.Classify.CampedText(ns.Classify.Camped(report, entry.id, allReports))
         c.recent[#c.recent + 1] = string.format(L.POSTER_KILL, U.Ago(math.max(0, now - report.t)),
             U.DisplayName(report.victim and report.victim.key) or "?", U.MapName(report.mapID) or L.UNKNOWN_ZONE,
-            ns.Classify.Label(kind, attackers, ns.Classify.Helpers(report), camped))
+            ns.Classify.Label(kind, attackers, ns.Classify.Helpers(report), camped, ns.Classify.PressedText(report.pressed)))
     end
     -- Join needs a kill to go to (and WANTED status); not twice; and our level must be
     -- in the outlaw's window (HH-047, as the popup): out of it the button says so, greyed

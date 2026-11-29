@@ -13,6 +13,14 @@ Classify.SKULL_GAP = 10
 -- within CAMP_WINDOW of the death before it
 Classify.CAMP_WINDOW = 10 * 60
 
+-- Pressed (HH-166, author 2026-11-30): the victim was already low, PRESSED_HP percent or
+-- less at the enemy player's first hit, or fighting mobs, a mob's hit within
+-- PRESSED_MOB_WINDOW seconds before it or during the fight. Only the victim's addon can see
+-- it, so it travels in the report: report.pressed = { hp = percent?, mobs = true? }, nil
+-- when not pressed or not known (never read as "a clean fight")
+Classify.PRESSED_HP = 50
+Classify.PRESSED_MOB_WINDOW = 10
+
 -- Highest level that is grey (gives no XP or honor) to a player of this level.
 -- Classic formula: 1-5 none; 6-39 L - floor(L/10) - 5; 40+ L - floor(L/5) - 1.
 -- At 60 that makes 47 and below grey. Confirm in game (HH-070).
@@ -98,6 +106,33 @@ function Classify.IsGiant(classification, group)
     return classification == "giant" and group == nil
 end
 
+-- report.pressed from what the victim saw: HP percent at the enemy's first hit (nil when not
+-- known) and whether mobs were on them. Nil when neither counts
+function Classify.Pressed(hpPercent, mobs)
+    local hp = tonumber(hpPercent)
+    hp = hp and hp <= Classify.PRESSED_HP and math.max(0, math.floor(hp + 0.5)) or nil
+    if not hp and not mobs then return nil end
+    return { hp = hp, mobs = mobs and true or nil }
+end
+
+-- Whether report.pressed counts: no Gunslinger for that kill (Rules/Engine.lua)
+function Classify.IsPressed(pressed)
+    if type(pressed) ~= "table" then return false end
+    local hp = tonumber(pressed.hp)
+    return pressed.mobs == true or (hp ~= nil and hp <= Classify.PRESSED_HP)
+end
+
+-- "Pressed (20% HP, mobs)", or nil
+function Classify.PressedText(pressed)
+    if not Classify.IsPressed(pressed) then return nil end
+    local L = ns.L
+    local parts = {}
+    local hp = tonumber(pressed.hp)
+    if hp and hp <= Classify.PRESSED_HP then parts[#parts + 1] = string.format(L.KILL_PRESSED_HP, hp) end
+    if pressed.mobs == true then parts[#parts + 1] = L.KILL_PRESSED_MOBS end
+    return string.format(L.KILL_PRESSED, table.concat(parts, ", "))
+end
+
 -- Did this enemy (Engine.EnemyId) take part in the report, as killer or assist?
 function Classify.TookPart(report, enemyId)
     local EnemyId = ns.RulesEngine.EnemyId
@@ -144,8 +179,9 @@ end
 -- "Group fight (4 vs 3)", ... A fight with help is neither fair nor an Underdog win
 -- (author, 2026-10-10: Underdog is for 1 vs 1 only), so then only the group is shown.
 -- "fair" reads "Even levels" (author, 2026-11-29): it judges levels and head count
--- only, never HP, mobs or camping. `camped` (CampedText) goes after any verdict.
-function Classify.Label(classification, attackers, helpers, camped)
+-- only, never HP, mobs or camping. `camped` (CampedText) and `pressed` (PressedText) go
+-- after any verdict.
+function Classify.Label(classification, attackers, helpers, camped, pressed)
     classification = classification or "unknown"
     attackers = attackers or 1
     local L = ns.L
@@ -160,11 +196,13 @@ function Classify.Label(classification, attackers, helpers, camped)
         end
     end
     if camped then text = text .. " · " .. camped end
+    if pressed then text = text .. " · " .. pressed end
     return text
 end
 
 -- Display text for a report; with `reports` (the victim's deaths) it also says Camped
 function Classify.ReportLabel(report, reports)
     local camped = reports and Classify.CampedText(Classify.Camped(report, ns.RulesEngine.EnemyId(report.killer), reports))
-    return Classify.Label(Classify.Report(report), Classify.Attackers(report), Classify.Helpers(report), camped)
+    return Classify.Label(Classify.Report(report), Classify.Attackers(report), Classify.Helpers(report), camped,
+        Classify.PressedText(report.pressed))
 end

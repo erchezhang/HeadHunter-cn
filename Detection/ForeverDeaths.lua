@@ -8,6 +8,11 @@
 --
 -- If the recap is empty or unavailable, the killer is guessed from the target and
 -- recent sightings (confidence "inferred").
+--
+-- HH-166 Pressed from the recap, newest first: currentHP is our HP before each hit. Our HP
+-- before the oldest enemy player's hit counts only when an older entry, no enemy player's,
+-- shows the fight started there (the recap keeps only the last few hits); mobs when an NPC's
+-- hit lands within Classify.PRESSED_MOB_WINDOW before that hit or after it.
 
 local addonName, ns = ...
 
@@ -16,6 +21,7 @@ local ForeverDeaths = ns:RegisterModule("ForeverDeaths", {})
 local OWNER = "ForeverDeaths"
 
 local TYPE_PLAYER = 0x00000400
+local TYPE_NPC = 0x00000800
 local TYPE_PET = 0x00001000
 local TYPE_GUARDIAN = 0x00002000
 local CONTROL_PLAYER = 0x00000100
@@ -66,6 +72,34 @@ local function EnemyOf(source)
     local record = ns.EnemyCache:ByKey(source.key)
     if record then return DR.EnemyFromRecord(record) end
     return { key = source.key, name = source.key }
+end
+
+-- report.pressed from the recap (HH-166), nil when neither part is known
+local function PressedFromRecap(events)
+    local U = ns.Utils
+    local first, firstIndex
+    for i, entry in ipairs(events) do
+        if HostileKind(entry) then first, firstIndex = entry, i end
+    end
+    if not first then return nil end
+    local firstAt = tonumber(U.Accessible(first.timestamp))
+    local mobs, startSeen = false, false
+    for i, entry in ipairs(events) do
+        local flags = tonumber(U.Accessible(entry.sourceFlags))
+        local at = tonumber(U.Accessible(entry.timestamp))
+        if flags and bit.band(flags, TYPE_NPC) ~= 0 and at and firstAt
+            and at >= firstAt - ns.Classify.PRESSED_MOB_WINDOW then
+            mobs = true
+        end
+        if i > firstIndex and not HostileKind(entry) then startSeen = true end
+    end
+    local hp
+    if startSeen then
+        local current = tonumber(U.Accessible(first.currentHP))
+        local max = tonumber(U.Accessible(U.SafeCall(C_DeathRecap.GetRecapMaxHealth)))
+        hp = current and max and max > 0 and current / max * 100 or nil
+    end
+    return ns.Classify.Pressed(hp, mobs)
 end
 
 local function ReadRecap()
@@ -137,6 +171,7 @@ function ForeverDeaths:ReportFromRecap(events)
         killer = killer,
         assists = assists,
         confidence = confidence,
+        pressed = PressedFromRecap(events),
     }
 end
 

@@ -213,9 +213,10 @@ end
 -------------------------------------------------
 -- Death report:
 --   t ; victimKey ; victimLevel ; victimClass ; victimRace ; mapID ; x ; y ;
---   confidence ; layer ; killer ; assist ; assist ... ; h<helpers>
+--   confidence ; layer ; killer ; assist ; assist ... ; p<hp><m> ; h<helpers>
 -- The last field, "h" + our group members in the fight, is only sent when there were
--- any (0.1.9). Older clients read it as a broken assist and skip it.
+-- any (0.1.9). Before it, "p" + the HP percent and "m" for mobs when the victim was Pressed
+-- (HH-166). Older clients read both as broken assists and skip them.
 -------------------------------------------------
 
 local KILLER_FIELD = 11
@@ -224,6 +225,13 @@ local function HelpersField(report)
     local helpers = tonumber(report.helpers)
     if not helpers or helpers < 1 then return nil end
     return "h" .. Protocol.ToB36(math.min(math.floor(helpers), 39))
+end
+
+local function PressedField(report)
+    local pressed = report.pressed
+    if not ns.Classify.IsPressed(pressed) then return nil end
+    local hp = tonumber(pressed.hp)
+    return "p" .. (hp and tostring(math.floor(hp)) or "") .. (pressed.mobs == true and "m" or "")
 end
 
 function Protocol.EncodeDeath(report, maxLength)
@@ -242,8 +250,8 @@ function Protocol.EncodeDeath(report, maxLength)
         report.layer and Protocol.ToB36(report.layer) or "",
         EncodeEnemy(report.killer),
     }
-    local helpers = HelpersField(report)
-    local tail = helpers and (";" .. helpers) or ""
+    local helpers, pressed = HelpersField(report), PressedField(report)
+    local tail = (pressed and (";" .. pressed) or "") .. (helpers and (";" .. helpers) or "")
     local base = table.concat(fields, ";")
     if #base + #tail > maxLength then return nil end
     -- Assists are optional: add as many as fit
@@ -265,6 +273,15 @@ function Protocol.DecodeDeath(s)
         helpers = Protocol.FromB36(helpers)
         f[#f] = nil
     end
+    local pressedHP, pressedMobs = nil, nil
+    if #f > KILLER_FIELD then
+        pressedHP, pressedMobs = f[#f]:match("^p(%d*)(m?)$")
+    end
+    local pressed = nil
+    if pressedHP then
+        f[#f] = nil
+        pressed = ns.Classify.Pressed(tonumber(pressedHP), pressedMobs == "m")
+    end
     if #f < KILLER_FIELD then return nil end
     local t = Protocol.FromB36(f[1])
     local victimLevel = DecodeLevel(f[3])
@@ -281,6 +298,7 @@ function Protocol.DecodeDeath(s)
         confidence = CONFIDENCE_NAME[f[9]] or "inferred",
         layer = Protocol.FromB36(f[10]),
         helpers = helpers or nil,
+        pressed = pressed,
         killer = killer,
         assists = {},
     }

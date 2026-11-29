@@ -10,6 +10,9 @@
 --   - only a pet of unknown owner hit us: its owner is looked up at death (tooltip),
 --     else the single enemy hunter/warlock seen recently gets it as "inferred"
 --   - no hostile player and no player-controlled pet: PvE, not reported
+--   - Pressed (HH-166): our HP when an enemy player's first hit after a quiet
+--     ATTACKER_WINDOW landed, and whether a mob hit us within PRESSED_MOB_WINDOW before it
+--     or during the fight (Classify.Pressed), kept in report.pressed
 --   - accomplices (author, 2026-11-29): a hostile player who, within ATTACKER_WINDOW,
 --     healed or buffed an attacker, or put a debuff on us (stun, slow, fear), is an
 --     assist with no damage, so "killed while his friend healed him" is a Duo. Only
@@ -62,6 +65,9 @@ local attackers = {}    -- id (guid, or "key:<key>") -> { guid?, key?, name, dam
 local petHits = {}      -- pet guid (owner unknown yet) -> { name, damage, lastHit }
 -- guid -> { guid, name, lastHelp, onUs = time?, helped = { guid -> time } }
 local accomplices = {}
+-- HH-166: the fight's start for Pressed: { at, last, hp (percent before that hit), mobs }
+local engage
+local lastMobHit
 local killingBlow       -- { id, pet?, at }
 local lastHit           -- last damage to the player from ANY source, for the death log
 
@@ -89,6 +95,7 @@ function EraDeaths:Reset()
     wipe(attackers)
     wipe(petHits)
     wipe(accomplices)
+    engage = nil
     killingBlow = nil
 end
 
@@ -159,6 +166,28 @@ local function NoteAccomplice(subevent, sourceGUID, sourceName, destGUID, destFl
     end
 end
 
+-- An enemy player's (or their pet's) hit of `amount` on us: the first after a quiet
+-- ATTACKER_WINDOW starts the fight, with our HP before it
+local function NoteEngage(amount, now)
+    if engage and now - engage.last <= ATTACKER_WINDOW then
+        engage.last = now
+        return
+    end
+    local U = ns.Utils
+    local health = tonumber(U.Accessible(U.SafeCall(UnitHealth, "player")))
+    local max = tonumber(U.Accessible(U.SafeCall(UnitHealthMax, "player")))
+    local hp = health and max and max > 0 and math.min(100, (health + (amount or 0)) / max * 100) or nil
+    engage = { at = now, last = now, hp = hp,
+        mobs = lastMobHit ~= nil and now - lastMobHit <= ns.Classify.PRESSED_MOB_WINDOW }
+end
+
+-- A mob's hit on us: Pressed when it comes shortly before an enemy player's first hit or
+-- during the fight
+local function NoteMobHit(now)
+    lastMobHit = now
+    if engage and now - engage.last <= ATTACKER_WINDOW then engage.mobs = true end
+end
+
 local function IsFriendlyPlayer(guid)
     local friendly = sameFaction[guid]
     if friendly == nil then
@@ -177,8 +206,10 @@ function EraDeaths:OnCombatLog()
     playerGUID = playerGUID or ns.Utils.UnitGUID("player")
     if destGUID == playerGUID and AMOUNT_INDEX[subevent] then
         local _, overkill = select(AMOUNT_INDEX[subevent], CombatLogGetCurrentEventInfo())
-        lastHit = { name = sourceName, kind = SourceKind(sourceFlags), hostile = IsHostile(sourceFlags),
+        local kind = SourceKind(sourceFlags)
+        lastHit = { name = sourceName, kind = kind, hostile = IsHostile(sourceFlags),
             subevent = subevent, overkill = overkill, at = ns.Utils.Now() }
+        if kind == "npc" then NoteMobHit(lastHit.at) end
     end
 
     if not IsHostile(sourceFlags) then return end
@@ -206,6 +237,7 @@ function EraDeaths:OnCombatLog()
     local amount, overkill = select(amountIndex, CombatLogGetCurrentEventInfo())
     amount, overkill = tonumber(amount), tonumber(overkill)
     local now = ns.Utils.Now()
+    if IsPlayer(sourceFlags) or IsPlayerPet(sourceFlags) then NoteEngage(amount, now) end
 
     if IsPlayer(sourceFlags) then
         Hit({ guid = sourceGUID, name = sourceName }, amount, overkill, now)
@@ -341,7 +373,8 @@ function EraDeaths:OnPlayerDead()
     end
 
     self:AddAccomplices(list, now)
-    local report = { killer = EnemyOf(killerEntry), assists = {}, confidence = confidence }
+    local report = { killer = EnemyOf(killerEntry), assists = {}, confidence = confidence,
+        pressed = engage and ns.Classify.Pressed(engage.hp, engage.mobs) or nil }
     for _, entry in ipairs(list) do
         if entry ~= killerEntry then
             report.assists[#report.assists + 1] = EnemyOf(entry)

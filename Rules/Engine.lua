@@ -32,7 +32,8 @@
 --               Serial Killer: 5+ distinct victims in separate engagements
 --                 (kills <= 60 s apart are one engagement) within the serial window
 --               Gunslinger: 3+ kills and more than half of them fair one-on-one; one
---                 victim's fair kills count once per REPEAT_WINDOW (camping is not respect)
+--                 victim's fair kills count once per REPEAT_WINDOW (camping is not respect),
+--                 and a Pressed kill (low or on mobs, HH-166) never
 --               Giant Slayer: 2+ one-on-one kills of higher-level victims
 --
 -- Everything is derived from the report set, so the result does not depend on the
@@ -95,13 +96,14 @@ function Engine.EnemyId(enemy)
     return nil
 end
 
--- Which kills count as fair toward Gunslinger: a fair one-on-one kill, at most once per
--- victim per REPEAT_WINDOW, so camping one victim never earns the respect badge. The
--- website's WantedEvaluator::fairKills has the same rule. Expects the kills in time order.
+-- Which kills count as fair toward Gunslinger: a fair one-on-one kill of a victim who was
+-- not Pressed (HH-166), at most once per victim per REPEAT_WINDOW, so camping one victim
+-- never earns the respect badge. The website's WantedEvaluator::fairKills has the same rule.
+-- Expects the kills in time order.
 function Engine.FairKills(kills)
     local fair, lastFairByVictim = {}, {}
     for i, kill in ipairs(kills) do
-        local isFair = ns.Classify.IsFair(kill.class, kill.group)
+        local isFair = ns.Classify.IsFair(kill.class, kill.group) and not kill.pressed
         if isFair and kill.victim then
             local last = lastFairByVictim[kill.victim]
             isFair = not last or kill.t - last >= Engine.REPEAT_WINDOW
@@ -191,6 +193,7 @@ function Engine.CollectKills(reports, yield)
                     victim = report.victim and report.victim.key,
                     class = class,
                     group = group,
+                    pressed = ns.Classify.IsPressed(report.pressed) or nil,
                     mapID = report.mapID, x = report.x, y = report.y,
                     reportId = report.id,
                 }
