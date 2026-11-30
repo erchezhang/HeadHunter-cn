@@ -1,6 +1,8 @@
 -- Marks above players' heads, on their nameplates (author, 2026-09-30). Only HeadHunter
 -- users see them. Side by side when a player has more than one:
 --   wanted     the HeadHunter crosshair on a WANTED player, either faction
+--   bounty     the game's gold coin on a player with a running gold bounty, WANTED or not
+--              (HH-168, Bounties:HasActive by the entry, the key and the GUID)
 --   shame      a white feather on a Hall of Shame bully or Deadbeat (Alerts/Sighting.lua)
 --   organizer  the sheriff's star on a tournament host (gold) or co-organizer (silver),
 --              HH-128, Tournament/Organizers.lua
@@ -82,8 +84,10 @@ Nameplates.BADGES = {
         For = function(unit, player)
             if not ns.db or ns.db.settings.bountyMarks == false then return nil end
             player = player or PlayerInfo(unit)
-            local id = (player.entry and player.entry.id) or player.key
-            if ns.Bounties:HasActive(id) then return true, 1, 1, 1 end
+            local guid = ns.Utils.UnitGUID(unit)
+            if ns.Bounties:HasActive(player.entry and player.entry.id, player.key, guid and ("guid:" .. guid)) then
+                return true, 1, 1, 1
+            end
             return nil
         end,
     },

@@ -313,6 +313,7 @@ function SiteData.Tournament(t)
 end
 
 function SiteData:Load()
+    ns.Bounties:ResetActive()
     world, wanted, duelists, deadbeats, bullies, tournaments, busted, glasses = nil, nil, nil, nil, nil, nil, nil, nil
     posters, bountyTargets, punished, gangs, wornBuckles = nil, nil, nil, nil, nil
     buckleFinds, wornByOwner = nil, nil
