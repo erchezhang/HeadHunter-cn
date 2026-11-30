@@ -59,6 +59,11 @@
 -- HH-136: fires HH_PVP_SEEN(zone, fighters, layer, t) with the players seen fighting,
 -- from our own scan and from other HeadHunters' pings, for Alerts/Wars.lua:
 --   fighters = { { key, side = "ally" | "enemy", class?, race?, level?, guild?, faction? } }
+-- HH-170: a fight near us (alerts.nearFights, within alerts.nearYards of us in our own zone):
+-- a 1 vs 1 or an enemy killing our side too, said once per area per LEVEL_THROTTLE as a
+-- popup with the yards and the way to it, [Help] and [Ignore] as a Battle's. It takes the
+-- place of a Skirmish's chat line; a Battle or more alerts as before. Never for our own
+-- fight or our group's, nor while it is not live; in combat or dead only its chat line.
 -- HH-163: a zone holds several PvP areas (author, 2026-11-15: Stranglethorn Vale has
 -- fights at the Arena and at Booty Bay at once). Activity more than AREA_RADIUS of the
 -- zone's width from an area starts another one; activity with no position joins the
@@ -127,6 +132,13 @@ Hotspots.INVITE_MAP_RECENT = Hotspots.WINDOW
 Hotspots.AREA_RADIUS = 0.15
 -- HH-163: the most areas per zone the map shows and alerts (the setting goes 1 to this)
 Hotspots.MAX_AREAS = 3
+-- HH-170: alerts.nearYards, how close a fight is "near us" (author, 2026-11-30)
+Hotspots.NEAR_MIN = 100
+Hotspots.NEAR_MAX = 500
+Hotspots.NEAR_STEP = 50
+Hotspots.NEAR_DEFAULT = 250
+-- The eight ways to a fight, clockwise from north, for HOTSPOT_NEAR
+Hotspots.DIRECTIONS = { "DIR_N", "DIR_NE", "DIR_E", "DIR_SE", "DIR_S", "DIR_SW", "DIR_W", "DIR_NW" }
 
 -- zone mapID -> { fighters = {id -> {t, x, y}}, allies = {id -> {t, x, y}},
 -- enemies = {id -> {t, x, y}}, deaths = {id -> {t, x, y}}, names = {name -> {t, x, y}} }
@@ -1092,9 +1104,73 @@ function Hotspots.Live(area, now)
     return false
 end
 
+-- HH-170: yards from us to a place of our zone and the way there (a DIRECTIONS key), or nil
+-- when the game does not tell where either is
+function Hotspots.Toward(zone, x, y)
+    local U = ns.Utils
+    local myX, myY = U.PlayerPosition(zone)
+    if not (x and y and myX) then return nil end
+    local from, to = U.WorldPos(zone, myX, myY), U.WorldPos(zone, x, y)
+    local yards = U.Yards(from, to)
+    if not yards then return nil end
+    local north, east = to.x - from.x, from.y - to.y
+    local turn = math.floor(((math.deg(math.atan2(east, north)) + 360 + 22.5) % 360) / 45) + 1
+    return yards, Hotspots.DIRECTIONS[turn]
+end
+
+-- HH-170: a live fight or an enemy killing our side near us, said once per area per
+-- LEVEL_THROTTLE; true when said (or queued), so the area's Skirmish line is not said too
+local function AlertNear(zone, area, now, me)
+    local entry = area.entry
+    if not ns.Database:GetSetting("alerts.nearFights") then return false end
+    if area.e == 0 and area.d == 0 then return false end
+    if ns.Zones.ZoneOf(ns.Utils.PlayerMapID()) ~= zone then return false end
+    if entry.nearAt and now - entry.nearAt < Hotspots.LEVEL_THROTTLE then return true end
+    if entry.ignoredUntil and ns.Utils.Now() < entry.ignoredUntil then return false end
+    if RecentFighter(area.fighters, me, now) or Hotspots.OurSideFights(zone, area, now) then return false end
+    if not Hotspots.Live(area, now) then return false end
+    local yards, way = Hotspots.Toward(zone, area.x, area.y)
+    local near = tonumber(ns.Database:GetSetting("alerts.nearYards")) or Hotspots.NEAR_DEFAULT
+    if not yards or yards > near then return false end
+    entry.nearAt = now
+
+    local nowA, nowE = NowOf(area, now)
+    local line = string.format(L.HOTSPOT_NEAR, Fire(math.max(area.level, Hotspots.SKIRMISH)),
+        Hotspots.Describe(nowA, nowE, area.d), math.floor(yards + 0.5), L[way])
+    local names = Hotspots:EnemyNames(area, now)
+    if names then line = line .. string.format(L.HOTSPOT_NAMES, names) end
+    local chat = line
+    local fighters = Hotspots:FighterNames(area, now)
+    if fighters then
+        line = line .. string.format(L.HOTSPOT_FIGHTING, fighters)
+        chat = chat .. string.format(L.HOTSPOT_FIGHTING, Hotspots:FighterNames(area, now, true))
+    end
+    local alert = { key = "near:" .. zone .. ":" .. area.id, throttle = Hotspots.LEVEL_THROTTLE, chat = chat }
+    if not (ns.Utils.SafeCall(UnitAffectingCombat, "player") or ns.Utils.SafeCall(UnitIsDeadOrGhost, "player")) then
+        local areaId = area.id
+        alert.sound = "soft"
+        alert.popup = {
+            dialog = ns.Alerts.HOTSPOT_POPUP,
+            text = line,
+            accept = L.HOTSPOT_HELP,
+            decline = L.HOTSPOT_IGNORE,
+            onAccept = function() Hotspots:Help(zone, L.HOTSPOT_NEAR_TITLE, areaId) end,
+            onDecline = function() Hotspots:IgnoreArea(zone, areaId) end,
+        }
+    else
+        alert.combat = true
+    end
+    ns.Alerts:Show(alert)
+    return true
+end
+
 local function AlertArea(zone, area, now, me)
     local entry, level, lone = area.entry, area.level, IsLone(zone, area)
     if (entry.announced or 0) >= level then return end
+    if level == Hotspots.SKIRMISH and AlertNear(zone, area, now, me) then
+        entry.announced = level
+        return
+    end
     local mine = RecentFighter(area.fighters, me, now) or Hotspots.OurSideFights(zone, area, now)
     if mine then
         entry.quietSince = mine.t
@@ -1166,6 +1242,7 @@ function Hotspots:Evaluate(zone)
     for _, area in ipairs(self:Areas(zone, now)) do
         if area.level == 0 then
             area.entry.quietSince = nil
+            AlertNear(zone, area, now, me)
         elseif ranked[area.id] or IsLone(zone, area) then
             AlertArea(zone, area, now, me)
         end

@@ -75,6 +75,11 @@ SettingsPanel.OPTIONS = {
     -- HH-164: how long a PvP area stays on the map after the last fight in it
     { key = "hotspotMapMinutes", kind = "number", path = "hotspotMapMinutes", min = ns.Hotspots.MAP_MINUTES_MIN,
         max = ns.Hotspots.MAP_MINUTES_MAX, step = 1, format = "SET_MINUTES", label = "SET_AREA_TIME", tip = "SET_AREA_TIME_TIP" },
+    -- HH-170: a popup for a fight near us, and how near
+    { key = "nearFights", kind = "toggle", path = "alerts.nearFights", label = "SET_NEAR", tip = "SET_NEAR_TIP" },
+    { key = "nearYards", kind = "number", path = "alerts.nearYards", min = ns.Hotspots.NEAR_MIN, max = ns.Hotspots.NEAR_MAX,
+        step = ns.Hotspots.NEAR_STEP, format = "SET_YARDS", label = "SET_NEAR_YARDS", tip = "SET_NEAR_YARDS_TIP",
+        enabledBy = "nearFights" },
     { key = "whisper", kind = "toggle", path = "alerts.whisperInvite", label = "SET_WHISPER", tip = "SET_WHISPER_TIP" },
     { key = "whisperText", kind = "text", path = "alerts.whisperText", label = "SET_WHISPER_TEXT", tip = "SET_WHISPER_TEXT_TIP",
         enabledBy = "whisper", maxBytes = ns.Invites.TEXT_MAX,
