@@ -55,6 +55,53 @@ return function(T, H)
         T.eq(select(5, P.DecodeJustice(old)).level, nil, "no level")
     end)
 
+    T.case("HH-169: a bounty kill says so, with the gold it claims; a WANTED catch with a bounty too", function()
+        local ns = H.Boot({ client = "forever" })
+        local t = H.serverTime - 60
+        ns.db.posters["Rowena Ash:" .. (t - 600)] = { id = "Rowena Ash:" .. (t - 600), owner = "Rowena Ash",
+            target = "Grim Reaper", reason = 1, gold = 120000, ["until"] = t + 86400, t = t - 600 }
+        local cards = Cards(ns)
+
+        local catch = Catch(ns)
+        T.eq(catch.hunted, false, "not WANTED at the catch")
+        T.eq(catch.bountyGold, 120000, "the poster it claims")
+        ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
+        T.eq(cards[1].heading, "BOUNTY", "a bounty kill")
+        T.eq(cards[1].text, "Brought down by Kestrel Vane, who claims a 12g bounty", "the gold claimed")
+        local row = ns.MainWindow.Rows("busted")[1]
+        T.ok(row.name:find("UI-GoldIcon", 1, true) ~= nil, "the coin in Busted")
+        T.ok(not row.name:find("Textures\\mark", 1, true), "not the WANTED mark")
+        T.ok(table.concat(row.tooltip, " "):find("12g bounty claimed", 1, true) ~= nil, "and why")
+
+        ns = H.Boot({ client = "forever" })
+        ns.db.posters["Rowena Ash:" .. (t - 600)] = { id = "Rowena Ash:" .. (t - 600), owner = "Rowena Ash",
+            target = "Grim Reaper", reason = 1, gold = 120000, ["until"] = t + 86400, t = t - 600 }
+        cards = Cards(ns)
+        catch = ns.Justice:Add({ id = "Grim Reaper:" .. t, outlaw = "Grim Reaper", t = t, mapID = 1436,
+            killer = "Kestrel Vane", hunter = "Kestrel Vane", hunted = true }, "peer", "Kestrel Vane")
+        ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
+        T.eq(cards[1].heading, "WANTED", "a WANTED catch")
+        T.eq(cards[1].text, "Busted by Kestrel Vane, who claims a 12g bounty", "with its bounty")
+
+        ns = H.Boot({ client = "forever" })
+        cards = Cards(ns)
+        catch = Catch(ns)
+        ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
+        T.eq(cards[1].text, "Busted by Kestrel Vane", "no poster known: as before")
+
+        ns = H.Boot({ client = "forever" })
+        ns.db.posters["Rowena Ash:" .. (t - 600)] = { id = "Rowena Ash:" .. (t - 600), owner = "Rowena Ash",
+            target = "Grim Reaper", reason = 1, gold = 120000, ["until"] = t + 86400, t = t - 600 }
+        for _, origin in ipairs({ "relay", ns.SiteData.ORIGIN }) do
+            catch = ns.Justice:Add({ id = "Grim Reaper:" .. t .. origin, outlaw = "Grim Reaper", t = t, mapID = 1436,
+                killer = "Kestrel Vane", hunter = "Kestrel Vane" }, origin, "Kestrel Vane")
+            T.eq(catch.hunted, nil, origin .. ": WANTED then is not known, so not noted")
+            T.eq(catch.bountyGold, nil, origin .. ": no gold claimed")
+            T.ok(not ns.Justice.IsBountyKill(catch), origin .. ": shown as before")
+        end
+        T.noErrors()
+    end)
+
     T.case("a peer's bust: a popup asks to raise a glass, and that glass counts for the Barflies", function()
         local ns = H.Boot({ client = "forever" })
         local catch = Catch(ns)

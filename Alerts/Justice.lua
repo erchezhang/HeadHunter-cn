@@ -94,6 +94,12 @@ function JusticeAlerts:AskGlass(record, outlaw, test)
     glassAskedAt = now
     local by = record.killer or record.hunter or record.by
     local punished = record.kind ~= nil
+    local bountyKill = ns.Justice.IsBountyKill(record)
+    local text = string.format(punished and L.GLASS_PUNISHED_BY
+        or (bountyKill and L.GLASS_BROUGHT_DOWN_BY) or L.GLASS_BUSTED_BY, Name(by))
+    if not punished and record.bountyGold then
+        text = string.format(L.GLASS_CLAIMS, text, ns.Bounties.Gold(record.bountyGold))
+    end
     local outlawWho = ns.Wanted:Get(record.outlaw) or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
     local byWho = ns.Justice.KillerWho(record) or ns.Justice.Identity(by) or (by and ns.EnemyCache:ByKey(by)) or {}
     return ns.Alerts:Show({
@@ -102,11 +108,11 @@ function JusticeAlerts:AskGlass(record, outlaw, test)
         maxAge = self.GLASS_WAIT,
         sound = "soft",
         toast = {
-            heading = L.POSTER_WANTED,
+            heading = bountyKill and L.GLASS_HEADING_BOUNTY or L.POSTER_WANTED,
             title = outlaw,
             titleInfo = JusticeAlerts.WhoLine(outlawWho, outlawWho.faction or ns.MainWindow.EntryFaction(outlawWho)),
             stamp = punished and L.GLASS_STAMP_PUNISHED or L.GLASS_STAMP,
-            text = string.format(punished and L.GLASS_PUNISHED_BY or L.GLASS_BUSTED_BY, Name(by)),
+            text = text,
             textInfo = JusticeAlerts.WhoLine(byWho, byWho.faction or ns.Utils.RaceFaction(byWho.race)),
             icon = self.GLASS_ICON,
             accept = L.GLASS_RAISE,

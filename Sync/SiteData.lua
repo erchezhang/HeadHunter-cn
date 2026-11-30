@@ -313,6 +313,7 @@ function SiteData.Tournament(t)
 end
 
 function SiteData:Load()
+    ns.Bounties:ResetActive()
     world, wanted, duelists, deadbeats, bullies, tournaments, busted, glasses = nil, nil, nil, nil, nil, nil, nil, nil
     posters, bountyTargets, punished, gangs, wornBuckles = nil, nil, nil, nil, nil
     buckleFinds, wornByOwner = nil, nil
@@ -440,6 +441,14 @@ end
 -- A catch from the website as the addon keeps one (Sync/Justice.lua): outlaw key and
 -- time, where, who landed the blow (the reporting HeadHunter, with race and class), and
 -- the glasses raised; or nil
+-- HH-169: the website sends `bounty_gold` only on a bounty kill (not WANTED at the catch,
+-- a player's bounty on them then), as the addon notes one of its own live catches
+local function BountyKill(record, from)
+    local gold = Number(from.bounty_gold)
+    if gold then record.hunted, record.bountyGold = false, gold end
+    return record
+end
+
 function SiteData.Busted(b)
     local outlaw, t = SiteData.Key(b), Number(b.caught_at)
     if not outlaw or not t then return nil end
@@ -449,7 +458,7 @@ function SiteData.Busted(b)
         killer = killer, outlawWho = Who(b), glasses = Number(b.glasses) or 0, origin = "website" }
     local who = hunter and Who(b.hunter)
     if who then ns.Justice.SetKillerWho(catch, who) end
-    return catch
+    return BountyKill(catch, b)
 end
 
 -- The website's catches of our world, newest first
@@ -729,8 +738,8 @@ end
 function SiteData.Catch(c, me)
     local outlaw, t = SiteData.Key(c.outlaw), Number(c.t)
     if not outlaw or not t then return nil end
-    return { id = outlaw .. ":" .. t, outlaw = outlaw, t = t, mapID = Number(c.map_id),
-        killer = Text(c.killer_name), hunter = me }
+    return BountyKill({ id = outlaw .. ":" .. t, outlaw = outlaw, t = t, mapID = Number(c.map_id),
+        killer = Text(c.killer_name), hunter = me }, c)
 end
 
 function SiteData.MarksEvent(e, me)
@@ -796,7 +805,11 @@ function SiteData:Restore()
             end
             for _, j in ipairs(type(c.catches) == "table" and c.catches or {}) do
                 local record = type(j) == "table" and SiteData.Catch(j, me)
-                if record and ns.Justice:Add(record, SiteData.ORIGIN) then added = added + 1 end
+                if record and ns.Justice:Add(record, SiteData.ORIGIN) then
+                    added = added + 1
+                elseif record then
+                    ns.Justice.LearnWhat(ns.Justice:Get(record.id), record)
+                end
             end
             if type(c.bounty) == "table" then
                 added = added + RestoreMarks(c.bounty, me)

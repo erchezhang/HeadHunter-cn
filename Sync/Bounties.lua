@@ -477,9 +477,70 @@ function Bounties:ActiveFor(targetId, now)
     return list
 end
 
--- An enemy entry with at least one running poster
+-- HH-168: the targets with a running poster, by their id and by Utils.CompactName (a
+-- Forever name comes in more than one shape), for the nameplates' gold coin and ActiveOn
+-- (ActiveFor walks every poster, too much for each nameplate). Worked out again after
+-- HH_BOUNTY_UPDATED or the website's data loading (ResetActive), when the first of the
+-- running posters runs out, and at least once per TARGETS_TTL (a poster's owner may become
+-- a Deadbeat without either)
+Bounties.TARGETS_TTL = 60
+local activeTargets, targetsAt, targetsUntil
+
+function Bounties:ResetActive()
+    activeTargets = nil
+end
+
+-- Registered as the file loads, so it runs before the nameplates refresh on the same event
+ns.Events:Register("HH_BOUNTY_UPDATED", function() activeTargets = nil end, OWNER)
+
+local function ActiveTargets(self)
+    local U = ns.Utils
+    local now, serverNow = U.Now(), U.ServerTime()
+    if activeTargets and now - targetsAt < self.TARGETS_TTL and serverNow < targetsUntil then return activeTargets end
+    activeTargets, targetsAt, targetsUntil = {}, now, math.huge
+    for _, poster in self:Listed(serverNow) do
+        if self:IsActive(poster, serverNow) then
+            activeTargets[poster.target] = true
+            local compact = U.CompactName(poster.target)
+            if compact then activeTargets[compact] = true end
+            targetsUntil = math.min(targetsUntil, poster["until"])
+        end
+    end
+    return activeTargets
+end
+
+-- HH-169: the gold a catch of targetId at time t claims: the largest poster that ran on them
+-- then (one kill claims one poster, the largest), whether paid since or not; nil when we
+-- know of none
+function Bounties:ClaimGold(targetId, t)
+    if not targetId or not t then return nil end
+    local compact = ns.Utils.CompactName(targetId)
+    local best
+    for _, poster in self:Listed(t) do
+        local target = poster.target
+        if (target == targetId or (compact and ns.Utils.CompactName(target) == compact))
+                and poster.t <= t and t < poster["until"] and (not best or poster.gold > best) then
+            best = poster.gold
+        end
+    end
+    return best
+end
+
+-- Any of these ids (an enemy id, a player key, "guid:" .. GUID) has a running poster
+function Bounties:HasActive(...)
+    local active = ActiveTargets(self)
+    for i = 1, select("#", ...) do
+        local id = select(i, ...)
+        if id and (active[id] or active[ns.Utils.CompactName(id) or ""]) then return true end
+    end
+    return false
+end
+
+-- An enemy entry with at least one running poster (now: a time to judge at instead of now)
 function Bounties:ActiveOn(entry, now)
-    return entry ~= nil and #self:ActiveFor(entry.id, now) > 0
+    if entry == nil then return false end
+    if now then return #self:ActiveFor(entry.id, now) > 0 end
+    return self:HasActive(entry.id)
 end
 
 -- One target's running posters, newest first, merged: { target, posters, count, gold, newest }

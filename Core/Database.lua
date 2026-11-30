@@ -79,6 +79,7 @@ local DEFAULTS = {
         organizerMarks = true, -- HH-128: the star on tournament hosts and co-organizers
         wantedMarks = true, -- the HeadHunter crosshair above WANTED players (UI/Nameplates.lua)
         shameMarks = true, -- the white feather above Hall of Shame players
+        bountyMarks = true,
         minimap = { angle = 200, hidden = false }, -- HH-060 minimap button
         uiScale = 100, -- HH-125: window size, 70..150 %, set with the corner grip of the main window
         screenshots = true, -- HH-132: pictures of our PvP deaths and catches, for the admins (needs HeadHunter Sync)

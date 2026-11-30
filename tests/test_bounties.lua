@@ -76,6 +76,70 @@ return function(T, H)
     -- Wire format
     -------------------------------------------------
 
+    T.case("HH-168: a gold coin on the nameplate of a player with a running bounty, unless turned off", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Rowena-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local plate = _G.CreateFrame("Frame")
+        _G.C_NamePlate = { GetNamePlateForUnit = function() return plate end, GetNamePlates = function() return { plate } end }
+        H.units.nameplate1 = { name = "Grim", realm = "Stonespine", class = "ROGUE", faction = "Horde", isPlayer = true }
+        plate.namePlateUnitToken = "nameplate1"
+        local function Coin()
+            local badges = rawget(plate, "hhBadges")
+            return badges ~= nil and badges.bounty ~= nil and badges.bounty:IsShown()
+        end
+        H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        T.ok(not Coin(), "no bounty: no coin")
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), false, "nothing running")
+
+        PeerPoster(ns, "Rowena-Firemaw", "Grim-Stonespine", 5)
+        Settle()
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), true, "known at once, not after a minute")
+        T.ok(Coin(), "the coin")
+        T.ok(plate.hhBadges.bounty.texture:find("UI%-GoldIcon$") ~= nil, "the game's gold coin")
+
+        ns.Database:SetSetting("bountyMarks", false)
+        ns.Nameplates:Update("nameplate1")
+        T.ok(not Coin(), "turned off in Options")
+        _G.C_NamePlate = nil
+        T.noErrors()
+    end)
+
+    T.case("HH-168: the coin goes when the bounty runs out or is claimed", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Rowena-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        PeerPoster(ns, "Rowena-Firemaw", "Grim-Stonespine", 5, { days = 1 })
+        Settle()
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), true, "running")
+        H.serverTime = H.serverTime + 86400 + 60
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), false, "ran out: not kept for the cache's minute")
+
+        Death(ns, "Rowena-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local id = PeerPoster(ns, "Rowena-Firemaw", "Grim-Stonespine", 5)
+        Settle()
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), true, "a new one")
+        PeerPayment(ns, id, "Kestrel-Firemaw", "claimed", H.serverTime - 5)
+        Settle()
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), false, "claimed")
+        T.noErrors()
+    end)
+
+    T.case("HH-168: a bounty-only player is found by GUID and by another shape of the name", function()
+        local ns = H.Boot({ client = "forever" })
+        Death(ns, "Rowena Ash", "guid:Player-4613-00ABCDEF", 600)
+        Death(ns, "Kira Dawn", "Grim Reaper", 600)
+        Settle()
+        PeerPoster(ns, "Rowena Ash", "guid:Player-4613-00ABCDEF", 5)
+        PeerPoster(ns, "Kira Dawn", "Grim Reaper", 5)
+        Settle()
+        T.eq(ns.Bounties:HasActive(nil, "Someone Else", "guid:Player-4613-00ABCDEF"), true, "by GUID")
+        T.eq(ns.Bounties:HasActive("GrimReaper"), true, "another shape of the name")
+        T.eq(ns.Bounties:HasActive("Someone Else"), false, "nobody else")
+        T.noErrors()
+    end)
+
     T.case("protocol: poster and payment round trip, malformed ones refused", function()
         local P = H.Boot({ client = "era" }).Protocol
         local poster = P.DecodePoster(P.EncodePoster({ owner = "Tallon-Firemaw", target = "Grim-Stonespine", reason = 2,

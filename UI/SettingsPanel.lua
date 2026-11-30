@@ -58,6 +58,7 @@ SettingsPanel.OPTIONS = {
         tip = "SET_ORGANIZER_MARKS_TIP" },
     { key = "wantedMarks", kind = "toggle", path = "wantedMarks", label = "SET_WANTED_MARKS", tip = "SET_WANTED_MARKS_TIP" },
     { key = "shameMarks", kind = "toggle", path = "shameMarks", label = "SET_SHAME_MARKS", tip = "SET_SHAME_MARKS_TIP" },
+    { key = "bountyMarks", kind = "toggle", path = "bountyMarks", label = "SET_BOUNTY_MARKS", tip = "SET_BOUNTY_MARKS_TIP" },
     { key = "minimap", kind = "toggle", path = "minimap.hidden", invert = true, label = "SET_MINIMAP",
         tip = "SET_MINIMAP_TIP" },
     -- PvP areas: how far their alerts and map marks reach, the map's areas and the invite

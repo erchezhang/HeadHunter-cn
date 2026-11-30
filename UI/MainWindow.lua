@@ -536,6 +536,8 @@ end
 -- newest first; a relayed one once a second source has it. The HeadHunter mark before the name says
 -- they were WANTED when busted, though they may not be now.
 MainWindow.MARK_ICON = "|TInterface\\AddOns\\HeadHunter\\Assets\\Textures\\mark:14:14|t "
+-- HH-169: a bounty kill (not WANTED, a player's bounty on them) shows the gold coin instead
+MainWindow.COIN_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:14:14|t "
 -- Raise a glass: the game's ale mug
 MainWindow.GLASS_TEXTURE = "Interface\\Icons\\INV_Drink_05"
 
@@ -552,6 +554,7 @@ local function BustedRows(now)
         local seen = false
         for i = 1, known do
             if list[i].outlaw == catch.outlaw and math.abs((list[i].t or 0) - catch.t) <= ns.Justice.DEDUPE then
+                ns.Justice.LearnWhat(list[i], catch)
                 seen = true
                 break
             end
@@ -573,6 +576,8 @@ local function BustedRows(now)
         local when = date("%m-%d %H:%M", record.t)
         local tooltip = entry and MainWindow.EntryTooltip(entry, now) or { Named(plain, who), L.WINDOW_ROW_HINT }
         table.insert(tooltip, 2, string.format(L.TIP_BUSTED, when, zone, byName))
+        local bountyKill = ns.Justice.IsBountyKill(record)
+        if bountyKill then table.insert(tooltip, 3, string.format(L.TIP_BOUNTY_KILL, ns.Bounties.Gold(record.bountyGold))) end
         -- Raise a glass (Sync/Glasses.lua): the count, and the button while we may raise one
         local glasses = ns.Glasses:Count(record)
         local canRaise = ns.Glasses:CanRaise(record)
@@ -583,7 +588,7 @@ local function BustedRows(now)
             id = entry and entry.id or nil,
             time = when,
             plain = plain,
-            name = MainWindow.MARK_ICON .. Named(plain, who),
+            name = (bountyKill and MainWindow.COIN_ICON or MainWindow.MARK_ICON) .. Named(plain, who),
             by = byWho and MainWindow.Labeled(byName, byWho, byWho.faction or ns.Utils.RaceFaction(byWho.race)) or byName,
             byPlain = byName,
             zone = zone,

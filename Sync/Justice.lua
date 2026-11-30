@@ -106,11 +106,38 @@ function Justice:Prune(now)
     end
 end
 
+-- HH-169: what a live catch was, noted as it comes (WANTED still holds the outlaw as before
+-- the catch, the recount comes later): `hunted` WANTED or at large, `bountyGold` the gold of a
+-- player's bounty it claims. A catch of a player not hunted but with a bounty is a bounty
+-- kill. Only ours and a peer's as they happen: a catch relayed at catch-up or restored from
+-- the website may be days old, when WANTED was not what it is now, so it has neither and
+-- shows as before, like older records. Kept in our data only, never sent
+Justice.NOTED_ORIGINS = { ["local"] = true, peer = true }
+
+local function NoteWhat(record)
+    if record.hunted == nil then record.hunted = ns.Wanted.Hunted(ns.Wanted:Get(record.outlaw)) end
+    record.bountyGold = record.bountyGold or ns.Bounties:ClaimGold(record.outlaw, record.t)
+end
+
+-- HH-169: the website's word on a catch we could not judge ourselves (relayed, restored):
+-- it knows whether the outlaw was WANTED then. Only fills what is not known yet
+function Justice.LearnWhat(record, website)
+    if record and record.hunted == nil and website.hunted ~= nil then
+        record.hunted, record.bountyGold = website.hunted, website.bountyGold
+    end
+end
+
+-- A catch of a player who was not hunted, with a player's bounty on them (HH-169)
+function Justice.IsBountyKill(record)
+    return record ~= nil and record.hunted == false and record.bountyGold ~= nil
+end
+
 function Justice:Add(record, origin, sender)
     local store = Store()
     if not store or not record.id or store[record.id] then return nil end
     record.origin = origin
     record.sender = sender
+    if Justice.NOTED_ORIGINS[origin] then NoteWhat(record) end
     store[record.id] = record
     ns:Debug("Justice added", record.id, "origin", origin)
     ns.Events:Fire("HH_JUSTICE_ADDED", record)

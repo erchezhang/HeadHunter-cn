@@ -1,6 +1,8 @@
 -- Marks above players' heads, on their nameplates (author, 2026-09-30). Only HeadHunter
 -- users see them. Side by side when a player has more than one:
 --   wanted     the HeadHunter crosshair on a WANTED player, either faction
+--   bounty     the game's gold coin on a player with a running gold bounty, WANTED or not
+--              (HH-168, Bounties:HasActive by the entry, the key and the GUID)
 --   shame      a white feather on a Hall of Shame bully or Deadbeat (Alerts/Sighting.lua)
 --   organizer  the sheriff's star on a tournament host (gold) or co-organizer (silver),
 --              HH-128, Tournament/Organizers.lua
@@ -73,6 +75,19 @@ Nameplates.BADGES = {
             if not ns.db or ns.db.settings.wantedMarks == false then return nil end
             local entry = (player or PlayerInfo(unit)).entry
             if entry and entry.wanted then return true, 1, 1, 1 end
+            return nil
+        end,
+    },
+    {
+        id = "bounty",
+        texture = "Interface\\MoneyFrame\\UI-GoldIcon",
+        For = function(unit, player)
+            if not ns.db or ns.db.settings.bountyMarks == false then return nil end
+            player = player or PlayerInfo(unit)
+            local guid = ns.Utils.UnitGUID(unit)
+            if ns.Bounties:HasActive(player.entry and player.entry.id, player.key, guid and ("guid:" .. guid)) then
+                return true, 1, 1, 1
+            end
             return nil
         end,
     },
@@ -178,6 +193,7 @@ ns.Events:Register("NAME_PLATE_UNIT_ADDED", function(_, unit) Safely(Nameplates.
 ns.Events:Register("NAME_PLATE_UNIT_REMOVED", function(_, unit) Safely(Nameplates.Hide, Nameplates, unit) end, OWNER)
 -- The lists changed (new data, a recompute): the marks at once, not at the next REFRESH
 ns.Events:Register("HH_WANTED_UPDATED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
+ns.Events:Register("HH_BOUNTY_UPDATED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 ns.Events:Register("HH_SUSPEND_CHANGED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 
 local function RefreshLoop()
