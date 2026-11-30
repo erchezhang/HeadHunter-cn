@@ -88,6 +88,17 @@ return function(T, H)
         catch = Catch(ns)
         ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
         T.eq(cards[1].text, "Busted by Kestrel Vane", "no poster known: as before")
+
+        ns = H.Boot({ client = "forever" })
+        ns.db.posters["Rowena Ash:" .. (t - 600)] = { id = "Rowena Ash:" .. (t - 600), owner = "Rowena Ash",
+            target = "Grim Reaper", reason = 1, gold = 120000, ["until"] = t + 86400, t = t - 600 }
+        for _, origin in ipairs({ "relay", ns.SiteData.ORIGIN }) do
+            catch = ns.Justice:Add({ id = "Grim Reaper:" .. t .. origin, outlaw = "Grim Reaper", t = t, mapID = 1436,
+                killer = "Kestrel Vane", hunter = "Kestrel Vane" }, origin, "Kestrel Vane")
+            T.eq(catch.hunted, nil, origin .. ": WANTED then is not known, so not noted")
+            T.eq(catch.bountyGold, nil, origin .. ": no gold claimed")
+            T.ok(not ns.Justice.IsBountyKill(catch), origin .. ": shown as before")
+        end
         T.noErrors()
     end)
 
