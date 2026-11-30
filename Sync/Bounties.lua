@@ -509,6 +509,23 @@ local function ActiveTargets(self)
     return activeTargets
 end
 
+-- HH-169: the gold a catch of targetId at time t claims: the largest poster that ran on them
+-- then (one kill claims one poster, the largest), whether paid since or not; nil when we
+-- know of none
+function Bounties:ClaimGold(targetId, t)
+    if not targetId or not t then return nil end
+    local compact = ns.Utils.CompactName(targetId)
+    local best
+    for _, poster in self:Listed(t) do
+        local target = poster.target
+        if (target == targetId or (compact and ns.Utils.CompactName(target) == compact))
+                and poster.t <= t and t < poster["until"] and (not best or poster.gold > best) then
+            best = poster.gold
+        end
+    end
+    return best
+end
+
 -- Any of these ids (an enemy id, a player key, "guid:" .. GUID) has a running poster
 function Bounties:HasActive(...)
     local active = ActiveTargets(self)

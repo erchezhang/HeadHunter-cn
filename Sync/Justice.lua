@@ -106,11 +106,26 @@ function Justice:Prune(now)
     end
 end
 
+-- HH-169: what a catch was, noted as it comes (WANTED still holds the outlaw as before the
+-- catch, the recount comes later): `hunted` WANTED or at large, `bountyGold` the gold of a
+-- player's bounty it claims. A catch of a player not hunted but with a bounty is a bounty
+-- kill. Kept in our data only, never sent; older records have neither
+local function NoteWhat(record)
+    if record.hunted == nil then record.hunted = ns.Wanted.Hunted(ns.Wanted:Get(record.outlaw)) end
+    record.bountyGold = record.bountyGold or ns.Bounties:ClaimGold(record.outlaw, record.t)
+end
+
+-- A catch of a player who was not hunted, with a player's bounty on them (HH-169)
+function Justice.IsBountyKill(record)
+    return record ~= nil and record.hunted == false and record.bountyGold ~= nil
+end
+
 function Justice:Add(record, origin, sender)
     local store = Store()
     if not store or not record.id or store[record.id] then return nil end
     record.origin = origin
     record.sender = sender
+    NoteWhat(record)
     store[record.id] = record
     ns:Debug("Justice added", record.id, "origin", origin)
     ns.Events:Fire("HH_JUSTICE_ADDED", record)

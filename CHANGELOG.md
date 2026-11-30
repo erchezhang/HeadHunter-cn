@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Bounty kills say so.** Killing a player with a gold bounty on them is a catch, and it used to show on Busted with a WANTED mark they never had. Now a bounty kill shows a gold coin instead, says "Bounty kill · 12g bounty claimed" when you hover it, and its Raise a glass card reads "Brought down by Kestrel, who claims a 12g bounty" under BOUNTY. A WANTED catch with a bounty on top keeps WANTED and adds the gold it claims.
+
 - **A gold coin on players with a bounty.** Every player someone put a gold bounty on now has a gold coin above their head, WANTED or not, right after the WANTED mark, so hunters spot them at a glance. Hover them for the gold and who posted it. Turn it off under "Show gold bounty marks" in Options.
 
 - **The Bully mark lasts 10 days.** A Bully used to stay on the list for 30 days after their newest lowbie kill. Now it's 10, so a player who stopped ganking lowbies leaves the Hall of Shame sooner. Each new lowbie kill starts the 10 days again.
