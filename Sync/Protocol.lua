@@ -213,9 +213,10 @@ end
 -------------------------------------------------
 -- Death report:
 --   t ; victimKey ; victimLevel ; victimClass ; victimRace ; mapID ; x ; y ;
---   confidence ; layer ; killer ; assist ; assist ... ; h<helpers>
+--   confidence ; layer ; killer ; assist ; assist ... ; p<hp><m> ; h<helpers>
 -- The last field, "h" + our group members in the fight, is only sent when there were
--- any (0.1.9). Older clients read it as a broken assist and skip it.
+-- any (0.1.9). Before it, "p" + the HP percent and "m" for mobs when the victim was Pressed
+-- (HH-166). Older clients read both as broken assists and skip them.
 -------------------------------------------------
 
 local KILLER_FIELD = 11
@@ -224,6 +225,13 @@ local function HelpersField(report)
     local helpers = tonumber(report.helpers)
     if not helpers or helpers < 1 then return nil end
     return "h" .. Protocol.ToB36(math.min(math.floor(helpers), 39))
+end
+
+local function PressedField(report)
+    local pressed = report.pressed
+    if not ns.Classify.IsPressed(pressed) then return nil end
+    local hp = tonumber(pressed.hp)
+    return "p" .. (hp and tostring(math.floor(hp)) or "") .. (pressed.mobs == true and "m" or "")
 end
 
 function Protocol.EncodeDeath(report, maxLength)
@@ -242,8 +250,8 @@ function Protocol.EncodeDeath(report, maxLength)
         report.layer and Protocol.ToB36(report.layer) or "",
         EncodeEnemy(report.killer),
     }
-    local helpers = HelpersField(report)
-    local tail = helpers and (";" .. helpers) or ""
+    local helpers, pressed = HelpersField(report), PressedField(report)
+    local tail = (pressed and (";" .. pressed) or "") .. (helpers and (";" .. helpers) or "")
     local base = table.concat(fields, ";")
     if #base + #tail > maxLength then return nil end
     -- Assists are optional: add as many as fit
@@ -265,6 +273,15 @@ function Protocol.DecodeDeath(s)
         helpers = Protocol.FromB36(helpers)
         f[#f] = nil
     end
+    local pressedHP, pressedMobs = nil, nil
+    if #f > KILLER_FIELD then
+        pressedHP, pressedMobs = f[#f]:match("^p(%d*)(m?)$")
+    end
+    local pressed = nil
+    if pressedHP then
+        f[#f] = nil
+        pressed = ns.Classify.Pressed(tonumber(pressedHP), pressedMobs == "m")
+    end
     if #f < KILLER_FIELD then return nil end
     local t = Protocol.FromB36(f[1])
     local victimLevel = DecodeLevel(f[3])
@@ -281,6 +298,7 @@ function Protocol.DecodeDeath(s)
         confidence = CONFIDENCE_NAME[f[9]] or "inferred",
         layer = Protocol.FromB36(f[10]),
         helpers = helpers or nil,
+        pressed = pressed,
         killer = killer,
         assists = {},
     }
@@ -544,13 +562,15 @@ local function DecodeCounts(token)
     return { a = math.min(a, Protocol.MAX_PING_COUNT), e = math.min(e, Protocol.MAX_PING_COUNT) }
 end
 
-function Protocol.EncodeHotspot(mapID, t, x, y, enemyIds, enemies, layer, allyIds, counts)
+-- proven (HH-165): the sender pings only proven fights, a "!" id older clients skip
+function Protocol.EncodeHotspot(mapID, t, x, y, enemyIds, enemies, layer, allyIds, counts, proven)
     local ids = {}
     for i = 1, math.min(#enemyIds, Protocol.MAX_PING_ENEMIES) do
         local id = tostring(enemyIds[i]):gsub("[^%w]", "")
         ids[#ids + 1] = id
     end
     ids[#ids + 1] = counts and EncodeCounts(counts) or nil
+    ids[#ids + 1] = proven and "!" or nil
     local encoded = Protocol.EncodeHotspotFields(mapID, t, x, y, ids, enemies, layer)
     local allies = {}
     for i = 1, math.min(#(allyIds or {}), Protocol.MAX_PING_ALLIES) do
@@ -587,18 +607,20 @@ function Protocol.EncodeHotspotFields(mapID, t, x, y, ids, enemies, layer)
 end
 
 -- Returns mapID, time, x, y, enemyIds, enemies ({ name, class, level }), layer,
--- allyIds and counts ({ a, e }) (each nil from older clients)
+-- allyIds, counts ({ a, e }) and proven (HH-165) (each nil from older clients)
 function Protocol.DecodeHotspot(s)
     if type(s) ~= "string" then return nil end
     local f = Split(s, ";")
     if #f ~= 5 and #f ~= 7 then return nil end
     local mapID, t = Protocol.FromB36(f[1]), Protocol.FromB36(f[2])
     if not mapID or not t then return nil end
-    local ids, allies, counts = {}, nil, nil
+    local ids, allies, counts, proven = {}, nil, nil, nil
     if f[5] ~= "" then
         for id in f[5]:gmatch("[^,]+") do
             local ally = id:match("^%+(%w+)$")
-            if id:sub(1, 1) == "*" then
+            if id == "!" then
+                proven = true
+            elseif id:sub(1, 1) == "*" then
                 counts = counts or DecodeCounts(id)
             elseif ally then
                 allies = allies or {}
@@ -619,7 +641,7 @@ function Protocol.DecodeHotspot(s)
         end
         layer = f[7] ~= "" and Protocol.FromB36(f[7]) or nil
     end
-    return mapID, t, DecodeCoord(f[3]), DecodeCoord(f[4]), ids, enemies, layer, allies, counts
+    return mapID, t, DecodeCoord(f[3]), DecodeCoord(f[4]), ids, enemies, layer, allies, counts, proven
 end
 
 -------------------------------------------------

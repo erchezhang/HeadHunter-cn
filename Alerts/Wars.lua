@@ -21,7 +21,9 @@
 --     a war we only heard of from others must not list us as a fighter),
 --     layers = { layer ids }, kills, honor, deaths (ours in the war),
 --     fighters = { [player key] = { side = "ally" | "enemy", faction?, class?, race?,
---                  level?, guild?, first, last } } }
+--                  level?, guild?, first, last, proven? } } }
+--   proven (HH-165, Fights:Mark): true seen hitting the other side, false seen only by the
+--   target rule, nil when nobody could tell; once true, always
 -- Fighters are the players seen in PvP combat there (HH_PVP_SEEN), with or without the
 -- addon, at most MAX_FIGHTERS. Fires HH_WAR_STARTED(war) and HH_WAR_ENDED(war).
 
@@ -55,6 +57,7 @@ local function Merge(into, fighter, t)
     for _, field in ipairs({ "side", "faction", "class", "race", "guild" }) do
         if fighter[field] ~= nil then into[field] = fighter[field] end
     end
+    if fighter.proven ~= nil then into.proven = into.proven == true or fighter.proven end
     local level = tonumber(fighter.level)
     if level and level > 0 and level > (tonumber(into.level) or 0) then into.level = level end
 end
@@ -113,10 +116,12 @@ local function MarkHere(war)
 end
 
 -- The zone's heat changed: a war starts at 1 fire, a burning zone keeps its war going
+-- The level is the zone's now (HH-167: at the current time it shares the areas
+-- Hotspots:Evaluate just counted; a ping's own time missed that cache)
 function Wars:OnHotspot(zone, now)
     now = now or ns.Utils.ServerTime()
     local store = Store()
-    local level = store and ns.Hotspots:Level(zone, now) or 0
+    local level = store and ns.Hotspots:Level(zone) or 0
     if level == 0 then return nil end
     local war = self:Open(zone)
     if war and now - war.lastHot > self.END_AFTER then
@@ -151,8 +156,9 @@ function Wars:OnSeen(zone, fighters, layer, t)
     end
     for _, fighter in ipairs(fighters or {}) do
         if fighter.key then
-            local copy = { t = t }
+            local copy = recent[zone][fighter.key] or {}
             for k, v in pairs(fighter) do copy[k] = v end
+            copy.t = t
             recent[zone][fighter.key] = copy
             if war then AddFighter(war, fighter, t) end
         end

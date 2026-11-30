@@ -30,6 +30,11 @@ Reports.SENDER_LIMIT = 10       -- reports accepted per sender per window
 Reports.SENDER_WINDOW = 600
 
 local senderLog = {}            -- compact sender -> array of GetTime() of accepted reports
+-- HH-167: the reports naming an enemy known only by GUID, by that GUID ({ report -> true },
+-- weak keys), so a resolved GUID visits only them, not every report
+local incomplete = {}
+local WEAK_KEYS = { __mode = "k" }
+ns.Memory:Track("reports waiting for a name", function() return incomplete end)
 
 local function Store()
     return ns.db and ns.db.reports
@@ -86,6 +91,18 @@ function Reports:Prune(now)
     end
 end
 
+-- HH-167: files the report under each GUID-only enemy it names
+function Reports.NoteIncomplete(report)
+    local function Note(enemy)
+        if type(enemy) == "table" and enemy.nameIncomplete and enemy.guid then
+            incomplete[enemy.guid] = incomplete[enemy.guid] or setmetatable({}, WEAK_KEYS)
+            incomplete[enemy.guid][report] = true
+        end
+    end
+    Note(report.killer)
+    for _, assist in ipairs(report.assists or {}) do Note(assist) end
+end
+
 function Reports:Add(report, origin, sender)
     local store = Store()
     if not store or not report.id or store[report.id] then return nil end
@@ -101,6 +118,7 @@ function Reports:Add(report, origin, sender)
     end
     report.classification = report.classification or ns.Classify.Report(report)
     store[report.id] = report
+    Reports.NoteIncomplete(report)
     ns:Debug("Report added", report.id, "origin", origin)
     ns.Events:Fire("HH_REPORT_ADDED", report)
     return report
@@ -299,8 +317,10 @@ function Reports:Complete(report, identity)
 end
 
 function Reports:OnEnemyResolved(guid, record)
-    for _, report in self:All() do
-        self:Complete(report, record)
+    local reports = incomplete[guid]
+    incomplete[guid] = nil
+    for report in pairs(reports or {}) do
+        if self:Get(report.id) == report then self:Complete(report, record) end
     end
 end
 
@@ -311,6 +331,7 @@ end
 ns.Events:Register("HH_INITIALIZED", function()
     local Events = ns.Events
     Reports:Prune()
+    for _, report in Reports:All() do Reports.NoteIncomplete(report) end
     Events:Register("HH_DEATH_RECORDED", function(_, report) Reports:OnDeathRecorded(report) end, OWNER)
     Events:Register("HH_ENEMY_RESOLVED", function(_, guid, record) Reports:OnEnemyResolved(guid, record) end, OWNER)
     ns.Transport:RegisterHandler(ns.Protocol.TYPES.DEATH, function(record, sender) Reports:OnPeerDeath(record, sender) end)

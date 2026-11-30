@@ -104,6 +104,10 @@ SlashCommands:Register("debug", function(args)
         ns:Print(string.format(L.DEBUG_DUELS, ns.HighNoon.MinDuels()))
         return
     end
+    if mode == "memory" then
+        ns.Memory:Report()
+        return
+    end
     -- /hh debug wanted <n|off>: testing override of the WANTED kill threshold
     if mode == "wanted" then
         local value = args[2] and args[2]:lower()

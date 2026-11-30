@@ -135,6 +135,7 @@ return function(T, H)
             faction = "Horde", isPlayer = true, guid = "Player-4613-00ABCDEF" }
         H.units.nameplate1target = H.units.player
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        ns.Fights:Prove()
         H.Advance(5) -- tick
         -- in combat the outbox flushes every 10 s (Transport.COMBAT_FLUSH_INTERVAL)
         H.Advance(10)

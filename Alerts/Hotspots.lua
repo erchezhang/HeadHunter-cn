@@ -39,13 +39,17 @@
 -- Then, at most every PING_INTERVAL seconds, a ping
 -- (protocol type P: map, time, position, short enemy ids) goes out on the
 -- automatic routes.
--- We are in the fight ourselves only when an enemy is engaged with us or our group: it
--- targets us or a group member close to us, or we or such a member target it (1.0.5:
--- fighting a turtle while enemies fought another Horde player nearby made us a fighter,
--- pinged as one and kept from the alert; seen in game 2026-11-06). Enemies fighting
--- others of our faction are still seen for the map and the pings of a fight we are in.
+-- An enemy in combat targeting an enemy who fights us (a healer) fights too (HH-165).
+-- We are a fighter, ping and count in wars only once the fight is proven (HH-165,
+-- Detection/Fights.lua): an attack, a hit, a heal on a fighter or a death, never a target
+-- (author, 2026-11-29: Tanaris, an Alliance player who only had us targeted made us a
+-- fighter and our group member got a Skirmish alert). An enemy engaged with us or our group
+-- (it targets us or a group member close to us, or we or such a member target it; 1.0.5)
+-- only keeps our own alerts quiet and holds the fight back (pending) until a proof comes:
+-- at once on Classic Era, when combat ends on WoW Forever. Enemies fighting others of our
+-- faction are still seen for the map and the pings of a fight we are in.
 -- Alerts: when a zone climbs a level, as far as that level reaches (Reaches), never for a fight we
--- are in ourselves, at most once per zone and level per LEVEL_THROTTLE. Kept quiet for
+-- are in ourselves or a group member within fight range fights in (HH-165), at most once per zone and level per LEVEL_THROTTLE. Kept quiet for
 -- our own fight, a zone alerts again once there is new activity there after it (1.0.5:
 -- it used to stay "announced" while the zone kept burning, so a later fight of others
 -- there was never said). A ping whose enemies all fought us is still our fight, and so
@@ -83,6 +87,9 @@ Hotspots.MAP_MINUTES_DEFAULT = 5
 Hotspots.MAP_MINUTES_MAX = 10
 Hotspots.TICK = 5
 Hotspots.FIGHT_RECENT = 15
+-- HH-167: an alert needs an enemy seen fighting, or a death, in its area this recently
+-- (author, 2026-11-30: a Battle alert came two minutes after the enemies in it were gone)
+Hotspots.LIVE_WINDOW = 60
 Hotspots.PING_INTERVAL = 30
 Hotspots.LEVEL_THROTTLE = 300
 Hotspots.IGNORE_TIME = 600
@@ -130,6 +137,7 @@ local ownEnemies = {}
 -- heat, announced (highest level said in this burst), quietSince (our own fight's latest
 -- moment), ignoredUntil (GetTime()), spot (its last hot state, for the map: MapTime) }
 local areaState = {}
+ns.Memory:Track("PvP areas", function() return zones end)
 local areaSerial = 0
 local lastPing = 0
 
@@ -195,9 +203,10 @@ function Hotspots:AddFighter(mapID, who, t, x, y, enemyIds, extra)
 end
 
 -- "Grimtusk (34 Rogue), Dusk (?? Mage)": up to MAX_PING_NAMES enemies seen fighting
--- in one area (HH-163) within the window, newest first; nil when no names are known
+-- in one area (HH-163) within NOW_WINDOW, as the counts next to them (HH-167: no enemy
+-- who left minutes ago), newest first; nil when no names are known
 function Hotspots:EnemyNames(area, now)
-    local since = (now or ns.Utils.ServerTime()) - self.WINDOW
+    local since = (now or ns.Utils.ServerTime()) - self.NOW_WINDOW
     local list = {}
     for _, enemy in pairs(area.names) do
         if enemy.t >= since then list[#list + 1] = enemy end
@@ -1072,10 +1081,21 @@ end
 
 -- One area's alert, when it climbs a level: never for our own fight there, nor while
 -- [Ignore] mutes it or the alert does not reach us (Reaches)
+-- HH-167: an enemy was seen fighting, or someone died, in the area within LIVE_WINDOW
+function Hotspots.Live(area, now)
+    local since = now - Hotspots.LIVE_WINDOW
+    for _, list in ipairs({ area.enemies, area.deaths }) do
+        for _, item in pairs(list) do
+            if (Stamp(item) or 0) >= since then return true end
+        end
+    end
+    return false
+end
+
 local function AlertArea(zone, area, now, me)
     local entry, level, lone = area.entry, area.level, IsLone(zone, area)
     if (entry.announced or 0) >= level then return end
-    local mine = RecentFighter(area.fighters, me, now)
+    local mine = RecentFighter(area.fighters, me, now) or Hotspots.OurSideFights(zone, area, now)
     if mine then
         entry.quietSince = mine.t
         ns:Debug("Hotspot: quiet, our own fight in", zone, "area", area.id, "level", level)
@@ -1087,6 +1107,7 @@ local function AlertArea(zone, area, now, me)
     end
     if entry.ignoredUntil and ns.Utils.Now() < entry.ignoredUntil then return end
     if not Hotspots.Reaches(zone, level) then return end
+    if not Hotspots.Live(area, now) then return end
     entry.announced = level
 
     local zoneName = ns.Utils.MapName(zone) or L.UNKNOWN_ZONE
@@ -1229,9 +1250,16 @@ function Hotspots.InSight(zone, data)
     return false
 end
 
-local fightingEnemies, fightingAllies = {}, {} -- guid -> Now() last seen in combat
-local engagedAt                                -- Now() an enemy was last engaged with us or our group
-local allyInfo = {}                            -- guid -> who that ally is (HH_PVP_SEEN)
+-- guid -> Now() last seen in combat
+local fightingEnemies, fightingAllies = {}, {}
+-- Now() an enemy was last engaged with us or our group
+local engagedAt
+-- guid -> who that ally is (HH_PVP_SEEN)
+local allyInfo = {}
+-- HH-165: the fight we saw while it was not proven yet, recorded when a proof comes
+local pending
+-- HH-165: enemies in combat whose target is another enemy, judged after a scan (unit, guid, target)
+local supporterUnits, supporterGUIDs, supporterTargets = {}, {}, {}
 
 -- Who a player of our side is, read while their unit is in sight
 local function PlayerInfo(unit, side)
@@ -1285,6 +1313,42 @@ function Hotspots.InOurFight(data, sender, now)
     return false
 end
 
+-- HH-165: a party member who fights in this area (author, 2026-11-30: at any distance,
+-- a corpse run apart is still our fight), a raid member only within fight range (a raid
+-- spread over a zone fights several fights), or an enemy engaged with us here (not proven
+-- yet): our own fight, so no alert. In a raid, party1-4 are our own party. Returns { t } or nil
+-- HH-167: our group's compact names -> unit, read again only after GROUP_ROSTER_UPDATE (it
+-- was read for every area of every ping), or while a member's name is not known yet
+local roster, rosterStale = {}, true
+
+local function Roster()
+    if not rosterStale then return roster end
+    rosterStale = false
+    roster = {}
+    local U = ns.Utils
+    for _, unit in ipairs(GROUP_UNITS) do
+        local who = U.CompactName(U.UnitKey(unit))
+        if who and not (roster[who] and roster[who]:match("^party")) then
+            roster[who] = unit
+        elseif not who and U.UnitGUID(unit) then
+            rosterStale = true
+        end
+    end
+    return roster
+end
+
+function Hotspots.OurSideFights(zone, area, now)
+    local U = ns.Utils
+    if Hotspots.Engaged() and ns.Zones.ZoneOf(U.PlayerMapID()) == zone then return { t = now } end
+    local group = Roster()
+    for who in pairs(area.fighters) do
+        local unit = group[who]
+        local fighter = unit and RecentFighter(area.fighters, who, now)
+        if fighter and (unit:match("^party") or U.UnitInFightRange(unit)) then return fighter end
+    end
+    return nil
+end
+
 -- 1.0.5: us and the group members close to us (GUID -> true)
 local function OurSide()
     local U = ns.Utils
@@ -1334,6 +1398,7 @@ function Hotspots.ScanFighters()
     local engaged = 0
     local seen, candidates, targeted = {}, {}, {}
     local fighting, idle, unknown = 0, 0, 0
+    local supporters = 0
     for _, unit in ipairs(SCAN_UNITS) do
         local guid = U.UnitGUID(unit)
         if guid and guid ~= me and not seen[guid] and U.UnitIsPlayer(unit) and not FarGroupUnit(unit) then
@@ -1353,12 +1418,25 @@ function Hotspots.ScanFighters()
                         engaged = engaged + 1
                         engagedAt = now
                     end
+                elseif victim then
+                    supporters = supporters + 1
+                    supporterUnits[supporters], supporterGUIDs[supporters], supporterTargets[supporters] = unit, guid, victim
                 else
                     idle = idle + 1
                 end
             elseif combat and mine and U.UnitFaction(unit) == mine then
                 candidates[guid] = unit
             end
+        end
+    end
+    for i = 1, supporters do
+        local target = fightingEnemies[supporterTargets[i]]
+        if target and now - target <= Hotspots.FIGHT_RECENT then
+            ns.EnemyCache:ObserveUnit(supporterUnits[i], "nameplate")
+            fightingEnemies[supporterGUIDs[i]] = now
+            fighting = fighting + 1
+        else
+            idle = idle + 1
         end
     end
     AddFightingAllies(candidates, targeted, now)
@@ -1393,13 +1471,35 @@ function Hotspots:Tick()
     ns.Log:Add("debug", string.format("PvP scan: enemies fighting %d (with us %d), not fighting %d, combat unknown %d",
         fighting, engaged, idle, unknown))
     local guids = Recent(fightingEnemies, self.FIGHT_RECENT)
-    if #guids == 0 or not Hotspots.Engaged() then return end
-    -- Our side: us first, then the players of our faction fighting around us
+    if #guids == 0 then return end
+    local proven = ns.Fights:Proven()
+    if not proven and not Hotspots.Engaged() then return end
+    local snapshot = Hotspots.Snapshot(guids)
+    if proven then
+        pending = nil
+        Hotspots.Record(snapshot)
+    else
+        pending = snapshot
+    end
+end
+
+-- The fight as we see it now (`guids`: the enemies fighting): our side (us first, then
+-- the players of our faction fighting around us) and the enemies, each `proven` when
+-- Detection/Fights.lua saw them hit the other side (HH-165). Pings carry the zone, so the
+-- position is on the zone map too (not a cave's)
+function Hotspots.Snapshot(guids)
+    local U, Fights = ns.Utils, ns.Fights
     local allies = { Hotspots.ShortId(U.UnitGUID("player")) }
-    local seen = { PlayerInfo("player", "ally") }
-    for _, guid in ipairs(Recent(fightingAllies, self.FIGHT_RECENT)) do
+    local ownInfo = PlayerInfo("player", "ally")
+    if ownInfo then ownInfo.proven = true end
+    local seen = { ownInfo }
+    for _, guid in ipairs(Recent(fightingAllies, Hotspots.FIGHT_RECENT)) do
         allies[#allies + 1] = Hotspots.ShortId(guid)
-        seen[#seen + 1] = allyInfo[guid]
+        local info = allyInfo[guid]
+        if info then
+            info.proven = Fights:Mark(guid, "ally")
+            seen[#seen + 1] = info
+        end
     end
     local ids, enemies = {}, {}
     for i, guid in ipairs(guids) do
@@ -1410,34 +1510,53 @@ function Hotspots:Tick()
             enemies[#enemies + 1] = { name = name, class = record.class, level = record.level }
         end
         if record and record.key then
-            seen[#seen + 1] = { key = record.key, side = "enemy", class = record.class, race = record.race,
-                level = record.level, guild = record.guild, faction = record.faction }
+            seen[#seen + 1] = { key = record.key, guid = guid, side = "enemy", class = record.class, race = record.race,
+                level = record.level, guild = record.guild, faction = record.faction,
+                proven = Fights:Mark(guid, "enemy") }
         end
     end
-    -- Pings carry the zone, so the position must be on the zone map too (not a cave's)
     local mapID = U.PlayerMapID()
     local place, x, y = ns.Zones.ToZone(mapID, U.PlayerPosition(mapID))
-    local now = U.ServerTime()
-    local layer = ns.Layer:Shared()
-    local counts = { a = #allies, e = #ids }
-    local zone = self:AddFighter(place, Me(), now, x, y, ids,
-        { enemies = enemies, layer = layer, allies = allies, counts = counts })
+    return { place = place, x = x, y = y, t = U.ServerTime(), layer = ns.Layer:Shared(), ids = ids,
+        enemies = enemies, allies = allies, seen = seen, counts = { a = #allies, e = #ids } }
+end
+
+-- A proven fight: we are a fighter there, the wars hear of it, and a ping goes out
+function Hotspots.Record(snapshot)
+    local s = snapshot
+    local zone = Hotspots:AddFighter(s.place, Me(), s.t, s.x, s.y, s.ids,
+        { enemies = s.enemies, layer = s.layer, allies = s.allies, counts = s.counts })
     if not zone then return end
     ownEnemies[zone] = ownEnemies[zone] or {}
-    CountRecent(ownEnemies[zone], now - self.WINDOW)
-    for _, id in ipairs(ids) do ownEnemies[zone][id] = now end
-    ns.Events:Fire("HH_PVP_SEEN", zone, seen, layer, now)
-    if now - lastPing >= self.PING_INTERVAL then
+    CountRecent(ownEnemies[zone], s.t - Hotspots.WINDOW)
+    for _, id in ipairs(s.ids) do ownEnemies[zone][id] = s.t end
+    ns.Events:Fire("HH_PVP_SEEN", zone, s.seen, s.layer, s.t)
+    local now = ns.Utils.ServerTime()
+    if now - lastPing >= Hotspots.PING_INTERVAL then
         lastPing = now
         local Protocol, Transport = ns.Protocol, ns.Transport
-        Transport:Queue(Protocol.TYPES.HOTSPOT, Protocol.EncodeHotspot(zone, now, x, y, ids, enemies, layer, allies, counts),
+        Transport:Queue(Protocol.TYPES.HOTSPOT,
+            Protocol.EncodeHotspot(zone, s.t, s.x, s.y, s.ids, s.enemies, s.layer, s.allies, s.counts, true),
             Transport.PRIORITY.hotspot, "P:" .. zone)
     end
-    self:Evaluate(zone)
+    Hotspots:Evaluate(zone)
+end
+
+-- HH-165: a proof (Detection/Fights.lua). An enemy it names fights; the fight held back
+-- in this combat is recorded now (on Forever when combat ended), that enemy proven in it
+function Hotspots:OnFightProven(enemyGUID)
+    if enemyGUID then fightingEnemies[enemyGUID] = ns.Utils.Now() end
+    local snapshot = pending
+    pending = nil
+    if not snapshot or ns.Utils.ServerTime() - snapshot.t > self.WINDOW then return end
+    for _, entry in ipairs(snapshot.seen) do
+        if enemyGUID and entry.guid == enemyGUID then entry.proven = true end
+    end
+    Hotspots.Record(snapshot)
 end
 
 function Hotspots:OnPeerPing(record, sender)
-    local mapID, t, x, y, ids, enemies, layer, allies, counts = ns.Protocol.DecodeHotspot(record)
+    local mapID, t, x, y, ids, enemies, layer, allies, counts, proven = ns.Protocol.DecodeHotspot(record)
     if not mapID then return end
     if ns.Layer.Private() then layer = nil end
     local now = ns.Utils.ServerTime()
@@ -1448,7 +1567,7 @@ function Hotspots:OnPeerPing(record, sender)
         { sender = sender, layer = layer, enemies = enemies, allies = allies, counts = counts })
     if not zone then return end
     local U = ns.Utils
-    local seen = { { key = U.PlayerKey(sender), side = "ally", faction = U.UnitFaction("player") } }
+    local seen = { { key = U.PlayerKey(sender), side = "ally", faction = U.UnitFaction("player"), proven = proven } }
     for _, enemy in ipairs(enemies or {}) do
         local key = U.PlayerKey(enemy.name)
         if key then seen[#seen + 1] = { key = key, side = "enemy", class = enemy.class, level = enemy.level } end
@@ -1485,6 +1604,11 @@ ns.Events:Register("HH_INITIALIZED", function()
     ns.Events:Register("HH_REPORT_ADDED", function(_, report)
         local zone = Hotspots:AddDeath(report)
         if zone then ScheduleDeathCheck(zone) end
+    end, OWNER)
+    ns.Events:Register("HH_FIGHT_PROVEN", function(_, enemyGUID) Hotspots:OnFightProven(enemyGUID) end, OWNER)
+    ns.Events:Register("GROUP_ROSTER_UPDATE", function() rosterStale = true end, OWNER)
+    ns.Events:Register("HH_COMBAT_JUDGED", function(_, proven)
+        if not proven then pending = nil end
     end, OWNER)
     Ticker()
 end, OWNER)

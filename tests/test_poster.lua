@@ -53,6 +53,20 @@ return function(T, H)
         T.ok(c.canJoin, "can join the posse")
     end)
 
+    T.case("recent kills say when a victim was camped", function()
+        local ns = H.Boot({ client = "era" })
+        for minutes = 0, 4, 2 do
+            local t = H.serverTime - (4 - minutes) * 60
+            ns.Reports:Add({ id = "Runback-Firemaw:" .. t, t = t, victim = { key = "Runback-Firemaw", level = 60 },
+                killer = { key = "Camp-Stonespine", name = "Camp-Stonespine", level = 60 }, assists = {},
+                mapID = 1436, x = 0.3, y = 0.7, confidence = "exact" }, "peer", "Runback-Firemaw")
+        end
+        Settle()
+        local c = ns.Poster.Content("Camp-Stonespine")
+        T.ok(c.recent[1]:find("Camped|r (3 deaths in 4 min)", 1, true) ~= nil, "newest: " .. c.recent[1])
+        T.ok(c.recent[3]:find("Camped", 1, true) == nil, "the first death: " .. c.recent[3])
+    end)
+
     T.case("not WANTED: no Join; unknown enemy: no poster", function()
         local ns = H.Boot({ client = "era" })
         Spree(ns, "Sneak-Stonespine", 2)

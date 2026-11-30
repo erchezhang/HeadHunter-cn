@@ -71,8 +71,8 @@ Badges show *how* someone kills, not only how much:
   - **群殴（Gang）**：以 3 人及以上的队伍击杀单人玩家。
 - **Serial Killer**: 5 different victims in separate fights within a short time.
   - **连环杀手（Serial Killer）**：短时间内在互相独立的战斗中击杀 5 名不同受害者。
-- **Gunslinger**: most kills were fair, one on one, at a similar level.
-  - **快枪手（Gunslinger）**：大多数击杀是同等级的公平一对一。
+- **Gunslinger**: most kills were one on one at a similar level; camping one victim counts once an hour.
+  - **快枪手（Gunslinger）**：大多数击杀是同等级的一对一；蹲守同一名受害者每小时只计一次。
 - **Underdog**: killed higher level players alone.
   - **以弱胜强（Underdog）**：单人击杀了更高等级的玩家。
 
@@ -81,8 +81,8 @@ If your own group was in the fight, the kill shows as a **group fight** (for exa
 如果你自己的队伍也参与了战斗，该击杀会显示为**团战**（例如 4 打 3），不会获得"二打一"或"群殴"徽章，但仍计入通缉统计。
 
 ### Bullies and Deadbeats · 欺凌者与老赖
-- **Bullies**: every enemy with the Bully badge, WANTED or not. They stay as long as HeadHunter knows one of their lowbie kills (30 days). With the HeadHunter Sync app you also get the website's bullies of both factions, so your list matches the website.
-  - **欺凌者**：每一个带"欺凌者"徽章的敌人，无论是否被通缉。只要 HeadHunter 还知道他的一次低级击杀（30 天），就会留在名单上。配合 HeadHunter Sync 应用，还能看到官网记录的双方阵营欺凌者，与官网名单保持一致。
+- **Bullies**: every enemy with the Bully badge, WANTED or not. They stay for 10 days after their newest lowbie kill. With the HeadHunter Sync app you also get the website's bullies of both factions, so your list matches the website.
+  - **欺凌者**：每一个带"欺凌者"徽章的敌人，无论是否被通缉。最新一次低级击杀起 10 天内留在名单上。配合 HeadHunter Sync 应用，还能看到官网记录的双方阵营欺凌者，与官网名单保持一致。
 - **Deadbeats**: players who did not pay a gold bounty they posted (see *Gold bounties*). They are listed for 30 days, and they cannot post bounties during that time.
   - **老赖（Deadbeat）**：发布了金币悬赏却不支付的玩家（见*金币悬赏*）。名单保留 30 天，期间他们无法发布悬赏。
 - You get an alert when a bully or a Deadbeat is near. Turn it off in the options (**Bully and Deadbeat alerts**).

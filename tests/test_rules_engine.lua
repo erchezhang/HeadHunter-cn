@@ -316,33 +316,45 @@ return function(T, H)
         T.eq(e.badges.gunslinger, true, "gunslinger")
         T.eq(e.badges.coward, nil, "not coward")
 
+        -- Gunslinger: camping one victim counts once an hour
+        e = Compute({
+            Report(0, "A", { killerLevel = 40 }), Report(2, "A", { killerLevel = 40 }),
+            Report(4, "A", { killerLevel = 40 }),
+        }, 5)
+        T.eq(e.badges.gunslinger, nil, "camping is not respect")
+        e = Compute({
+            Report(0, "A", { killerLevel = 40 }), Report(60, "A", { killerLevel = 40 }),
+            Report(120, "A", { killerLevel = 40 }),
+        }, 121)
+        T.eq(e.badges.gunslinger, true, "an hour apart counts again")
+
         -- Giant Slayer: 2 kills of higher-level victims
         e = Compute({ Report(0, "A", { killerLevel = 30 }), Report(10, "B", { killerLevel = 30 }) }, 11)
         T.eq(e.badges.giantslayer, true, "giant slayer")
     end)
 
-    T.case("HH-160: bully kills count for 30 days, the mark ends with no new kill", function()
+    T.case("HH-160: bully kills count for 10 days (author, 2026-11-30), the mark ends with no new kill", function()
         local function Skull(minutes, victim)
             return Report(minutes, victim, { killer = { key = "Gank-Stonespine", level = -1 } })
         end
         local DAYMIN = DAY / MIN
-        local e = Compute({ Skull(0, "A") }, 31 * DAYMIN)
-        T.eq(e.badges.coward, nil, "31 days ago: no Bully")
-        T.eq(e.cowardKills, 0, "31 days ago: not counted")
+        local e = Compute({ Skull(0, "A") }, 11 * DAYMIN)
+        T.eq(e.badges.coward, nil, "11 days ago: no Bully")
+        T.eq(e.cowardKills, 0, "11 days ago: not counted")
         T.eq(e.killCount, 1, "still a kill")
 
-        e = Compute({ Skull(0, "A") }, 29 * DAYMIN)
-        T.eq(e.badges.coward, true, "29 days ago: a Bully")
+        e = Compute({ Skull(0, "A") }, 9 * DAYMIN)
+        T.eq(e.badges.coward, true, "9 days ago: a Bully")
         T.eq(e.lastCowardKill, T0, "the newest bully kill")
 
-        e = Compute({ Skull(0, "A"), Skull(10 * DAYMIN, "B"), Skull(20 * DAYMIN, "C") }, 35 * DAYMIN)
-        T.eq(e.cowardKills, 2, "only the kills within 30 days")
-        T.eq(e.lastCowardKill, T0 + 20 * DAY, "newest")
-        T.eq(e.bullyRecountAt, T0 + 40 * DAY, "the count drops when the oldest counted one does")
+        e = Compute({ Skull(0, "A"), Skull(4 * DAYMIN, "B"), Skull(8 * DAYMIN, "C") }, 12 * DAYMIN)
+        T.eq(e.cowardKills, 2, "only the kills within 10 days")
+        T.eq(e.lastCowardKill, T0 + 8 * DAY, "newest")
+        T.eq(e.bullyRecountAt, T0 + 14 * DAY, "the count drops when the oldest counted one does")
 
         local E = Engine()
-        T.eq(E.IsBully(e, T0 + 50 * DAY), true, "on day 50")
-        T.eq(E.IsBully(e, T0 + 50 * DAY + 1), false, "ends by itself 30 days after the newest")
+        T.eq(E.IsBully(e, T0 + 18 * DAY), true, "on day 18")
+        T.eq(E.IsBully(e, T0 + 18 * DAY + 1), false, "ends by itself 10 days after the newest")
         T.eq(E.IsBully({ badges = { coward = true } }, T0 + 400 * DAY), true, "no time known: kept")
     end)
 

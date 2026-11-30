@@ -381,7 +381,7 @@ BullyRow.__index = function(row, field)
     return rawget(row, field)
 end
 
--- faction: "Alliance" | "Horde" or nil for both. HH-160: Bullies within 30 days of their
+-- faction: "Alliance" | "Horde" or nil for both. HH-160: Bullies within BULLY_WINDOW of their
 -- newest bully kill, in Wanted.BullyBefore's order (no shared places)
 local function BullyRows(now, faction)
     local list = {}
@@ -509,7 +509,7 @@ local function DeathRows(now)
         if type(report) == "table" and type(report.killer) == "table" then
             local id = ns.RulesEngine.EnemyId(report.killer)
             local zone = ns.Utils.MapName(report.mapID) or L.UNKNOWN_ZONE
-            local kind = ns.Classify.ReportLabel(report)
+            local kind = ns.Classify.ReportLabel(report, deaths)
             local plain = ns.DeathReports.DisplayName(report.killer)
             local name = Named(plain, report.killer)
             -- This death first, then what we know about the killer overall
@@ -1305,7 +1305,7 @@ local shownOngoing -- the ongoing count last logged (debug)
 function MainWindow:Refresh()
     sinceRefresh = 0
     if not (frame and frame:IsShown()) then return end
-    if current.tab == "duels" then ns.HighNoon:Ensure() end
+    if current.tab == "duels" then ns.HighNoon:Ensure(true) end
     local event = self:OpenEvent()
     local columns = event and self.COLUMNS.event or self.COLUMNS[current.tab] or self.COLUMNS.events
     local section = self.SectionOf(current.tab)

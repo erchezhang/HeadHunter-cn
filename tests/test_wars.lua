@@ -106,6 +106,10 @@ return function(T, H)
         H.units.nameplate2target = H.units.nameplate1
         H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
         Ping(ns, 1417, "Alpha-Firemaw", Ids(1, 10))
+        H.FireCLEU(1, "SWING_DAMAGE", false, "Player-1-00ABCDEF", "Grim-Stonespine", H.FLAGS_HOSTILE_PLAYER, 0,
+            H.units.player.guid, "Vati", 0x511, 0, 120, -1)
+        H.FireCLEU(1, "SPELL_DAMAGE", false, "Player-1-00FEDCBA", "Rowan-Firemaw", H.FLAGS_FRIENDLY_PLAYER, 0,
+            "Player-1-00ABCDEF", "Grim-Stonespine", H.FLAGS_HOSTILE_PLAYER, 0, 585, "Smite", 2, 90, -1)
         H.Advance(5)
         local war = ns.Wars:Open(1417)
         T.ok(war ~= nil, "a war")
@@ -114,6 +118,9 @@ return function(T, H)
         T.eq(war.fighters["Rowan-Firemaw"].side, "ally", "our side, without the addon")
         T.eq(war.fighters["Rowan-Firemaw"].level, 58, "with the level")
         T.eq(war.fighters["Vati-Firemaw"].side, "ally", "we fight too")
+        T.eq(war.fighters["Vati-Firemaw"].proven, true, "hit by Grim: proven")
+        T.eq(war.fighters["Grim-Stonespine"].proven, true, "Grim hit us: proven")
+        T.eq(war.fighters["Rowan-Firemaw"].proven, true, "the combat log saw Rowan's Smite on Grim")
 
         H.Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Grim-Stonespine dies, honorable kill (Estimated Honor Points: 14)")
         T.eq(war.kills, 1, "our honorable kill")

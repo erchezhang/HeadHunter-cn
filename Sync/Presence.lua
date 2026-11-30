@@ -41,6 +41,7 @@ Presence.PRUNE_EVERY = 60    -- seconds between drops of players not heard withi
 Presence.UPDATE_SOURCES = 2
 
 local seen = {}              -- compact name -> { t, faction, version }
+ns.Memory:Track("HeadHunters around", function() return seen end)
 local counts = { Alliance = 0, Horde = 0 }
 local capped = false
 local lastPrune = -math.huge

@@ -19,7 +19,15 @@ local REFRESH_INTERVAL = 2
 
 local byGUID = {}      -- guid -> record (records with a full key)
 local partial = {}     -- guid -> { guid, givenName, class, race, sex, lastSeen } (key not known yet)
+ns.Memory:Track("players seen (by GUID)", function() return byGUID end)
+ns.Memory:Track("players seen (GUID only)", function() return partial end)
 local lastRefresh = {} -- guid -> GetTime() of last unit refresh
+-- HH-167: lastRefresh keeps a GUID this long (the longest look-back, RecentGUIDs and
+-- SeenWithin callers, is far shorter), swept at most once per REFRESH_SWEEP
+local REFRESH_KEEP = 600
+local REFRESH_SWEEP = 60
+local refreshSweptAt = 0
+ns.Memory:Track("enemies seen (times)", function() return lastRefresh end)
 
 local function Records()
     return ns.db and ns.db.enemies
@@ -95,6 +103,12 @@ function EnemyCache:ObserveUnit(unit, source)
 
     local key = U.UnitKey(unit)
     if not key then return nil end
+    if nowLocal - refreshSweptAt >= REFRESH_SWEEP then
+        refreshSweptAt = nowLocal
+        for seenGUID, at in pairs(lastRefresh) do
+            if nowLocal - at > REFRESH_KEEP then lastRefresh[seenGUID] = nil end
+        end
+    end
     if guid then lastRefresh[guid] = nowLocal end
 
     local level = U.UnitLevel(unit)

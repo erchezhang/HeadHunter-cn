@@ -30,6 +30,9 @@
 -- a new duel only marks the lists out of date. They are counted again when someone needs
 -- them (HighNoon:Ensure: the Duels tab, a tooltip), once after login, and as a job of
 -- BUDGET_MS a frame. Until it is done, Get and List give the last counted lists.
+-- HH-167: a tooltip counts them again at most once per TOOLTIP_INTERVAL (a busy duel spot
+-- made a recount of every duel for each new duel and hover); the Duels tab and /hh duels
+-- count at once.
 
 local addonName, ns = ...
 local L = ns.L
@@ -45,6 +48,7 @@ HighNoon.TOP_GUN_NET = 5 -- the Top Gun needs Sharpshooter (+5); the website's D
 HighNoon.DEBOUNCE = 1
 -- HH-137: the job's time per frame, and the duels or players between two budget checks
 HighNoon.BUDGET_MS = 3
+HighNoon.TOOLTIP_INTERVAL = 60
 HighNoon.YIELD_EVERY = 200
 -- HH-137 (author, 2026-10-09): each faction's list holds its best LIST_SIZE, as many as
 -- the website sends; every duel still goes to the website, which ranks everyone
@@ -267,11 +271,13 @@ end
 -------------------------------------------------
 
 local players = {}
+ns.Memory:Track("duel rankings", function() return players end)
 local lists = {}          -- faction -> listed players, best first
 local scheduled = false
 local computing = false
 local again = false
 local stale = true
+local builtAt
 
 -- The lists from the duels and the website's records, not yet published.
 -- yield: optional, see Tick
@@ -334,6 +340,7 @@ end
 
 local function Publish(built, listed)
     players, lists = built, listed
+    builtAt = ns.Utils.Now()
     ns.Events:Fire("HH_HIGHNOON_UPDATED")
 end
 
@@ -395,9 +402,17 @@ function HighNoon:IsStale()
     return stale
 end
 
--- Someone needs the lists: count them again when they are out of date
-function HighNoon:Ensure()
-    if stale then self:RequestRecompute() end
+-- Someone needs the lists: count them again when they are out of date. A tooltip (not
+-- `now`) waits until TOOLTIP_INTERVAL has passed since the last count.
+function HighNoon:Ensure(now)
+    if not stale then return end
+    if not now and builtAt and ns.Utils.Now() - builtAt < self.TOOLTIP_INTERVAL then return end
+    self:RequestRecompute()
+end
+
+-- A count is under way (HH-167, /hh debug memory)
+function HighNoon:IsComputing()
+    return computing
 end
 
 function HighNoon:Get(key)

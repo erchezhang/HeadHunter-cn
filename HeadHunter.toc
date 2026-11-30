@@ -49,6 +49,7 @@ Core\Expansion.lua
 Core\Events.lua
 Core\Utils.lua
 Core\Log.lua
+Core\Memory.lua
 Core\Dev.lua
 Core\Database.lua
 Core\Guards.lua
@@ -65,6 +66,7 @@ Detection\Classify.lua
 Detection\DeathReports.lua
 Detection\EraDeaths.lua
 Detection\ForeverDeaths.lua
+Detection\Fights.lua
 Detection\HonorKills.lua
 
 # Sync (M2)

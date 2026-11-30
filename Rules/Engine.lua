@@ -25,13 +25,16 @@
 --   Rank        Ganker 5-9, Outlaw 10-19, Desperado 20-29, Most Wanted 30-49,
 --               Dead or Alive 50+
 --   Badges      Coward (the Bully mark, the Hall of Shame): a coward kill (skull or
---                 grey victim), with help or not, within the last BULLY_WINDOW (30
---                 days, HH-160 in 1.1.1); it ends by itself 30 days after the newest one
+--                 grey victim), with help or not, within the last BULLY_WINDOW (10
+--                 days, author 2026-11-30; 30 in HH-160); it ends by itself 10 days
+--                 after the newest one
 --               Gang: any kill with 3+ attackers on one victim; Duo: with exactly 2
 --                 (author 2026-09-23; group size is judged next to the levels)
 --               Serial Killer: 5+ distinct victims in separate engagements
 --                 (kills <= 60 s apart are one engagement) within the serial window
---               Gunslinger: 3+ kills and more than half of them fair one-on-one
+--               Gunslinger: 3+ kills and more than half of them fair one-on-one; one
+--                 victim's fair kills count once per REPEAT_WINDOW (camping is not respect),
+--                 and a Pressed kill (low or on mobs, HH-166) never
 --               Giant Slayer: 2+ one-on-one kills of higher-level victims
 --
 -- Everything is derived from the report set, so the result does not depend on the
@@ -55,8 +58,8 @@ Engine.GUNSLINGER_MIN_KILLS = 3
 Engine.GIANT_SLAYER_KILLS = 2
 Engine.WANTED_IDLE = 7 * DAY   -- WANTED ends after this long without a kill
 -- HH-160 (1.1.1, author 2026-11-12): a bully kill counts for this long; the website's
--- WantedEvaluator::BULLY_WINDOW has the same
-Engine.BULLY_WINDOW = 30 * DAY
+-- WantedEvaluator::BULLY_WINDOW has the same. 10 days since 2026-11-30 (author; was 30)
+Engine.BULLY_WINDOW = 10 * DAY
 Engine.WEIGHT = { exact = 1, inferred = 0.5, sim = 1 }
 
 -- How often Compute calls `yield` (reports, then enemies)
@@ -92,6 +95,24 @@ function Engine.EnemyId(enemy)
     if enemy.key then return enemy.key end
     if enemy.guid then return "guid:" .. enemy.guid end
     return nil
+end
+
+-- Which kills count as fair toward Gunslinger: a fair one-on-one kill of a victim who was
+-- not Pressed (HH-166), at most once per victim per REPEAT_WINDOW, so camping one victim
+-- never earns the respect badge. The website's WantedEvaluator::fairKills has the same rule.
+-- Expects the kills in time order.
+function Engine.FairKills(kills)
+    local fair, lastFairByVictim = {}, {}
+    for i, kill in ipairs(kills) do
+        local isFair = ns.Classify.IsFair(kill.class, kill.group) and not kill.pressed
+        if isFair and kill.victim then
+            local last = lastFairByVictim[kill.victim]
+            isFair = not last or kill.t - last >= Engine.REPEAT_WINDOW
+            if isFair then lastFairByVictim[kill.victim] = kill.t end
+        end
+        fair[i] = isFair
+    end
+    return fair
 end
 
 -- A bully kill at time t still counts at `now` (HH-160: within BULLY_WINDOW)
@@ -133,9 +154,10 @@ local function Merged(first, second)
 end
 
 -- reports: array of report tables. yield: optional function called now and then
--- (the runtime passes coroutine.yield to spread the work over frames).
+-- (the runtime passes coroutine.yield to spread the work over frames). only: an optional
+-- set of enemy ids to collect, the others are skipped (HH-167, Rules/Wanted.lua).
 -- Returns id -> { kills = {...}, info = enemy table, infoT = time }
-function Engine.CollectKills(reports, yield)
+function Engine.CollectKills(reports, yield, only)
     local classify = ns.Classify.Enemy
     local byEnemy = {}
     for index, report in ipairs(reports) do
@@ -158,7 +180,7 @@ function Engine.CollectKills(reports, yield)
         for _, assist in ipairs(report.assists or {}) do Take(assist) end
         for _, enemy in ipairs(enemies) do
             local id = Engine.EnemyId(enemy)
-            if id then
+            if id and (not only or only[id]) then
                 local bucket = byEnemy[id]
                 if not bucket then
                     bucket = { kills = {} }
@@ -173,6 +195,7 @@ function Engine.CollectKills(reports, yield)
                     victim = report.victim and report.victim.key,
                     class = class,
                     group = group,
+                    pressed = ns.Classify.IsPressed(report.pressed) or nil,
                     mapID = report.mapID, x = report.x, y = report.y,
                     reportId = report.id,
                 }
@@ -235,6 +258,7 @@ function Engine.Evaluate(kills, now, opts, catches)
     for i, t in ipairs(catches or {}) do catchTimes[i] = t end
     table.sort(catchTimes)
     local wantedVictims = math.min(Engine.WANTED_VICTIMS, wantedKills)
+    local fairKills = Engine.FairKills(kills)
 
     local counted, byVictim = {}, {}
     for i, kill in ipairs(kills) do
@@ -308,7 +332,7 @@ function Engine.Evaluate(kills, now, opts, catches)
         end
         if kill.group == "gang" then gang = gang + 1 end
         if kill.group == "duo" then duo = duo + 1 end
-        if ns.Classify.IsFair(kill.class, kill.group) then fair = fair + 1 end
+        if fairKills[i] then fair = fair + 1 end
         if ns.Classify.IsGiant(kill.class, kill.group) then giant = giant + 1 end
 
         windowSum = windowSum + counted[i]
@@ -390,10 +414,11 @@ function Engine.Evaluate(kills, now, opts, catches)
 end
 
 -- reports: array. opts.catches: enemy id -> array of catch times (Sync/Justice.lua).
--- Returns id -> entry (every enemy with at least one kill)
+-- opts.only: only these enemy ids (CollectKills). Returns id -> entry (every enemy with at
+-- least one kill)
 function Engine.Compute(reports, now, opts, yield)
     opts = opts or {}
-    local byEnemy = Engine.CollectKills(reports, yield)
+    local byEnemy = Engine.CollectKills(reports, yield, opts.only)
     local entries = {}
     local processed = 0
     for id, bucket in pairs(byEnemy) do

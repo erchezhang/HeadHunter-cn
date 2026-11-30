@@ -10,6 +10,13 @@
 --   - only a pet of unknown owner hit us: its owner is looked up at death (tooltip),
 --     else the single enemy hunter/warlock seen recently gets it as "inferred"
 --   - no hostile player and no player-controlled pet: PvE, not reported
+--   - Pressed (HH-166): our HP when an enemy player's first hit after a quiet
+--     ATTACKER_WINDOW landed, and whether a mob hit us within PRESSED_MOB_WINDOW before it
+--     or during the fight (Classify.Pressed), kept in report.pressed
+--   - accomplices (author, 2026-11-29): a hostile player who, within ATTACKER_WINDOW,
+--     healed or buffed an attacker, or put a debuff on us (stun, slow, fear), is an
+--     assist with no damage, so "killed while his friend healed him" is a Duo. Only
+--     next to a hostile player who did damage: a debuff alone never makes a PvP death
 
 local addonName, ns = ...
 
@@ -39,6 +46,11 @@ local AMOUNT_INDEX = {
     DAMAGE_SPLIT = 15,
 }
 
+-- An aura from a hostile player: a DEBUFF on us, or a BUFF on one of our attackers
+local AURA_EVENTS = { SPELL_AURA_APPLIED = true, SPELL_AURA_REFRESH = true, SPELL_AURA_APPLIED_DOSE = true }
+local AURA_TYPE_INDEX = 15
+local HEAL_EVENTS = { SPELL_HEAL = true, SPELL_PERIODIC_HEAL = true }
+
 -- A hostile hunter/warlock doing any of these to his own pet reveals the owner
 local OWNER_TO_PET = {
     SPELL_SUMMON = true, SPELL_CAST_SUCCESS = true, SPELL_AURA_APPLIED = true,
@@ -51,6 +63,11 @@ local playerGUID
 local sameFaction = {}  -- guid -> true/false, memoised (the combat log is hot)
 local attackers = {}    -- id (guid, or "key:<key>") -> { guid?, key?, name, damage, lastHit }
 local petHits = {}      -- pet guid (owner unknown yet) -> { name, damage, lastHit }
+-- guid -> { guid, name, lastHelp, onUs = time?, helped = { guid -> time } }
+local accomplices = {}
+-- HH-166: the fight's start for Pressed: { at, last, hp (percent before that hit), mobs }
+local engage
+local lastMobHit
 local killingBlow       -- { id, pet?, at }
 local lastHit           -- last damage to the player from ANY source, for the death log
 
@@ -77,6 +94,8 @@ end
 function EraDeaths:Reset()
     wipe(attackers)
     wipe(petHits)
+    wipe(accomplices)
+    engage = nil
     killingBlow = nil
 end
 
@@ -118,6 +137,57 @@ local function Hit(owner, amount, overkill, now)
     end
 end
 
+-- A new accomplice drops the ones older than the window, so a long life in a busy
+-- zone never piles up every healer in range
+local function Accomplice(guid, name, now)
+    local entry = accomplices[guid]
+    if not entry then
+        for otherGUID, other in pairs(accomplices) do
+            if now - other.lastHelp > ATTACKER_WINDOW then accomplices[otherGUID] = nil end
+        end
+        entry = { guid = guid, name = name, helped = {} }
+        accomplices[guid] = entry
+    end
+    entry.lastHelp = now
+    return entry
+end
+
+-- A hostile player's heal, buff or debuff: who they helped, or that they hit us without damage
+local function NoteAccomplice(subevent, sourceGUID, sourceName, destGUID, destFlags)
+    local auraType = AURA_EVENTS[subevent] and select(AURA_TYPE_INDEX, CombatLogGetCurrentEventInfo())
+    local now = ns.Utils.Now()
+    if destGUID == playerGUID then
+        if auraType == "DEBUFF" then Accomplice(sourceGUID, sourceName, now).onUs = now end
+        return
+    end
+    if destGUID == sourceGUID or type(destFlags) ~= "number" or not IsPlayer(destFlags) then return end
+    if HEAL_EVENTS[subevent] or auraType == "BUFF" then
+        Accomplice(sourceGUID, sourceName, now).helped[destGUID] = now
+    end
+end
+
+-- An enemy player's (or their pet's) hit of `amount` on us: the first after a quiet
+-- ATTACKER_WINDOW starts the fight, with our HP before it
+local function NoteEngage(amount, now)
+    if engage and now - engage.last <= ATTACKER_WINDOW then
+        engage.last = now
+        return
+    end
+    local U = ns.Utils
+    local health = tonumber(U.Accessible(U.SafeCall(UnitHealth, "player")))
+    local max = tonumber(U.Accessible(U.SafeCall(UnitHealthMax, "player")))
+    local hp = health and max and max > 0 and math.min(100, (health + (amount or 0)) / max * 100) or nil
+    engage = { at = now, last = now, hp = hp,
+        mobs = lastMobHit ~= nil and now - lastMobHit <= ns.Classify.PRESSED_MOB_WINDOW }
+end
+
+-- A mob's hit on us: Pressed when it comes shortly before an enemy player's first hit or
+-- during the fight
+local function NoteMobHit(now)
+    lastMobHit = now
+    if engage and now - engage.last <= ATTACKER_WINDOW then engage.mobs = true end
+end
+
 local function IsFriendlyPlayer(guid)
     local friendly = sameFaction[guid]
     if friendly == nil then
@@ -136,8 +206,10 @@ function EraDeaths:OnCombatLog()
     playerGUID = playerGUID or ns.Utils.UnitGUID("player")
     if destGUID == playerGUID and AMOUNT_INDEX[subevent] then
         local _, overkill = select(AMOUNT_INDEX[subevent], CombatLogGetCurrentEventInfo())
-        lastHit = { name = sourceName, kind = SourceKind(sourceFlags), hostile = IsHostile(sourceFlags),
+        local kind = SourceKind(sourceFlags)
+        lastHit = { name = sourceName, kind = kind, hostile = IsHostile(sourceFlags),
             subevent = subevent, overkill = overkill, at = ns.Utils.Now() }
+        if kind == "npc" then NoteMobHit(lastHit.at) end
     end
 
     if not IsHostile(sourceFlags) then return end
@@ -154,6 +226,9 @@ function EraDeaths:OnCombatLog()
                 ns.PetOwners:Learn(destGUID, sourceName, sourceGUID)
             end
         end
+        if AURA_EVENTS[subevent] or HEAL_EVENTS[subevent] then
+            NoteAccomplice(subevent, sourceGUID, sourceName, destGUID, destFlags)
+        end
     end
 
     if destGUID ~= playerGUID then return end
@@ -162,6 +237,7 @@ function EraDeaths:OnCombatLog()
     local amount, overkill = select(amountIndex, CombatLogGetCurrentEventInfo())
     amount, overkill = tonumber(amount), tonumber(overkill)
     local now = ns.Utils.Now()
+    if IsPlayer(sourceFlags) or IsPlayerPet(sourceFlags) then NoteEngage(amount, now) end
 
     if IsPlayer(sourceFlags) then
         Hit({ guid = sourceGUID, name = sourceName }, amount, overkill, now)
@@ -221,6 +297,26 @@ function EraDeaths:RecentAttackers(now)
     return list
 end
 
+-- Accomplices of the attackers in `list` (heals or buffs on them, or a debuff on us
+-- within the window), appended with no damage so they never take the killing blow
+function EraDeaths:AddAccomplices(list, now)
+    local inFight = {}
+    for _, entry in ipairs(list) do
+        if entry.guid then inFight[entry.guid] = true end
+    end
+    for guid, accomplice in pairs(accomplices) do
+        if not inFight[guid] then
+            local joined = accomplice.onUs and now - accomplice.onUs <= ATTACKER_WINDOW
+            for helped, at in pairs(accomplice.helped) do
+                joined = joined or (inFight[helped] and now - at <= ATTACKER_WINDOW)
+            end
+            if joined then
+                list[#list + 1] = { guid = guid, name = accomplice.name, damage = 0, lastHit = accomplice.lastHelp, id = guid }
+            end
+        end
+    end
+end
+
 local function EnemyOf(entry)
     local DR = ns.DeathReports
     if entry.guid then return DR.EnemyFromCache(entry.guid, entry.name) end
@@ -276,7 +372,9 @@ function EraDeaths:OnPlayerDead()
         killerEntry = list[1]
     end
 
-    local report = { killer = EnemyOf(killerEntry), assists = {}, confidence = confidence }
+    self:AddAccomplices(list, now)
+    local report = { killer = EnemyOf(killerEntry), assists = {}, confidence = confidence,
+        pressed = engage and ns.Classify.Pressed(engage.hp, engage.mobs) or nil }
     for _, entry in ipairs(list) do
         if entry ~= killerEntry then
             report.assists[#report.assists + 1] = EnemyOf(entry)
