@@ -551,6 +551,7 @@ local function BustedRows(now)
         local seen = false
         for i = 1, known do
             if list[i].outlaw == catch.outlaw and math.abs((list[i].t or 0) - catch.t) <= ns.Justice.DEDUPE then
+                ns.Justice.LearnWhat(list[i], catch)
                 seen = true
                 break
             end

@@ -70,6 +70,29 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-169: the website says which catches were bounty kills, also of ones we only had relayed", function()
+        local data = EraData()
+        data.worlds["era|eu|Firemaw"].busted = {
+            { name = "Duskblade", realm = "Firemaw", caught_at = H.serverTime - 300, glasses = 0, bounty_gold = 120000 },
+            { name = "Knowngank", realm = "Firemaw", caught_at = H.serverTime - 600, glasses = 0, bounty_gold = 50000 },
+            { name = "Grimwanted", realm = "Firemaw", caught_at = H.serverTime - 900, glasses = 0 },
+        }
+        local ns = H.Boot({ client = "era", siteData = data })
+        Settle()
+        local relayed = ns.Justice:Add({ id = "Knowngank-Firemaw:" .. (H.serverTime - 630), outlaw = "Knowngank-Firemaw",
+            t = H.serverTime - 630, hunter = "Brightshield-Firemaw", killer = "Brightshield-Firemaw" }, "relay", "Brightshield-Firemaw")
+        relayed.vouchers = { a = true, b = true }
+        local rows = ns.MainWindow.Rows("busted")
+        local byName = {}
+        for _, row in ipairs(rows) do byName[row.plain] = row end
+        T.ok(byName.Duskblade.name:find("UI-GoldIcon", 1, true) ~= nil, "a website bounty kill: the coin")
+        T.ok(table.concat(byName.Duskblade.tooltip, " "):find("12g bounty claimed", 1, true) ~= nil, "and its gold")
+        T.ok(byName.Knowngank.name:find("UI-GoldIcon", 1, true) ~= nil, "our relayed copy learns it from the website")
+        T.eq(relayed.bountyGold, 50000, "kept on our record")
+        T.ok(byName.Grimwanted.name:find("Textures\\mark", 1, true) ~= nil, "a WANTED catch keeps the mark")
+        T.noErrors()
+    end)
+
     T.case("the Barflies view: the website's ranking with places and titles", function()
         local data = EraData()
         data.worlds["era|eu|Firemaw"].barflies = {
@@ -415,7 +438,7 @@ return function(T, H)
                         loser = { name = "Fernwick", realm = "Firemaw", class = "mage", race = "gnome" },
                         winner_level = 30, loser_level = 29, map_id = 1429, faction = "alliance",
                     } },
-                    catches = { { t = H.serverTime - 3000, outlaw = { name = "Duskblade", realm = "Firemaw" }, map_id = 1436 } },
+                    catches = { { t = H.serverTime - 3000, outlaw = { name = "Duskblade", realm = "Firemaw" }, map_id = 1436, bounty_gold = 90000 } },
                     bounty = { total = 12, events = {
                         { t = H.serverTime - 3000, type = "catch", bounty = 12, total_after = 12, outlaw_name = "Duskblade", outlaw_rank = "most_wanted" },
                     } },
@@ -440,6 +463,8 @@ return function(T, H)
         T.eq(duel.faction, "Alliance", "faction token")
         T.eq(duel.origin, "website", "duel marked")
         local catch = ns.Justice:Get("Duskblade-Firemaw:" .. (H.serverTime - 3000))
+        T.eq(catch.bountyGold, 90000, "HH-169: the website says it was a bounty kill")
+        T.eq(catch.hunted, false, "not WANTED then")
         T.ok(catch and catch.hunter == "Vati-Firemaw", "catch restored with its hunter")
         T.eq(ns.db.marks.total, 12, "our bounty total")
         T.eq(#ns.db.marks.events, 1, "bounty event restored")

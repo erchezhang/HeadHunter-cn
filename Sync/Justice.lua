@@ -119,6 +119,14 @@ local function NoteWhat(record)
     record.bountyGold = record.bountyGold or ns.Bounties:ClaimGold(record.outlaw, record.t)
 end
 
+-- HH-169: the website's word on a catch we could not judge ourselves (relayed, restored):
+-- it knows whether the outlaw was WANTED then. Only fills what is not known yet
+function Justice.LearnWhat(record, website)
+    if record and record.hunted == nil and website.hunted ~= nil then
+        record.hunted, record.bountyGold = website.hunted, website.bountyGold
+    end
+end
+
 -- A catch of a player who was not hunted, with a player's bounty on them (HH-169)
 function Justice.IsBountyKill(record)
     return record ~= nil and record.hunted == false and record.bountyGold ~= nil
