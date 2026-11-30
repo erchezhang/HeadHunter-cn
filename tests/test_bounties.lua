@@ -76,6 +76,35 @@ return function(T, H)
     -- Wire format
     -------------------------------------------------
 
+    T.case("HH-168: a gold coin on the nameplate of a player with a running bounty, unless turned off", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Rowena-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local plate = _G.CreateFrame("Frame")
+        _G.C_NamePlate = { GetNamePlateForUnit = function() return plate end, GetNamePlates = function() return { plate } end }
+        H.units.nameplate1 = { name = "Grim", realm = "Stonespine", class = "ROGUE", faction = "Horde", isPlayer = true }
+        plate.namePlateUnitToken = "nameplate1"
+        local function Coin()
+            local badges = rawget(plate, "hhBadges")
+            return badges ~= nil and badges.bounty ~= nil and badges.bounty:IsShown()
+        end
+        H.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        T.ok(not Coin(), "no bounty: no coin")
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), false, "nothing running")
+
+        PeerPoster(ns, "Rowena-Firemaw", "Grim-Stonespine", 5)
+        Settle()
+        T.eq(ns.Bounties:HasActive("Grim-Stonespine"), true, "known at once, not after a minute")
+        T.ok(Coin(), "the coin")
+        T.ok(plate.hhBadges.bounty.texture:find("UI%-GoldIcon$") ~= nil, "the game's gold coin")
+
+        ns.Database:SetSetting("bountyMarks", false)
+        ns.Nameplates:Update("nameplate1")
+        T.ok(not Coin(), "turned off in Options")
+        _G.C_NamePlate = nil
+        T.noErrors()
+    end)
+
     T.case("protocol: poster and payment round trip, malformed ones refused", function()
         local P = H.Boot({ client = "era" }).Protocol
         local poster = P.DecodePoster(P.EncodePoster({ owner = "Tallon-Firemaw", target = "Grim-Stonespine", reason = 2,

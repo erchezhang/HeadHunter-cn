@@ -477,6 +477,28 @@ function Bounties:ActiveFor(targetId, now)
     return list
 end
 
+-- HH-168: the enemy ids with a running poster, for the nameplates' gold coin: worked out
+-- again at most once per TARGETS_TTL, or after HH_BOUNTY_UPDATED (ActiveFor walks every
+-- poster, too much for each nameplate)
+Bounties.TARGETS_TTL = 60
+local activeTargets, targetsAt
+
+-- Registered as the file loads, so it runs before the nameplates refresh on the same event
+ns.Events:Register("HH_BOUNTY_UPDATED", function() activeTargets = nil end, OWNER)
+
+function Bounties:HasActive(targetId)
+    if not targetId then return false end
+    local now = ns.Utils.Now()
+    if not activeTargets or now - targetsAt >= self.TARGETS_TTL then
+        activeTargets, targetsAt = {}, now
+        local serverNow = ns.Utils.ServerTime()
+        for _, poster in self:Listed(serverNow) do
+            if self:IsActive(poster, serverNow) then activeTargets[poster.target] = true end
+        end
+    end
+    return activeTargets[targetId] == true
+end
+
 -- An enemy entry with at least one running poster
 function Bounties:ActiveOn(entry, now)
     return entry ~= nil and #self:ActiveFor(entry.id, now) > 0

@@ -77,6 +77,17 @@ Nameplates.BADGES = {
         end,
     },
     {
+        id = "bounty",
+        texture = "Interface\\MoneyFrame\\UI-GoldIcon",
+        For = function(unit, player)
+            if not ns.db or ns.db.settings.bountyMarks == false then return nil end
+            player = player or PlayerInfo(unit)
+            local id = (player.entry and player.entry.id) or player.key
+            if ns.Bounties:HasActive(id) then return true, 1, 1, 1 end
+            return nil
+        end,
+    },
+    {
         id = "shame",
         texture = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\feather",
         For = function(unit, player)
@@ -178,6 +189,7 @@ ns.Events:Register("NAME_PLATE_UNIT_ADDED", function(_, unit) Safely(Nameplates.
 ns.Events:Register("NAME_PLATE_UNIT_REMOVED", function(_, unit) Safely(Nameplates.Hide, Nameplates, unit) end, OWNER)
 -- The lists changed (new data, a recompute): the marks at once, not at the next REFRESH
 ns.Events:Register("HH_WANTED_UPDATED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
+ns.Events:Register("HH_BOUNTY_UPDATED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 ns.Events:Register("HH_SUSPEND_CHANGED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 
 local function RefreshLoop()
