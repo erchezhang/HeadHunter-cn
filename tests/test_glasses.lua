@@ -343,80 +343,115 @@ return function(T, H)
         local frame = ns.Toast:Sample()
         T.eq(frame:GetFrameStrata(), "FULLSCREEN_DIALOG", "the sample shows over the options page")
         T.eq(Sent(), 0, "the sample sends no glass")
+        frame:GetScript("OnDragStart")(frame)
+        H.Advance(ns.Toast.SAMPLE_SECONDS + 1)
+        frame:GetScript("OnUpdate")(frame)
+        T.eq(ns.Toast:IsShown(), true, "held: it does not close itself")
         frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -90)
         frame:GetScript("OnDragStop")(frame)
-        T.eq(table.concat(ns.db.settings.posterPlace, ","), "TOPLEFT,TOPLEFT,40,-90", "the place is kept")
-        ns.Toast:Hide()
+        T.eq(table.concat(ns.db.settings.alerts.posterPlace, ","), "TOPLEFT,TOPLEFT,40,-90", "the place is kept")
+        frame:GetScript("OnUpdate")(frame)
+        T.eq(ns.Toast:IsShown(), false, "let go after its time: it closes")
 
         ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
         T.eq(frame:GetFrameStrata(), "HIGH", "a real poster")
         local point, _, relativePoint, x, y = frame:GetPoint()
         T.eq(table.concat({ point, relativePoint, x, y }, ","), "TOPLEFT,TOPLEFT,40,-90", "where it was dragged")
+        ns.Toast:Sample()
+        T.eq(ns.Toast:Current().title, "Grim Reaper", "Move keeps the real poster on show")
+        T.eq(frame:GetFrameStrata(), "FULLSCREEN_DIALOG", "and brings it over the options page")
+        ns.Toast:Hide()
+
+        ns.Toast:Sample()
+        ns.Toast:Show({ title = "Dusk Fang" })
+        T.eq(frame:GetFrameStrata(), "FULLSCREEN_DIALOG", "a real one in place of the sample stays over the options page")
+        ns.Toast:Hide()
 
         ns.Toast:ResetPlace()
-        T.eq(ns.db.settings.posterPlace, nil, "nothing kept")
+        T.eq(ns.db.settings.alerts.posterPlace, false, "nothing kept")
+        ns.Toast:Show({ title = "Dusk Fang" })
         point, _, relativePoint, x, y = frame:GetPoint()
         T.eq(table.concat({ point, relativePoint, x, y }, ","), "CENTER,CENTER,0," .. ns.Toast.ABOVE_MIDDLE,
             "back above the middle")
         T.noErrors()
     end)
 
-    T.case("HH-171: the poster and the first glass to our catch cheer for our faction; off, they are silent", function()
-        local ns = H.Boot({ client = "forever" })
+    local function Cheers(ns)
         local cheer = ns.Utils.UnitFaction("player") == "Horde" and 8574 or 8571
-        local function Cheered(from)
+        return function(from)
             for i = from or 1, #H.sounds do
                 if H.sounds[i] == cheer then return true end
             end
             return false
         end
-        ns.JusticeAlerts:AskGlass(Catch(ns), "Grim Reaper")
-        T.ok(Cheered(), "the poster cheers")
+    end
 
-        ns = H.Boot({ client = "forever" })
-        local P = ns.Protocol
-        local mine = Catch(ns, ns.Utils.UnitKey("player"))
-        local function Glass(by)
-            H.Deliver(P.Pack("A", P.TYPES.GLASS, { P.EncodeGlass({ outlaw = "Grim Reaper", caughtAt = mine.t,
-                t = H.serverTime, by = by }) }), by)
-            H.Advance(ns.JusticeAlerts.THANKS_WAIT + 1)
-        end
-        local before = #H.sounds
-        Glass("Rowan Ash")
-        T.ok(Cheered(before + 1), "the first glass to our catch cheers")
-        before = #H.sounds
-        Glass("Moss Walker")
-        T.eq(#H.sounds, before, "a later one is silent")
-
-        ns = H.Boot({ client = "forever" })
+    T.case("HH-171: the poster cheers for our faction; its switch makes it silent", function()
+        local ns = H.Boot({ client = "forever" })
+        local Cheered = Cheers(ns)
         local S = ns.SettingsPanel
         for _, key in ipairs({ "glassPopup", "glassGap", "posterPlace", "glassPopupSound", "glassThanks", "glassThanksSound" }) do
             T.eq(S.PageOf(key), "glass", key .. " on the Raise a glass tab")
         end
-        S.Set(S.Option("glassPopupSound"), false)
-        before = #H.sounds
-        local t = H.serverTime - 40
-        ns.JusticeAlerts:AskGlass(ns.Justice:Add({ id = "Ash Viper:" .. t, outlaw = "Ash Viper", t = t, mapID = 1436,
-            killer = "Kestrel Vane", hunter = "Kestrel Vane" }, "peer", "Kestrel Vane"), "Ash Viper")
-        T.eq(ns.Toast:IsShown(), true, "the poster still shows")
-        T.eq(#H.sounds, before, "with no sound")
+        ns.JusticeAlerts:AskGlass(Catch(ns), "Grim Reaper")
+        T.ok(Cheered(), "the poster cheers")
         ns.Toast:Hide()
 
-        mine = Catch(ns, ns.Utils.UnitKey("player"))
-        Glass("Rowan Ash")
-        T.ok(Cheered(before + 1), "the poster's switch leaves our catch's cheer")
-        S.Set(S.Option("glassThanksSound"), false)
-        local other = ns.Justice:Add({ id = "Dusk Fang:" .. (H.serverTime - 30), outlaw = "Dusk Fang", t = H.serverTime - 30,
-            killer = ns.Utils.UnitKey("player"), hunter = ns.Utils.UnitKey("player") }, "local")
-        before = #H.sounds
-        H.Deliver(P.Pack("A", P.TYPES.GLASS, { P.EncodeGlass({ outlaw = "Dusk Fang", caughtAt = other.t,
-            t = H.serverTime, by = "Moss Walker" }) }), "Moss Walker")
-        H.Advance(ns.JusticeAlerts.THANKS_WAIT + 1)
-        T.eq(#H.sounds, before, "its own switch silences it")
-        S.Set(S.Option("glassThanks"), false)
-        T.ok(not S.Available(S.Option("glassThanksSound")), "greyed out with the glasses to me off")
+        ns = H.Boot({ client = "forever" })
+        S = ns.SettingsPanel
+        S.Set(S.Option("glassPopupSound"), false)
+        local before = #H.sounds
+        ns.JusticeAlerts:AskGlass(Catch(ns), "Grim Reaper")
+        T.eq(ns.Toast:IsShown(), true, "the poster still shows")
+        T.eq(#H.sounds, before, "with no sound")
         S.Set(S.Option("glassPopup"), false)
         T.ok(not S.Available(S.Option("posterPlace")), "the poster's rows greyed out with its popups off")
+        T.noErrors()
+    end)
+
+    T.case("HH-171: the first glass to our catch that shows cheers, once, also after a reload; its own switch", function()
+        local ns = H.Boot({ client = "forever" })
+        local Cheered = Cheers(ns)
+        local S = ns.SettingsPanel
+        local P = ns.Protocol
+        local me = ns.Utils.UnitKey("player")
+        local function Mine(outlaw)
+            local t = H.serverTime - 30
+            return ns.Justice:Add({ id = outlaw .. ":" .. t, outlaw = outlaw, t = t, killer = me, hunter = me }, "local")
+        end
+        local function Glass(catch, by)
+            H.Deliver(P.Pack("A", P.TYPES.GLASS, { P.EncodeGlass({ outlaw = catch.outlaw, caughtAt = catch.t,
+                t = H.serverTime, by = by }) }), by)
+            H.Advance(ns.JusticeAlerts.THANKS_WAIT + 1)
+        end
+        local mine = Mine("Grim Reaper")
+        H.instance = { true, "party" }
+        H.Fire("PLAYER_ENTERING_WORLD", false, false)
+        Glass(mine, "Rowan Ash")
+        T.eq(mine.glassCheered, nil, "a line not shown (in a dungeon) uses no cheer")
+        H.instance = { false, "none" }
+        H.Fire("PLAYER_ENTERING_WORLD", false, false)
+        local before = #H.sounds
+        Glass(mine, "Moss Walker")
+        T.ok(Cheered(before + 1), "the first line shown cheers")
+        T.eq(mine.glassCheered, true, "kept on the catch, so a reload remembers it")
+        before = #H.sounds
+        Glass(mine, "Tarn Ironhoof")
+        T.eq(#H.sounds, before, "a later one is silent")
+
+        S.Set(S.Option("glassPopupSound"), false)
+        local other = Mine("Dusk Fang")
+        before = #H.sounds
+        Glass(other, "Rowan Ash")
+        T.ok(Cheered(before + 1), "the poster's switch leaves our catch's cheer")
+        S.Set(S.Option("glassThanksSound"), false)
+        local third = Mine("Ash Viper")
+        before = #H.sounds
+        Glass(third, "Rowan Ash")
+        T.eq(#H.sounds, before, "its own switch silences it")
+        T.eq(third.glassCheered, nil, "and it is not used up")
+        S.Set(S.Option("glassThanks"), false)
+        T.ok(not S.Available(S.Option("glassThanksSound")), "greyed out with the glasses to me off")
         T.noErrors()
     end)
 end

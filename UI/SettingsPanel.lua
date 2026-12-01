@@ -223,6 +223,15 @@ local function AddChoice(option, y)
     return y - 32
 end
 
+-- Texts and buttons greyed out while the option cannot be changed (SettingsPanel.Available)
+local function Grey(option, texts, buttons)
+    local available = SettingsPanel.Available(option)
+    for _, text in ipairs(texts) do text:SetFontObject(available and "GameFontHighlight" or "GameFontDisable") end
+    for _, button in ipairs(buttons) do
+        if available then button:Enable() else button:Disable() end
+    end
+end
+
 local function AddNumber(option, y)
     local label = Label(host, L[option.label])
     label:SetPoint("TOPLEFT", 26, y - 6)
@@ -248,13 +257,8 @@ local function AddNumber(option, y)
         b:SetScript("OnLeave", HideTip)
     end
     widgets[option.key] = { refresh = function()
-        local available = SettingsPanel.Available(option)
         value:SetText(string.format(L[option.format or "SET_MINUTES"], SettingsPanel.Get(option) or option.min))
-        value:SetFontObject(available and "GameFontHighlight" or "GameFontDisable")
-        label:SetFontObject(available and "GameFontHighlight" or "GameFontDisable")
-        for _, b in ipairs({ minus, plus }) do
-            if available then b:Enable() else b:Disable() end
-        end
+        Grey(option, { label, value }, { minus, plus })
     end }
     return y - 30
 end
@@ -281,13 +285,7 @@ local function AddButtons(option, y)
         previous = button
         buttons[#buttons + 1] = button
     end
-    widgets[option.key] = { refresh = function()
-        local available = SettingsPanel.Available(option)
-        label:SetFontObject(available and "GameFontHighlight" or "GameFontDisable")
-        for _, button in ipairs(buttons) do
-            if available then button:Enable() else button:Disable() end
-        end
-    end }
+    widgets[option.key] = { refresh = function() Grey(option, { label }, buttons) end }
     return y - 30
 end
 
