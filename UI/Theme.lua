@@ -461,17 +461,32 @@ end
 
 -- The Options cog, from our GudaBags addon (Assets/cog.png)
 Theme.GEAR = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\cog"
+-- The game's own blue bug of its Report a Bug help page
+Theme.BUG = "Interface\\HelpFrame\\HelpIcon-Bug"
+-- The header's right end the tabs leave free: the close X, the gear and the bug
+Theme.HEADER_RIGHT = 100
+
+-- A button with an icon in a header, left of another one
+local function HeaderIcon(f, anchor, texture, size, onClick)
+    local button = IconButton(f.header, 26)
+    button:SetPoint("RIGHT", anchor, "LEFT", -4, 0)
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(texture)
+    icon:SetSize(size, size)
+    icon:SetPoint("CENTER")
+    button.icon = icon
+    button:SetScript("OnClick", onClick)
+    return button
+end
 
 -- The Options gear in a header, left of the close button
 function Theme.HeaderGear(f, onClick)
-    local gear = IconButton(f.header, 26)
-    gear:SetPoint("RIGHT", f.closeButton, "LEFT", -4, 0)
-    local icon = gear:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(Theme.GEAR)
-    icon:SetSize(18, 18)
-    icon:SetPoint("CENTER")
-    gear:SetScript("OnClick", onClick)
-    return gear
+    return HeaderIcon(f, f.closeButton, Theme.GEAR, 18, onClick)
+end
+
+-- The bug report button in a header, left of the Options gear
+function Theme.HeaderBug(f, gear, onClick)
+    return HeaderIcon(f, gear, Theme.BUG, 22, onClick)
 end
 
 -------------------------------------------------
@@ -581,7 +596,7 @@ function Theme.CreateTopTabs(f, tabs, onSelect)
     -- Side by side after the title; long languages first lose padding, then font size
     function set:Layout(right)
         local left = (f.windowTitle:GetStringWidth() or 100) + 60
-        local room = (f:GetWidth() or 800) - left - (right or 70)
+        local room = (f:GetWidth() or 800) - left - (right or Theme.HEADER_RIGHT)
         local shown = {}
         for _, tab in ipairs(self.buttons) do
             if not self.hidden[tab.id] then shown[#shown + 1] = tab end

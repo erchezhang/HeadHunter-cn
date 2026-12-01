@@ -432,6 +432,9 @@ L.POSTER_NO_KILLS = "No kills known."
 
 -- Settings page (HH-063)
 L.OPTIONS_BUTTON = "Options"
+L.BUG_BUTTON = "Report a bug"
+L.BUG_BUTTON_TIP = "Opens a link to the bug report page on the HeadHunter website."
+L.BUG_LINK_TEXT = "Found a bug? Tell us on the HeadHunter website. Press Ctrl+C to copy the link, then paste it in your browser. Your game and addon version are already filled in."
 L.HELP_OPTIONS = "|cffffff00/hh options|r: Open the HeadHunter options page"
 L.SET_UNAVAILABLE = "The options page is not available on this client; use /hh help for the commands."
 L.SET_COMBAT = "Not in combat: open the options after the fight."

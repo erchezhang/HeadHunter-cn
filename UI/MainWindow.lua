@@ -962,6 +962,15 @@ local function CreateMainFrame()
         GameTooltip:Show()
     end)
     f.options:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.bugReport = Theme.HeaderBug(f, f.options, function() MainWindow:CopyBugLink() end)
+    f.bugReport:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L.BUG_BUTTON)
+        GameTooltip:AddLine(L.BUG_BUTTON_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.bugReport:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     -- The toolbar under the header (only on tabs with buttons)
     local toolbarY = -(Theme.HEADER_HEIGHT + 10)
@@ -1609,6 +1618,17 @@ function MainWindow:CopyCreateLink()
     end
     self:ShowLink(L.EVENTS_CREATE_TEXT, url)
     return true
+end
+
+-- The website's bug report page, to copy, with our game and addon version filled in
+MainWindow.BUG_PAGE = "https://headhunterwow.com/bugs"
+
+function MainWindow.BugLink()
+    return string.format("%s?client=%s&addon=%s", MainWindow.BUG_PAGE, ns.Expansion.ClientKey, ns.version)
+end
+
+function MainWindow:CopyBugLink()
+    self:ShowLink(L.BUG_LINK_TEXT, MainWindow.BugLink())
 end
 
 -- A popup with a link selected in a box, for Ctrl+C
