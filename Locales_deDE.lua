@@ -421,7 +421,7 @@ local DE = {
     -- Settings page
     OPTIONS_BUTTON = "Optionen",
     BUG_BUTTON = "Fehler melden",
-    BUG_BUTTON_TIP = "Öffnet einen Link zur Fehlermeldeseite auf der HeadHunter-Website.",
+    BUG_BUTTON_TIP = "Gibt dir den Link zur Fehlermeldeseite auf der HeadHunter-Website zum Kopieren.",
     BUG_LINK_TEXT = "Einen Fehler gefunden? Melde ihn auf der HeadHunter-Website. Drücke Strg+C, um den Link zu kopieren, und füge ihn im Browser ein. Dein Spiel und die Addon-Version sind schon ausgefüllt.",
     HELP_OPTIONS = "|cffffff00/hh options|r: öffnet die Optionsseite von HeadHunter",
     SET_UNAVAILABLE = "Die Optionsseite gibt es auf diesem Client nicht; nutze /hh help für die Befehle.",

@@ -421,7 +421,7 @@ local KR = {
     -- Settings page
     OPTIONS_BUTTON = "설정",
     BUG_BUTTON = "버그 신고",
-    BUG_BUTTON_TIP = "HeadHunter 웹사이트의 버그 신고 페이지 링크를 엽니다.",
+    BUG_BUTTON_TIP = "HeadHunter 웹사이트의 버그 신고 페이지 링크를 복사할 수 있게 보여 줍니다.",
     BUG_LINK_TEXT = "버그를 찾으셨나요? HeadHunter 웹사이트에서 알려 주세요. Ctrl+C로 링크를 복사해 브라우저에 붙여 넣으세요. 게임과 애드온 버전은 이미 입력되어 있습니다.",
     HELP_OPTIONS = "|cffffff00/hh options|r: HeadHunter 설정 페이지 열기",
     SET_UNAVAILABLE = "이 클라이언트에서는 설정 페이지를 쓸 수 없습니다. /hh help 로 명령어를 보세요.",

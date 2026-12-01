@@ -422,7 +422,7 @@ local ES = {
     -- Settings page
     OPTIONS_BUTTON = "Opciones",
     BUG_BUTTON = "Informar de un error",
-    BUG_BUTTON_TIP = "Abre un enlace a la página de errores de la web de HeadHunter.",
+    BUG_BUTTON_TIP = "Te da el enlace a la página de errores de la web de HeadHunter para copiarlo.",
     BUG_LINK_TEXT = "¿Has encontrado un error? Cuéntanoslo en la web de HeadHunter. Pulsa Ctrl+C para copiar el enlace y pégalo en tu navegador. Tu juego y la versión del addon ya están rellenados.",
     HELP_OPTIONS = "|cffffff00/hh options|r: abre la página de opciones de HeadHunter",
     SET_UNAVAILABLE = "La página de opciones no está disponible en este cliente; usa /hh help para ver los comandos.",

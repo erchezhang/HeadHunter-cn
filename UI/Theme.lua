@@ -459,7 +459,7 @@ function Theme.StyleFrame(f, title)
     return f
 end
 
--- The Options cog, from our GudaBags addon (Assets/cog.png)
+-- The Options cog (source in Assets/Textures/SOURCES.txt)
 Theme.GEAR = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\cog"
 -- The game's own blue bug of its Report a Bug help page
 Theme.BUG = "Interface\\HelpFrame\\HelpIcon-Bug"

@@ -16,7 +16,7 @@ local CN = {
     FOREVER_SAVED_VARS_SHORT = "Forever 测试模式：重载后存档重置（客户端问题）",
     OPTIONS_BUTTON = "选项",
     BUG_BUTTON = "报告错误",
-    BUG_BUTTON_TIP = "打开 HeadHunter 网站错误报告页面的链接。",
+    BUG_BUTTON_TIP = "显示 HeadHunter 网站错误报告页面的链接，供你复制。",
     BUG_LINK_TEXT = "发现错误了吗？请在 HeadHunter 网站上告诉我们。按 Ctrl+C 复制链接，然后粘贴到浏览器中。你的游戏和插件版本已经填好。",
     MINIMAP_HINT = "左键点击：打开 · 拖动：移动",
 

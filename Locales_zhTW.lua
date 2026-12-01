@@ -17,7 +17,7 @@ local TW = {
     FOREVER_SAVED_VARS_SHORT = "Forever 測試模式：重新載入後存檔重置（客戶端問題）",
     OPTIONS_BUTTON = "選項",
     BUG_BUTTON = "回報錯誤",
-    BUG_BUTTON_TIP = "開啟 HeadHunter 網站錯誤回報頁面的連結。",
+    BUG_BUTTON_TIP = "顯示 HeadHunter 網站錯誤回報頁面的連結，供你複製。",
     BUG_LINK_TEXT = "發現錯誤了嗎？請在 HeadHunter 網站上告訴我們。按 Ctrl+C 複製連結，然後貼到瀏覽器中。你的遊戲和插件版本已經填好。",
     MINIMAP_HINT = "左鍵點選：開啟 · 拖曳：移動",
 
