@@ -817,6 +817,33 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-170: a fight our group is in never pops up as near, after their last ping, or without HeadHunter", function()
+        local ns = H.Boot({ client = "forever" })
+        H.mapYards[1429] = 1500
+        H.units.party1 = { name = "Moovne Kekw", isPlayer = true, inCombat = true, inRange = false }
+        PingAt(ns, 1429, "Moovne Kekw", Ids(1, 1), 0.40, 0.65, 90)
+        PingAt(ns, 1429, "Sojo Gataru", Ids(1, 1), 0.40, 0.65)
+        T.eq(#NearPopups(ns), 0, "our party's fight 90 s after their last ping, an outsider still fighting")
+        T.ok(not H.Printed("Fight nearby"), "no chat line either")
+
+        ns = H.Boot({ client = "forever" })
+        H.mapYards[1429] = 1500
+        H.units.party2 = { name = "Quiet Tom", isPlayer = true, inCombat = true, inRange = false,
+            guid = "Player-4613-0BADF00D" }
+        local record = ns.Protocol.EncodeHotspot(1429, H.serverTime - 5, 0.40, 0.65, Ids(2, 2), nil, nil,
+            { "Player-4613-0FACADE0", ns.Hotspots.ShortId("Player-4613-0BADF00D") })
+        H.Deliver(ns.Protocol.Pack("A", "P", { record }), "Sojo Gataru")
+        T.eq(#NearPopups(ns), 0, "our party member without HeadHunter, named in another's ping")
+
+        ns = H.Boot({ client = "forever" })
+        H.mapYards[1429] = 1500
+        H.units.raid7 = { name = "Moovne Kekw", isPlayer = true, inCombat = true, inRange = false }
+        PingAt(ns, 1429, "Moovne Kekw", Ids(3, 3), 0.40, 0.65, 90)
+        PingAt(ns, 1429, "Sojo Gataru", Ids(3, 3), 0.40, 0.65)
+        T.eq(#NearPopups(ns), 1, "a raid member far away: their fight is news")
+        T.noErrors()
+    end)
+
     T.case("our own 1 vs 1 shows 1 vs 1 on our map, also after we die in it", function()
         local ns = H.Boot({ client = "forever" })
         OneOnOne()

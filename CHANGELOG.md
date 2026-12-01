@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **No fight alerts about your own group.** A fight a group member was in could still pop up as "Fight nearby" (naming them under Fighting) a minute after their last fight message, while someone else fought on there. Now it stays quiet as long as they are named in that fight, and also for group members without HeadHunter that other HeadHunters see fighting with them.
+
 - **No more "script ran too long" when opening the window.** With many glasses raised in your saved data, opening the window or the Busted and Punished lists (in a dungeon fight most of all) could stop with that error. Each catch now finds its glasses at once instead of going through all of them.
 
 - **Report a bug from the window.** A blue bug next to the Options gear gives you the link to the new bug report page on headhunterwow.com, with your game and addon version filled in. The Options gear is now the gold cog of our GudaBags addon.

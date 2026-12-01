@@ -1394,36 +1394,55 @@ end
 -- a corpse run apart is still our fight), a raid member only within fight range (a raid
 -- spread over a zone fights several fights), or an enemy engaged with us here (not proven
 -- yet): our own fight, so no alert. In a raid, party1-4 are our own party. Returns { t } or nil
--- HH-167: our group's compact names -> unit, read again only after GROUP_ROSTER_UPDATE (it
--- was read for every area of every ping), or while a member's name is not known yet
-local roster, rosterStale = {}, true
+-- HH-167: our group's compact names -> unit and short GUID ids -> unit, read again only
+-- after GROUP_ROSTER_UPDATE (it was read for every area of every ping), or while a
+-- member's name is not known yet (a secret name in combat on Forever)
+local roster, rosterIds, rosterStale = {}, {}, true
 
 local function Roster()
-    if not rosterStale then return roster end
+    if not rosterStale then return roster, rosterIds end
     rosterStale = false
-    roster = {}
+    roster, rosterIds = {}, {}
     local U = ns.Utils
     for _, unit in ipairs(GROUP_UNITS) do
         local who = U.CompactName(U.UnitKey(unit))
         if who and not (roster[who] and roster[who]:match("^party")) then
             roster[who] = unit
-        elseif not who and U.UnitGUID(unit) then
+        elseif not who and (U.UnitGUID(unit) or U.SafeCall(UnitExists, unit)) then
             rosterStale = true
         end
+        local guid = U.UnitGUID(unit)
+        local id = guid and Hotspots.ShortId(guid)
+        if id and not (rosterIds[id] and rosterIds[id]:match("^party")) then rosterIds[id] = unit end
     end
-    return roster
+    return roster, rosterIds
 end
 
+-- A party member anywhere, a raid member only within fight range
+local function Beside(unit)
+    return unit:match("^party") ~= nil or ns.Utils.UnitInFightRange(unit)
+end
+
+-- Author, 2026-12-01: a group member counts as long as they are named fighting there
+-- (WINDOW, as FighterNames lists them), not only for a minute after their last ping, and
+-- also without HeadHunter, when another's ping names them among its allies
 function Hotspots.OurSideFights(zone, area, now)
     local U = ns.Utils
     if Hotspots.Engaged() and ns.Zones.ZoneOf(U.PlayerMapID()) == zone then return { t = now } end
-    local group = Roster()
-    for who in pairs(area.fighters) do
+    local since = now - Hotspots.WINDOW
+    local group, ids = Roster()
+    local newest
+    for who, fighter in pairs(area.fighters) do
         local unit = group[who]
-        local fighter = unit and RecentFighter(area.fighters, who, now)
-        if fighter and (unit:match("^party") or U.UnitInFightRange(unit)) then return fighter end
+        if unit and (fighter.t or 0) >= since and (not newest or fighter.t > newest.t) and Beside(unit) then
+            newest = fighter
+        end
     end
-    return nil
+    for id, ally in pairs(area.allies) do
+        local unit, t = ids[id], tonumber(Stamp(ally)) or 0
+        if unit and t >= since and (not newest or t > newest.t) and Beside(unit) then newest = { t = t } end
+    end
+    return newest
 end
 
 -- 1.0.5: us and the group members close to us (GUID -> true)
