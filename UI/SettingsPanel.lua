@@ -25,7 +25,8 @@ SettingsPanel.PAGES = {
     { id = "pvp", label = "SET_TAB_PVP" },
 }
 
--- kind: "toggle" | "choice" | "number" | "text"; path: Database setting path; tipArgs: the
+-- kind: "toggle" | "choice" | "number" | "text" | "buttons" (a label and buttons, each
+-- { label, click }, that change no setting); path: Database setting path; tipArgs: the
 -- values the tip's format codes take. A section
 -- starts a block of its page; the options after it belong to that page. enabledBy: the
 -- toggle that must be on for the option to be changed. A text option shows default() when
@@ -41,7 +42,12 @@ SettingsPanel.OPTIONS = {
     { key = "glassPopup", kind = "toggle", path = "alerts.glassPopup", label = "SET_GLASS_POPUP", tip = "SET_GLASS_POPUP_TIP" },
     { key = "glassGap", kind = "number", path = "alerts.glassPopupGap", min = 3, max = 15, step = 1, format = "SET_MINUTES",
         label = "SET_GLASS_GAP", tip = "SET_GLASS_GAP_TIP" },
+    -- HH-171: where the glass poster shows, and its cheer
+    { key = "posterPlace", kind = "buttons", label = "SET_POSTER_PLACE", tip = "SET_POSTER_PLACE_TIP",
+        buttons = { { label = "SET_POSTER_MOVE", click = function() ns.Toast:Sample() end },
+            { label = "SET_POSTER_RESET", click = function() ns.Toast:ResetPlace() end } } },
     { key = "glassThanks", kind = "toggle", path = "alerts.glassThanks", label = "SET_GLASS_THANKS", tip = "SET_GLASS_THANKS_TIP" },
+    { key = "glassSound", kind = "toggle", path = "alerts.glassSound", label = "SET_GLASS_SOUND", tip = "SET_GLASS_SOUND_TIP" },
     { key = "duelSpots", kind = "toggle", path = "alerts.duelSpots", label = "SET_DUEL_SPOTS", tip = "SET_DUEL_SPOTS_TIP" },
     { section = "SET_SECTION_SYNC", page = "general" },
     -- HH-132: needs HeadHunter Sync, which uploads and deletes the pictures
@@ -240,6 +246,29 @@ local function AddNumber(option, y)
     return y - 30
 end
 
+-- A label and its buttons side by side, where the -/+ of a number are
+local function AddButtons(option, y)
+    local label = Label(host, L[option.label])
+    label:SetPoint("TOPLEFT", 26, y - 6)
+    local previous
+    for _, spec in ipairs(option.buttons) do
+        local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+        button:SetText(L[spec.label])
+        local text = button.GetFontString and button:GetFontString()
+        button:SetSize(math.max(SettingsPanel.BUTTON_WIDTH, ((text and text:GetStringWidth()) or 0) + 24), 22)
+        if previous then
+            button:SetPoint("LEFT", previous, "RIGHT", 8, 0)
+        else
+            button:SetPoint("TOPLEFT", 220, y)
+        end
+        button:SetScript("OnClick", spec.click)
+        button:SetScript("OnEnter", function(self) ShowTip(self, option) end)
+        button:SetScript("OnLeave", HideTip)
+        previous = button
+    end
+    return y - 30
+end
+
 -- A text box under its toggle: Enter or leaving it saves, Escape puts the saved text back.
 -- It takes option.maxBytes bytes, as the game's own chat box does (SetMaxBytes counts the
 -- closing zero byte too), so a long Russian or Chinese text stops where the game would
@@ -330,6 +359,8 @@ local function CreatePanel()
             y[host] = AddNumber(option, top)
         elseif option.kind == "text" then
             y[host] = AddText(option, top)
+        elseif option.kind == "buttons" then
+            y[host] = AddButtons(option, top)
         end
     end
     for _, page in pairs(pages) do
@@ -346,6 +377,7 @@ local function CreatePanel()
 end
 
 SettingsPanel.TEXT_WIDTH = 420
+SettingsPanel.BUTTON_WIDTH = 80
 SettingsPanel.CHOICE_WIDTH = 220
 SettingsPanel.CHOICE_RIGHT = 24
 SettingsPanel.TAB_HEIGHT = 28

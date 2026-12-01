@@ -2,14 +2,18 @@
 -- under the minimap from 2026-10-04): a small parchment poster
 -- like the WANTED poster (UI/Poster.lua) with a red stamp over it, and a gold button
 -- with an icon below. One at a time: a new one replaces the one on show. It closes
--- itself after `seconds` (30 by default), on the button, or with its x.
+-- itself after `seconds` (30 by default), on the button, or with its x. HH-171: it can be
+-- dragged anywhere on screen with the left button; the place is kept in the posterPlace
+-- setting, and the settings' Move and Reset buttons call Toast:Sample() and
+-- Toast:ResetPlace().
 --
 --   Toast:Show({ heading, title, titleInfo, stamp, text, textInfo, icon, accept, decline,
---                onAccept, onDecline, seconds })
+--                onAccept, onDecline, seconds, strata })
 --     heading: "WANTED" at the top; title and titleInfo: the name and a line of icons
 --     and level; stamp: red text in a box ("BUSTED"); text and textInfo: two lines under
 --     it; icon and accept, decline: the buttons under the paper (see-through, gold edge)
 --   Toast:Hide(), Toast:IsShown(), Toast:Accept(), Toast:Decline() (the button and x, also for tests)
+--   Toast:Sample(): a made-up poster to drag (no glass); Toast:ResetPlace(): back above the middle
 
 local addonName, ns = ...
 
@@ -21,12 +25,36 @@ Toast.BUTTON_HEIGHT = 30
 Toast.SECONDS = 30
 -- How far above the middle of the screen the card's middle sits, so it stays off the character
 Toast.ABOVE_MIDDLE = 60
+Toast.SAMPLE_SECONDS = 60
+Toast.PLACE_SETTING = "posterPlace"
 
 local frame, current, closesAt
 
+-- The dragged place, { point, relativePoint, x, y } from UIParent, or nil
+local function SavedPlace()
+    local place = ns.Database:GetSetting(Toast.PLACE_SETTING)
+    if type(place) ~= "table" or type(place[1]) ~= "string" or type(place[2]) ~= "string" then return nil end
+    return place
+end
+
 local function Anchor(f)
     f:ClearAllPoints()
-    f:SetPoint("CENTER", UIParent, "CENTER", 0, Toast.ABOVE_MIDDLE)
+    local place = SavedPlace()
+    if place then
+        f:SetPoint(place[1], UIParent, place[2], tonumber(place[3]) or 0, tonumber(place[4]) or 0)
+    else
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, Toast.ABOVE_MIDDLE)
+    end
+end
+
+-- Where a drag left it; the game would keep the place of a named frame itself, so that is
+-- turned off and the setting keeps it instead
+local function SavePlace(f)
+    f:StopMovingOrSizing()
+    if f.SetUserPlaced then f:SetUserPlaced(false) end
+    local point, _, relativePoint, x, y = f:GetPoint(1)
+    if not point then return end
+    ns.Database:SetSetting(Toast.PLACE_SETTING, { point, relativePoint or point, x or 0, y or 0 })
 end
 
 -- A frame of `size` px lines in `color` around `f`
@@ -59,6 +87,10 @@ local function Create()
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    f:SetScript("OnDragStop", SavePlace)
 
     -- The parchment, with a dark edge so it stands out from the game world
     local paper = CreateFrame("Frame", nil, f)
@@ -146,9 +178,30 @@ function Toast:Show(notice)
     frame.icon:SetTexture(notice.icon)
     frame.icon:SetShown(notice.icon ~= nil)
     closesAt = ns.Utils.Now() + (notice.seconds or self.SECONDS)
+    frame:SetFrameStrata(notice.strata or "HIGH")
     Anchor(frame)
     frame:Show()
     return frame
+end
+
+-- A made-up poster over the options page, to drag where the real ones should show
+function Toast:Sample()
+    local L = ns.L
+    return self:Show({
+        heading = L.POSTER_WANTED,
+        title = L.POSTER_SAMPLE_TITLE,
+        stamp = L.GLASS_STAMP,
+        text = L.POSTER_SAMPLE_TEXT,
+        icon = ns.JusticeAlerts.GLASS_ICON,
+        accept = OKAY or "OK",
+        seconds = self.SAMPLE_SECONDS,
+        strata = "FULLSCREEN_DIALOG",
+    })
+end
+
+function Toast:ResetPlace()
+    ns.Database:SetSetting(self.PLACE_SETTING, nil)
+    if frame then Anchor(frame) end
 end
 
 local function Close(handler)

@@ -337,4 +337,65 @@ return function(T, H)
         T.ok(drawn ~= nil, "a row drawn")
         T.noErrors()
     end)
+    T.case("HH-171: the poster is dragged where it should show, kept for the next ones, and reset", function()
+        local ns = H.Boot({ client = "forever" })
+        local catch = Catch(ns)
+        local frame = ns.Toast:Sample()
+        T.eq(frame:GetFrameStrata(), "FULLSCREEN_DIALOG", "the sample shows over the options page")
+        T.eq(Sent(), 0, "the sample sends no glass")
+        frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 40, -90)
+        frame:GetScript("OnDragStop")(frame)
+        T.eq(table.concat(ns.db.settings.posterPlace, ","), "TOPLEFT,TOPLEFT,40,-90", "the place is kept")
+        ns.Toast:Hide()
+
+        ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
+        T.eq(frame:GetFrameStrata(), "HIGH", "a real poster")
+        local point, _, relativePoint, x, y = frame:GetPoint()
+        T.eq(table.concat({ point, relativePoint, x, y }, ","), "TOPLEFT,TOPLEFT,40,-90", "where it was dragged")
+
+        ns.Toast:ResetPlace()
+        T.eq(ns.db.settings.posterPlace, nil, "nothing kept")
+        point, _, relativePoint, x, y = frame:GetPoint()
+        T.eq(table.concat({ point, relativePoint, x, y }, ","), "CENTER,CENTER,0," .. ns.Toast.ABOVE_MIDDLE,
+            "back above the middle")
+        T.noErrors()
+    end)
+
+    T.case("HH-171: the poster and the first glass to our catch cheer for our faction; off, they are silent", function()
+        local ns = H.Boot({ client = "forever" })
+        local cheers = ns.Alerts.CHEERS[ns.Utils.UnitFaction("player")]
+        local function Cheered(from)
+            for i = from or 1, #H.sounds do
+                for _, kit in ipairs(cheers) do
+                    if H.sounds[i] == kit then return true end
+                end
+            end
+            return false
+        end
+        ns.JusticeAlerts:AskGlass(Catch(ns), "Grim Reaper")
+        T.ok(Cheered(), "the poster cheers")
+
+        ns = H.Boot({ client = "forever" })
+        local P = ns.Protocol
+        local mine = Catch(ns, ns.Utils.UnitKey("player"))
+        local function Glass(by)
+            H.Deliver(P.Pack("A", P.TYPES.GLASS, { P.EncodeGlass({ outlaw = "Grim Reaper", caughtAt = mine.t,
+                t = H.serverTime, by = by }) }), by)
+            H.Advance(ns.JusticeAlerts.THANKS_WAIT + 1)
+        end
+        local before = #H.sounds
+        Glass("Rowan Ash")
+        T.ok(Cheered(before + 1), "the first glass to our catch cheers")
+        before = #H.sounds
+        Glass("Moss Walker")
+        T.eq(#H.sounds, before, "a later one is silent")
+
+        ns = H.Boot({ client = "forever" })
+        ns.SettingsPanel.Set(ns.SettingsPanel.Option("glassSound"), false)
+        before = #H.sounds
+        ns.JusticeAlerts:AskGlass(Catch(ns), "Grim Reaper")
+        T.eq(ns.Toast:IsShown(), true, "the poster still shows")
+        T.eq(#H.sounds, before, "with no sound")
+        T.noErrors()
+    end)
 end

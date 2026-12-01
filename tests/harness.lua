@@ -55,6 +55,10 @@ local function NewFrame(name)
     function frame:SetScale(scale) self.scale = scale end
     function frame:GetScale() return rawget(self, "scale") or 1 end
     function frame:SetPoint(...) self.point = { ... } end
+    function frame:GetPoint()
+        local point = rawget(self, "point")
+        if point then return unpack(point) end
+    end
     function frame:SetTexture(texture) self.texture = texture end
     function frame:SetSize(w, h) self.width, self.height = w, h end
     function frame:SetVertexColor(r, g, b, a) self.color = { r, g, b, a } end
