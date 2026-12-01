@@ -712,6 +712,36 @@ function Bounties:PostableTargets(now)
     return list
 end
 
+-- When the enemy `targetId` last killed us or helped to, at any age (our stored deaths), or
+-- nil: the poster's greyed-out button says how long ago (HH-172)
+function Bounties:KilledMeAt(targetId)
+    local Engine = ns.RulesEngine
+    local newest
+    for _, report in ipairs(ns.DeathReports:Mine()) do
+        if type(report) == "table" and report.confidence ~= "sim" and (not newest or report.t > newest) then
+            local hit = Engine.EnemyId(report.killer) == targetId
+            for _, assist in ipairs(report.assists or {}) do
+                hit = hit or Engine.EnemyId(assist) == targetId
+            end
+            if hit then newest = report.t end
+        end
+    end
+    return newest
+end
+
+-- When we may post again after our last poster (POST_COOLDOWN), or nil when we may now
+function Bounties:CooldownEnds(now)
+    now = now or ns.Utils.ServerTime()
+    local me = Me()
+    local ends
+    for _, other in self:All() do
+        if me and ns.Utils.SameCharacter(other.owner, me) and now - other.t < self.POST_COOLDOWN then
+            ends = math.max(ends or 0, other.t + self.POST_COOLDOWN)
+        end
+    end
+    return ends
+end
+
 -- Can we post on this enemy now? true, or false and the reason key
 function Bounties:CanPost(targetId, now)
     now = now or ns.Utils.ServerTime()
