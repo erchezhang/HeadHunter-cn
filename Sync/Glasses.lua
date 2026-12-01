@@ -21,9 +21,36 @@ Glasses.SENDER_LIMIT = 20      -- glasses accepted per sender per window
 Glasses.SENDER_WINDOW = 600
 
 local senderLog = {}
+-- The glasses by catch ("<outlaw>:<caught at>" -> list), built once per store and kept
+-- up by Add and Prune: the windows ask for every row's glasses on each refresh
+local byCatch, indexed = {}, nil
 
 local function Store()
     return ns.db and ns.db.glasses
+end
+
+local function CatchKey(outlaw, caughtAt)
+    return outlaw .. ":" .. caughtAt
+end
+
+local function Remember(g)
+    local key = CatchKey(g.outlaw, g.caughtAt)
+    local list = byCatch[key]
+    if not list then
+        list = {}
+        byCatch[key] = list
+    end
+    list[#list + 1] = g
+end
+
+local function ByCatch(store)
+    if store ~= indexed then
+        byCatch, indexed = {}, store
+        for _, g in pairs(store) do
+            if type(g) == "table" and g.outlaw and g.caughtAt then Remember(g) end
+        end
+    end
+    return byCatch
 end
 
 function Glasses.Id(outlaw, caughtAt, by)
@@ -36,15 +63,16 @@ end
 
 -- The glasses raised to a catch (a Justice record), and whether we raised one
 function Glasses:Of(catch)
+    local store = Store()
+    if not store or not catch.outlaw or not catch.t then return 0, false end
+    local list = ByCatch(store)[CatchKey(catch.outlaw, catch.t)]
+    if not list then return 0, false end
     local me = ns.Utils.UnitKey("player")
-    local count, ours = 0, false
-    for _, g in self:All() do
-        if g.outlaw == catch.outlaw and g.caughtAt == catch.t then
-            count = count + 1
-            ours = ours or ns.Utils.SameCharacter(g.by, me)
-        end
+    local ours = false
+    for _, g in ipairs(list) do
+        ours = ours or ns.Utils.SameCharacter(g.by, me)
     end
-    return count, ours
+    return #list, ours
 end
 
 -- The count to show: ours or the website's, the larger
@@ -79,6 +107,7 @@ function Glasses:Add(g, origin, sender)
     if store[g.id] then return nil end
     g.origin, g.sender = origin, sender
     store[g.id] = g
+    if indexed == store then Remember(g) end
     ns.Events:Fire("HH_GLASS_ADDED", g)
     return g
 end
@@ -104,6 +133,7 @@ function Glasses:Prune(now)
     for id, g in pairs(store) do
         if type(g) ~= "table" or (tonumber(g.caughtAt) or 0) < minTime then store[id] = nil end
     end
+    indexed = nil
 end
 
 -------------------------------------------------
@@ -146,6 +176,7 @@ end
 -- Forget the senders' limits (tests)
 function Glasses:Reset()
     senderLog = {}
+    indexed = nil
 end
 
 ns.Events:Register("HH_INITIALIZED", function()

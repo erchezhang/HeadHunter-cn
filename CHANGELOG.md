@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **No more "script ran too long" when opening the window.** With many glasses raised in your saved data, opening the window or the Busted and Punished lists (in a dungeon fight most of all) could stop with that error. Each catch now finds its glasses at once instead of going through all of them.
+
 - **Report a bug from the window.** A blue bug next to the Options gear gives you the link to the new bug report page on headhunterwow.com, with your game and addon version filled in. The Options gear is now the gold cog of our GudaBags addon.
 
 - **The Post a bounty button says why it cannot post.** On the poster of a player who killed you or helped to, the button used to vanish when you could not post, so it looked like there was none. Now it stays, greyed out, and hovering it says why: they killed you more than 24 hours ago (and how long ago), you already have a bounty running (one at a time), or you posted one less than 30 minutes ago (and when to try again). Players who never killed you still have no button.
