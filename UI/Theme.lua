@@ -459,17 +459,17 @@ function Theme.StyleFrame(f, title)
     return f
 end
 
+-- The Options cog, from our GudaBags addon (Assets/cog.png)
+Theme.GEAR = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\cog"
+
 -- The Options gear in a header, left of the close button
 function Theme.HeaderGear(f, onClick)
     local gear = IconButton(f.header, 26)
     gear:SetPoint("RIGHT", f.closeButton, "LEFT", -4, 0)
     local icon = gear:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetTexture(Theme.GEAR)
     icon:SetSize(18, 18)
     icon:SetPoint("CENTER")
-    icon:SetDesaturated(true)
-    icon:SetVertexColor(0.95, 0.8, 0.5)
     gear:SetScript("OnClick", onClick)
     return gear
 end
