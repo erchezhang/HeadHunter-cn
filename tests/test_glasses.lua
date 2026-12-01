@@ -389,11 +389,34 @@ return function(T, H)
         T.eq(#H.sounds, before, "a later one is silent")
 
         ns = H.Boot({ client = "forever" })
-        ns.SettingsPanel.Set(ns.SettingsPanel.Option("glassSound"), false)
+        local S = ns.SettingsPanel
+        for _, key in ipairs({ "glassPopup", "glassGap", "posterPlace", "glassPopupSound", "glassThanks", "glassThanksSound" }) do
+            T.eq(S.PageOf(key), "glass", key .. " on the Raise a glass tab")
+        end
+        S.Set(S.Option("glassPopupSound"), false)
         before = #H.sounds
-        ns.JusticeAlerts:AskGlass(Catch(ns), "Grim Reaper")
+        local t = H.serverTime - 40
+        ns.JusticeAlerts:AskGlass(ns.Justice:Add({ id = "Ash Viper:" .. t, outlaw = "Ash Viper", t = t, mapID = 1436,
+            killer = "Kestrel Vane", hunter = "Kestrel Vane" }, "peer", "Kestrel Vane"), "Ash Viper")
         T.eq(ns.Toast:IsShown(), true, "the poster still shows")
         T.eq(#H.sounds, before, "with no sound")
+        ns.Toast:Hide()
+
+        mine = Catch(ns, ns.Utils.UnitKey("player"))
+        Glass("Rowan Ash")
+        T.ok(Cheered(before + 1), "the poster's switch leaves our catch's cheer")
+        S.Set(S.Option("glassThanksSound"), false)
+        local other = ns.Justice:Add({ id = "Dusk Fang:" .. (H.serverTime - 30), outlaw = "Dusk Fang", t = H.serverTime - 30,
+            killer = ns.Utils.UnitKey("player"), hunter = ns.Utils.UnitKey("player") }, "local")
+        before = #H.sounds
+        H.Deliver(P.Pack("A", P.TYPES.GLASS, { P.EncodeGlass({ outlaw = "Dusk Fang", caughtAt = other.t,
+            t = H.serverTime, by = "Moss Walker" }) }), "Moss Walker")
+        H.Advance(ns.JusticeAlerts.THANKS_WAIT + 1)
+        T.eq(#H.sounds, before, "its own switch silences it")
+        S.Set(S.Option("glassThanks"), false)
+        T.ok(not S.Available(S.Option("glassThanksSound")), "greyed out with the glasses to me off")
+        S.Set(S.Option("glassPopup"), false)
+        T.ok(not S.Available(S.Option("posterPlace")), "the poster's rows greyed out with its popups off")
         T.noErrors()
     end)
 end

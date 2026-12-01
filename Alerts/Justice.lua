@@ -65,10 +65,10 @@ JusticeAlerts.GLASS_GAP = { default = 5, min = 3, max = 15 } -- minutes
 
 local glassShownAt, glassAskedAt  -- Now() of the last glass popup shown, and asked for
 
--- HH-171: the poster and the first glass to our catch cheer, unless the glassSound
--- setting is off; then they make no sound
-function JusticeAlerts.GlassSound()
-    return ns.db and ns.db.settings.alerts.glassSound ~= false and "cheer" or nil
+-- HH-171: the poster (setting glassPopupSound) and the first glass to our catch
+-- (glassThanksSound) cheer; with their setting off they make no sound
+function JusticeAlerts.GlassSound(setting)
+    return ns.db and ns.db.settings.alerts[setting] ~= false and "cheer" or nil
 end
 
 function JusticeAlerts.GlassGap()
@@ -112,7 +112,7 @@ function JusticeAlerts:AskGlass(record, outlaw, test)
         key = "glass:" .. record.id,
         throttle = 0,
         maxAge = self.GLASS_WAIT,
-        sound = JusticeAlerts.GlassSound(),
+        sound = JusticeAlerts.GlassSound("glassPopupSound"),
         toast = {
             heading = bountyKill and L.GLASS_HEADING_BOUNTY or L.POSTER_WANTED,
             title = outlaw,
@@ -198,7 +198,7 @@ function JusticeAlerts:SayThanks(id, catch)
         or (not catch.outlaw:find("^guid:") and U.DisplayName(catch.outlaw)) or "?"
     local line = #names == 1 and string.format(L.GLASS_THANKS, Name(names[1]), outlaw)
         or string.format(L.GLASS_THANKS_MORE, Name(names[1]), #names - 1, outlaw)
-    local sound = not cheered[id] and JusticeAlerts.GlassSound() or nil
+    local sound = not cheered[id] and JusticeAlerts.GlassSound("glassThanksSound") or nil
     cheered[id] = true
     return ns.Alerts:Show({ key = "thanks:" .. id .. ":" .. U.Now(), throttle = 0, chat = line, sound = sound })
 end
