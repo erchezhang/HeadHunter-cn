@@ -222,6 +222,40 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-172: a killer's poster keeps the button, greyed out with why; a stranger's has none", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Vati-Firemaw", "Old-Stonespine", 2 * 86400 + 3600)
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        local helped = Death(ns, "Vati-Firemaw", "Moo-Stonespine", 300)
+        helped.assists = { { key = "Pal-Stonespine", name = "Pal-Stonespine", level = 32 } }
+        ns.Reports:Add(helped, "local")
+        Death(ns, "Tallon-Firemaw", "Stranger-Stonespine", 600)
+        Settle()
+        local Poster, B = ns.Poster, ns.Bounties
+
+        local old = Poster.Content("Old-Stonespine")
+        T.eq(old.postLocked, "notkiller", "killed us 2 days ago: greyed out")
+        T.ok(old.postWhy:find("last 24 hours. They killed you 2 d 1 h ago.", 1, true) ~= nil, old.postWhy)
+        T.eq(Poster.Content("Stranger-Stonespine").postLocked, nil, "never killed us: no button")
+        T.eq(Poster.Content("Pal-Stonespine").canPost, true, "a helper of the killer can be posted on")
+
+        T.ok(B:Post("Grim-Stonespine", 1, 5, 3) ~= nil, "posted")
+        local moo = Poster.Content("Moo-Stonespine")
+        T.eq(moo.postLocked, "active", "one at a time")
+        T.eq(moo.postWhy, ns.L.BOUNTY_ERR_ACTIVE, "says so")
+
+        ns = H.Boot({ client = "era" })
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local t = H.serverTime - 600
+        ns.db.posters["Vati-Firemaw:" .. t] = { id = "Vati-Firemaw:" .. t, owner = "Vati-Firemaw", target = "Moo-Stonespine",
+            reason = 1, gold = 50000, ["until"] = H.serverTime - 1, t = t }
+        local grim = ns.Poster.Content("Grim-Stonespine")
+        T.eq(grim.postLocked, "cooldown", "a poster 10 minutes ago")
+        T.ok(grim.postWhy:find("Try again in 20 min.", 1, true) ~= nil, grim.postWhy)
+        T.noErrors()
+    end)
+
     T.case("bounties on enemies from level 15: a skull or an unknown level counts", function()
         local ns = H.Boot({ client = "era" })
         Death(ns, "Vati-Firemaw", "Baby-Stonespine", 600, 12, 30)

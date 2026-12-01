@@ -65,6 +65,15 @@ JusticeAlerts.GLASS_GAP = { default = 5, min = 3, max = 15 } -- minutes
 
 local glassShownAt, glassAskedAt  -- Now() of the last glass popup shown, and asked for
 
+-- HH-171: the poster and the first glass to our catch cheer; with their setting off they
+-- make no sound
+JusticeAlerts.POSTER_CHEER = "glassPopupSound"
+JusticeAlerts.THANKS_CHEER = "glassThanksSound"
+
+function JusticeAlerts.GlassSound(setting)
+    return ns.db and ns.db.settings.alerts[setting] ~= false and "cheer" or nil
+end
+
 function JusticeAlerts.GlassGap()
     local G = JusticeAlerts.GLASS_GAP
     local minutes = tonumber(ns.db and ns.db.settings.alerts.glassPopupGap) or G.default
@@ -106,7 +115,7 @@ function JusticeAlerts:AskGlass(record, outlaw, test)
         key = "glass:" .. record.id,
         throttle = 0,
         maxAge = self.GLASS_WAIT,
-        sound = "soft",
+        sound = JusticeAlerts.GlassSound(JusticeAlerts.POSTER_CHEER),
         toast = {
             heading = bountyKill and L.GLASS_HEADING_BOUNTY or L.POSTER_WANTED,
             title = outlaw,
@@ -162,7 +171,9 @@ end
 -- Glasses to our catches (author, 2026-10-04): a chat line when another HeadHunter
 -- raises a glass to a catch of ours. Glasses that come within THANKS_WAIT seconds of the
 -- first make one line ("X and 4 others"). Through Alerts:Show, so none in instances and
--- held during a fight; off with the glassThanks setting.
+-- held during a fight; off with the glassThanks setting. Only the first line of a catch
+-- that shows cheers (HH-171), also after a reload: the catch keeps glassCheered; the later
+-- ones are silent.
 JusticeAlerts.THANKS_WAIT = 10
 
 local thanks = {} -- catch id -> the HeadHunters who raised a glass, first first
@@ -190,7 +201,10 @@ function JusticeAlerts:SayThanks(id, catch)
         or (not catch.outlaw:find("^guid:") and U.DisplayName(catch.outlaw)) or "?"
     local line = #names == 1 and string.format(L.GLASS_THANKS, Name(names[1]), outlaw)
         or string.format(L.GLASS_THANKS_MORE, Name(names[1]), #names - 1, outlaw)
-    return ns.Alerts:Show({ key = "thanks:" .. id .. ":" .. U.Now(), throttle = 0, chat = line, sound = "soft" })
+    local sound = not catch.glassCheered and JusticeAlerts.GlassSound(JusticeAlerts.THANKS_CHEER) or nil
+    local shown = ns.Alerts:Show({ key = "thanks:" .. id .. ":" .. U.Now(), throttle = 0, chat = line, sound = sound })
+    if sound and shown then catch.glassCheered = true end
+    return shown
 end
 
 ns.Events:Register("HH_INITIALIZED", function()

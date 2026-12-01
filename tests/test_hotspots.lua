@@ -754,6 +754,69 @@ return function(T, H)
         T.noErrors()
     end)
 
+    -- HH-170: we stand at 0.42, 0.65 of Elwynn, its size in yards set per case
+    local function NearPopups(ns)
+        local list = {}
+        for _, p in ipairs(H.popups) do
+            if p.which == "HEADHUNTER_HOTSPOT" and p.text:find("Fight nearby", 1, true) then list[#list + 1] = p end
+        end
+        return list
+    end
+
+    T.case("HH-170: a 1 vs 1 near us is a popup with how far and which way, once per 5 minutes", function()
+        local ns = H.Boot({ client = "era" })
+        H.mapYards[1429] = 1500
+        PingAt(ns, 1429, "Alpha-Firemaw", Ids(1, 1), 0.52, 0.65)
+        local near = NearPopups(ns)
+        T.eq(#near, 1, "a popup")
+        T.ok(near[1].text:find("150 yd east", 1, true) ~= nil, "150 yards east: " .. near[1].text)
+        PingAt(ns, 1429, "Alpha-Firemaw", Ids(1, 1), 0.52, 0.65)
+        T.eq(#NearPopups(ns), 1, "not again while it goes on")
+        PingAt(ns, 1429, "Bravo-Firemaw", Ids(5, 5), 0.32, 0.65)
+        T.eq(#NearPopups(ns), 1, "another fight near us within 3 minutes (POPUP_GAP)")
+        T.ok(H.Printed("150 yd west"), "is its chat line")
+        T.noErrors()
+    end)
+
+    T.case("HH-170: a fight farther than the setting, in another zone, or with the option off says nothing", function()
+        local ns = H.Boot({ client = "era" })
+        H.mapYards[1429], H.mapYards[1436] = 3000, 3000
+        PingAt(ns, 1429, "Alpha-Firemaw", Ids(1, 1), 0.62, 0.65)
+        T.eq(#NearPopups(ns), 0, "600 yards away")
+        PingAt(ns, 1436, "Bravo-Firemaw", Ids(2, 2), 0.42, 0.65)
+        T.eq(#NearPopups(ns), 0, "the same place on another zone's map")
+        ns.Database:SetSetting("alerts.nearYards", 100)
+        PingAt(ns, 1429, "Charlie-Firemaw", Ids(3, 3), 0.42, 0.70)
+        T.eq(#NearPopups(ns), 0, "150 yards is not near at 100")
+        ns.Database:SetSetting("alerts.nearYards", 250)
+        ns.Database:SetSetting("alerts.nearFights", false)
+        PingAt(ns, 1429, "Delta-Firemaw", Ids(4, 4), 0.39, 0.40)
+        PingAt(ns, 1429, "Delta-Firemaw", Ids(4, 4), 0.39, 0.62)
+        T.eq(#NearPopups(ns), 0, "turned off")
+        H.mapYards[1429] = nil
+        ns.Database:SetSetting("alerts.nearFights", true)
+        PingAt(ns, 1429, "Echo-Firemaw", Ids(6, 6), 0.20, 0.20)
+        T.eq(#NearPopups(ns), 0, "the game does not tell where it is")
+        T.noErrors()
+    end)
+
+    T.case("HH-170: a Skirmish near us is the popup instead of its chat line; in combat only the chat line", function()
+        local ns = H.Boot({ client = "era" })
+        H.mapYards[1429] = 3000
+        PingAt(ns, 1429, "Alpha-Firemaw", Ids(1, 2), 0.45, 0.65)
+        PingAt(ns, 1429, "Bravo-Firemaw", Ids(1, 2), 0.45, 0.65)
+        T.eq(#NearPopups(ns), 1, "the popup")
+        T.ok(not H.Printed("Skirmish"), "no Skirmish line besides")
+
+        ns = H.Boot({ client = "era" })
+        H.mapYards[1429] = 3000
+        H.inCombat = true
+        PingAt(ns, 1429, "Alpha-Firemaw", Ids(1, 1), 0.45, 0.65)
+        T.eq(#NearPopups(ns), 0, "no popup in combat")
+        T.ok(H.Printed("Fight nearby"), "its chat line")
+        T.noErrors()
+    end)
+
     T.case("our own 1 vs 1 shows 1 vs 1 on our map, also after we die in it", function()
         local ns = H.Boot({ client = "forever" })
         OneOnOne()

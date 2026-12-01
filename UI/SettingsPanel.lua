@@ -18,14 +18,17 @@ local SettingsPanel = ns:RegisterModule("SettingsPanel", {})
 local OWNER = "SettingsPanel"
 
 -- Tabs (author, 2026-10-05): General (alerts, HeadHunter Sync, rules) and Display; PvP
--- (author, 2026-11-29): the PvP areas' alerts, map marks and invite whisper
+-- (author, 2026-11-29): the PvP areas' alerts, map marks and invite whisper; Raise a glass
+-- (HH-171, author 2026-12-01): the glass poster and the glasses to our catches
 SettingsPanel.PAGES = {
     { id = "general", label = "SET_TAB_GENERAL" },
     { id = "display", label = "SET_TAB_DISPLAY" },
     { id = "pvp", label = "SET_TAB_PVP" },
+    { id = "glass", label = "SET_TAB_GLASS" },
 }
 
--- kind: "toggle" | "choice" | "number" | "text"; path: Database setting path; tipArgs: the
+-- kind: "toggle" | "choice" | "number" | "text" | "buttons" (a label and buttons, each
+-- { label, click }, that change no setting); path: Database setting path; tipArgs: the
 -- values the tip's format codes take. A section
 -- starts a block of its page; the options after it belong to that page. enabledBy: the
 -- toggle that must be on for the option to be changed. A text option shows default() when
@@ -38,10 +41,6 @@ SettingsPanel.OPTIONS = {
     { key = "range", kind = "choice", path = "alerts.range", label = "SET_RANGE", tip = "SET_RANGE_TIP",
         choices = { "adjacent", "continent" } },
     { key = "shame", kind = "toggle", path = "alerts.shame", label = "SET_SHAME", tip = "SET_SHAME_TIP" },
-    { key = "glassPopup", kind = "toggle", path = "alerts.glassPopup", label = "SET_GLASS_POPUP", tip = "SET_GLASS_POPUP_TIP" },
-    { key = "glassGap", kind = "number", path = "alerts.glassPopupGap", min = 3, max = 15, step = 1, format = "SET_MINUTES",
-        label = "SET_GLASS_GAP", tip = "SET_GLASS_GAP_TIP" },
-    { key = "glassThanks", kind = "toggle", path = "alerts.glassThanks", label = "SET_GLASS_THANKS", tip = "SET_GLASS_THANKS_TIP" },
     { key = "duelSpots", kind = "toggle", path = "alerts.duelSpots", label = "SET_DUEL_SPOTS", tip = "SET_DUEL_SPOTS_TIP" },
     { section = "SET_SECTION_SYNC", page = "general" },
     -- HH-132: needs HeadHunter Sync, which uploads and deletes the pictures
@@ -75,10 +74,29 @@ SettingsPanel.OPTIONS = {
     -- HH-164: how long a PvP area stays on the map after the last fight in it
     { key = "hotspotMapMinutes", kind = "number", path = "hotspotMapMinutes", min = ns.Hotspots.MAP_MINUTES_MIN,
         max = ns.Hotspots.MAP_MINUTES_MAX, step = 1, format = "SET_MINUTES", label = "SET_AREA_TIME", tip = "SET_AREA_TIME_TIP" },
+    -- HH-170: a popup for a fight near us, and how near
+    { key = "nearFights", kind = "toggle", path = "alerts.nearFights", label = "SET_NEAR", tip = "SET_NEAR_TIP" },
+    { key = "nearYards", kind = "number", path = "alerts.nearYards", min = ns.Hotspots.NEAR_MIN, max = ns.Hotspots.NEAR_MAX,
+        step = ns.Hotspots.NEAR_STEP, format = "SET_YARDS", label = "SET_NEAR_YARDS", tip = "SET_NEAR_YARDS_TIP",
+        enabledBy = "nearFights" },
     { key = "whisper", kind = "toggle", path = "alerts.whisperInvite", label = "SET_WHISPER", tip = "SET_WHISPER_TIP" },
     { key = "whisperText", kind = "text", path = "alerts.whisperText", label = "SET_WHISPER_TEXT", tip = "SET_WHISPER_TEXT_TIP",
         enabledBy = "whisper", maxBytes = ns.Invites.TEXT_MAX,
         clean = function(text) return ns.Invites.Clean(text) end, default = function() return L.INVITE_WHISPER end },
+    -- HH-171: the glass poster (where it shows, its cheer) and the glasses to our catches
+    { section = "SET_SECTION_GLASS_POSTER", page = "glass" },
+    { key = "glassPopup", kind = "toggle", path = "alerts.glassPopup", label = "SET_GLASS_POPUP", tip = "SET_GLASS_POPUP_TIP" },
+    { key = "glassGap", kind = "number", path = "alerts.glassPopupGap", min = 3, max = 15, step = 1, format = "SET_MINUTES",
+        label = "SET_GLASS_GAP", tip = "SET_GLASS_GAP_TIP", enabledBy = "glassPopup" },
+    { key = "posterPlace", kind = "buttons", label = "SET_POSTER_PLACE", tip = "SET_POSTER_PLACE_TIP", enabledBy = "glassPopup",
+        buttons = { { label = "SET_POSTER_MOVE", click = function() ns.Toast:Sample() end },
+            { label = "SET_POSTER_RESET", click = function() ns.Toast:ResetPlace() end } } },
+    { key = "glassPopupSound", kind = "toggle", path = "alerts.glassPopupSound", label = "SET_GLASS_POPUP_SOUND",
+        tip = "SET_GLASS_POPUP_SOUND_TIP", enabledBy = "glassPopup" },
+    { section = "SET_SECTION_GLASS_MINE", page = "glass" },
+    { key = "glassThanks", kind = "toggle", path = "alerts.glassThanks", label = "SET_GLASS_THANKS", tip = "SET_GLASS_THANKS_TIP" },
+    { key = "glassThanksSound", kind = "toggle", path = "alerts.glassThanksSound", label = "SET_GLASS_THANKS_SOUND",
+        tip = "SET_GLASS_THANKS_SOUND_TIP", enabledBy = "glassThanks" },
 }
 
 -- The page an option or section is on: its section's page
@@ -205,6 +223,15 @@ local function AddChoice(option, y)
     return y - 32
 end
 
+-- Texts and buttons greyed out while the option cannot be changed (SettingsPanel.Available)
+local function Grey(option, texts, buttons)
+    local available = SettingsPanel.Available(option)
+    for _, text in ipairs(texts) do text:SetFontObject(available and "GameFontHighlight" or "GameFontDisable") end
+    for _, button in ipairs(buttons) do
+        if available then button:Enable() else button:Disable() end
+    end
+end
+
 local function AddNumber(option, y)
     local label = Label(host, L[option.label])
     label:SetPoint("TOPLEFT", 26, y - 6)
@@ -231,7 +258,34 @@ local function AddNumber(option, y)
     end
     widgets[option.key] = { refresh = function()
         value:SetText(string.format(L[option.format or "SET_MINUTES"], SettingsPanel.Get(option) or option.min))
+        Grey(option, { label, value }, { minus, plus })
     end }
+    return y - 30
+end
+
+-- A label and its buttons side by side, where the -/+ of a number are
+local function AddButtons(option, y)
+    local label = Label(host, L[option.label])
+    label:SetPoint("TOPLEFT", 26, y - 6)
+    local previous
+    local buttons = {}
+    for _, spec in ipairs(option.buttons) do
+        local button = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+        button:SetText(L[spec.label])
+        local text = button.GetFontString and button:GetFontString()
+        button:SetSize(math.max(SettingsPanel.BUTTON_WIDTH, ((text and text:GetStringWidth()) or 0) + 24), 22)
+        if previous then
+            button:SetPoint("LEFT", previous, "RIGHT", 8, 0)
+        else
+            button:SetPoint("TOPLEFT", 220, y)
+        end
+        button:SetScript("OnClick", spec.click)
+        button:SetScript("OnEnter", function(self) ShowTip(self, option) end)
+        button:SetScript("OnLeave", HideTip)
+        previous = button
+        buttons[#buttons + 1] = button
+    end
+    widgets[option.key] = { refresh = function() Grey(option, { label }, buttons) end }
     return y - 30
 end
 
@@ -325,6 +379,8 @@ local function CreatePanel()
             y[host] = AddNumber(option, top)
         elseif option.kind == "text" then
             y[host] = AddText(option, top)
+        elseif option.kind == "buttons" then
+            y[host] = AddButtons(option, top)
         end
     end
     for _, page in pairs(pages) do
@@ -341,6 +397,7 @@ local function CreatePanel()
 end
 
 SettingsPanel.TEXT_WIDTH = 420
+SettingsPanel.BUTTON_WIDTH = 80
 SettingsPanel.CHOICE_WIDTH = 220
 SettingsPanel.CHOICE_RIGHT = 24
 SettingsPanel.TAB_HEIGHT = 28

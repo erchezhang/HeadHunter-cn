@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The Post a bounty button says why it cannot post.** On the poster of a player who killed you or helped to, the button used to vanish when you could not post, so it looked like there was none. Now it stays, greyed out, and hovering it says why: they killed you more than 24 hours ago (and how long ago), you already have a bounty running (one at a time), or you posted one less than 30 minutes ago (and when to try again). Players who never killed you still have no button.
+
+- **Move the Raise a glass poster, and hear a cheer.** Drag the poster anywhere on screen and it shows there from then on. When the poster shows, and at the first glass raised to one of your catches, a crowd of your faction now cheers instead of the map ping. All the glass options are on their own "Raise a glass" tab in Options now: "Glass poster place" (Move shows a sample poster to drag, Reset puts it back above the middle), and a switch for each cheer, so you can mute the poster's cheer and keep the one for your own catches.
+
+- **Fights near you.** A fight or a gank close to you in your zone, a 1 vs 1 too, now pops up with how far and which way it is ("Fight nearby: 1 vs 1, 150 yd east"). Help shows the way and asks a HeadHunter there for an invite. Set how near (100 to 500 yards, 250 by default) or turn it off under "Alert fights near me" on the PvP tab of the options.
+
 - **Bounty kills say so.** Killing a player with a gold bounty on them is a catch, and it used to show on Busted with a WANTED mark they never had. Now a bounty kill shows a gold coin instead, says "Bounty kill · 12g bounty claimed" when you hover it, and its Raise a glass card reads "Brought down by Kestrel, who claims a 12g bounty" under BOUNTY. A WANTED catch with a bounty on top keeps WANTED and adds the gold it claims.
 
 - **A gold coin on players with a bounty.** Every player someone put a gold bounty on now has a gold coin above their head, WANTED or not, right after the WANTED mark, so hunters spot them at a glance. Hover them for the gold and who posted it. Turn it off under "Show gold bounty marks" in Options.

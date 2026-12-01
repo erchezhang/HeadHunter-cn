@@ -55,6 +55,10 @@ local function NewFrame(name)
     function frame:SetScale(scale) self.scale = scale end
     function frame:GetScale() return rawget(self, "scale") or 1 end
     function frame:SetPoint(...) self.point = { ... } end
+    function frame:GetPoint()
+        local point = rawget(self, "point")
+        if point then return unpack(point) end
+    end
     function frame:SetTexture(texture) self.texture = texture end
     function frame:SetSize(w, h) self.width, self.height = w, h end
     function frame:SetHeight(h) self.height = h end
@@ -391,6 +395,13 @@ function H.Install(opts)
             return H.playerMap
         end,
         GetMapInfo = function(id) return H.maps[id] end,
+        -- H.mapYards[map]: the map's size in yards (nil = the game does not tell); world x
+        -- runs north, world y west
+        GetWorldPosFromMapPos = function(map, v)
+            local size = H.mapYards[map]
+            if not size then return nil end
+            return 1, { GetXY = function() return -v.y * size, -v.x * size end }
+        end,
         -- A group member's place: u.x, u.y on our map (nil = the game does not tell)
         GetPlayerMapPosition = function(_, unit)
             local u = unit and unit ~= "player" and H.units[unit]
@@ -412,6 +423,8 @@ function H.Install(opts)
     }
     -- "child:parent" -> { minX, maxX, minY, maxY }: where a map sits on a map above it
     H.mapRects = {}
+    H.mapYards = {}
+    _G.CreateVector2D = function(x, y) return { x = x, y = y } end
     -- H.mapAt(map, x, y) -> the mapID the game names at that point, or nil
     H.mapAt = nil
 

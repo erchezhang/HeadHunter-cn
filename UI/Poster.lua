@@ -49,6 +49,28 @@ local function KillsOf(id, limit)
 end
 Poster.KillsOf = KillsOf
 
+-- HH-172 (author, 2026-12-01: a player looked for the button on their killer's poster): why
+-- the Post a bounty button is greyed out on the poster of a player who killed us or helped
+-- to. Returns the reason key and its text, or nil when the button stays hidden: they never
+-- killed us, or we may post
+function Poster.PostLock(id, whyNot, now)
+    local B = ns.Bounties
+    if whyNot == "notkiller" then
+        local killedAt = B:KilledMeAt(id)
+        if not killedAt then return nil end
+        return whyNot, L.BOUNTY_ERR_NOTKILLER .. " " .. string.format(L.BOUNTY_KILLED_AGO, ns.Utils.Ago(now - killedAt))
+    end
+    if whyNot == "cooldown" then
+        local ends = B:CooldownEnds(now)
+        local minutes = ends and math.max(1, math.ceil((ends - now) / 60))
+        return whyNot, L.BOUNTY_ERR_COOLDOWN .. (minutes and (" " .. string.format(L.BOUNTY_TRY_IN, minutes)) or "")
+    end
+    if whyNot == "level" or whyNot == "targetlevel" or whyNot == "active" or whyNot == "blocked" then
+        return whyNot, L["BOUNTY_ERR_" .. string.upper(whyNot)]
+    end
+    return nil
+end
+
 function Poster.Content(id, now)
     local entry = id and ns.Wanted:Get(id)
     if not entry then return nil end
@@ -75,7 +97,7 @@ function Poster.Content(id, now)
     c.reward = summary and ns.Bounties.Gold(summary.gold) or nil
     local canPost, whyNot = ns.Bounties:CanPost(entry.id, now)
     c.canPost = canPost
-    c.postLocked = (whyNot == "level" or whyNot == "targetlevel") and whyNot or nil
+    c.postLocked, c.postWhy = Poster.PostLock(entry.id, whyNot, now)
     if entry.wanted then
         c.status = string.format(L.TIP_WANTED, Wanted.RankName(entry.rank), math.floor(entry.kills))
     elseif entry.atLarge then
@@ -266,7 +288,7 @@ local function CreatePosterFrame()
         if self:IsEnabled() or not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         local c = Poster.Content(shownId)
-        GameTooltip:SetText(L["BOUNTY_ERR_" .. string.upper(c and c.postLocked or "level")], 1, 1, 1, 1, true)
+        GameTooltip:SetText(c and c.postWhy or L.BOUNTY_ERR_LEVEL, 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     f.postButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)

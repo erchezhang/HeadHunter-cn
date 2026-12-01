@@ -64,7 +64,12 @@ local DEFAULTS = {
             glassPopup = true, -- Raise a glass when another HeadHunter busts a WANTED player (Barflies, author, 2026-10-04)
             glassPopupGap = 5, -- minutes between two glass popups, 3..15 (author, 2026-10-04)
             glassThanks = true, -- a chat line when a HeadHunter raises a glass to our catch (author, 2026-10-04)
+            glassPopupSound = true, -- HH-171: the glass poster cheers (author, 2026-12-01)
+            glassThanksSound = true, -- HH-171: the first glass to our catch cheers (author, 2026-12-01)
+            posterPlace = false, -- HH-171: where the glass poster was dragged, { point, relativePoint, x, y }; false: above the middle
             duelSpots = true, -- HH-134: a chat line when a duel spot starts in the range of other alerts (author, 2026-10-05)
+            nearFights = true, -- HH-170: a popup for a fight near us in our zone (author, 2026-11-30)
+            nearYards = 250, -- HH-170: how near, 100..500 yards
         },
         serialKillerWindowMin = 15, -- 5..15
         mapPins = true, -- HH-046: hotspot and WANTED pins on the world map

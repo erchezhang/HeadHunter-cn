@@ -5,10 +5,10 @@
 --       throttle = 120,                -- seconds before the same key may alert again
 --       text = "...",                  -- center screen, raid-warning style
 --       chat = "...",                  -- one chat line
---       sound = true,                  -- play the alert sound
+--       sound = true,                  -- play the alert sound; "soft": the map ping, "cheer": a crowd cheer
 --       popup = { text, accept, decline, onAccept, onDecline },  -- optional (HH-043)
 --       toast = { icon, title, text, accept, decline, onAccept },  -- optional: the HeadHunter
---                                      card under the minimap (UI/Toast.lua)
+--                                      poster (UI/Toast.lua)
 --       combat = true,                 -- show at once even in combat (no popup allowed)
 --   })
 --
@@ -75,11 +75,25 @@ local function ShowCenter(text)
 end
 
 Alerts.SOFT_SOUND = 3175     -- SOUNDKIT.MAP_PING: posse updates
+-- HH-171: the glass poster and the first glass to our catch, a crowd of our faction
+-- cheering (Classic Era's own crowd cheers, picked in game; author, 2026-12-01)
+Alerts.CHEERS = { Horde = 8574, Alliance = 8571 }
+
+local function SoftSound()
+    return SOUNDKIT and SOUNDKIT.MAP_PING or Alerts.SOFT_SOUND
+end
+
+-- Our faction's cheer; the soft ping when our faction is not known
+function Alerts.CheerSound()
+    return Alerts.CHEERS[ns.Utils.UnitFaction("player") or ""] or SoftSound()
+end
 
 local function PlayAlertSound(kind)
     local kit
-    if kind == "soft" then
-        kit = SOUNDKIT and SOUNDKIT.MAP_PING or Alerts.SOFT_SOUND
+    if kind == "cheer" then
+        kit = Alerts.CheerSound()
+    elseif kind == "soft" then
+        kit = SoftSound()
     else
         kit = SOUNDKIT and SOUNDKIT.RAID_WARNING or Alerts.SOUND
     end
