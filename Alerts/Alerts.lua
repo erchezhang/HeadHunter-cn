@@ -76,14 +76,12 @@ end
 
 Alerts.SOFT_SOUND = 3175     -- SOUNDKIT.MAP_PING: posse updates
 -- HH-171: the glass poster and the first glass to our catch, a crowd of our faction
--- cheering (Classic Era's own crowd cheers; author, 2026-12-01)
-Alerts.CHEERS = { Horde = { 8573, 8574 }, Alliance = { 8571, 8572 } }
+-- cheering (Classic Era's own crowd cheers, picked in game; author, 2026-12-01)
+Alerts.CHEERS = { Horde = 8574, Alliance = 8571 }
 
--- One of our faction's cheers; the soft ping when our faction is not known
+-- Our faction's cheer; the soft ping when our faction is not known
 function Alerts.CheerSound()
-    local cheers = Alerts.CHEERS[ns.Utils.UnitFaction("player") or ""]
-    if not cheers then return SOUNDKIT and SOUNDKIT.MAP_PING or Alerts.SOFT_SOUND end
-    return cheers[math.random(#cheers)]
+    return Alerts.CHEERS[ns.Utils.UnitFaction("player") or ""] or (SOUNDKIT and SOUNDKIT.MAP_PING) or Alerts.SOFT_SOUND
 end
 
 local function PlayAlertSound(kind)

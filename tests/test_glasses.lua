@@ -363,12 +363,10 @@ return function(T, H)
 
     T.case("HH-171: the poster and the first glass to our catch cheer for our faction; off, they are silent", function()
         local ns = H.Boot({ client = "forever" })
-        local cheers = ns.Alerts.CHEERS[ns.Utils.UnitFaction("player")]
+        local cheer = ns.Utils.UnitFaction("player") == "Horde" and 8574 or 8571
         local function Cheered(from)
             for i = from or 1, #H.sounds do
-                for _, kit in ipairs(cheers) do
-                    if H.sounds[i] == kit then return true end
-                end
+                if H.sounds[i] == cheer then return true end
             end
             return false
         end
