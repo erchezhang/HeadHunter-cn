@@ -479,4 +479,19 @@ return function(T, H)
         T.ok(At(600) ~= nil, "the last row")
         T.noErrors()
     end)
+
+    T.case("the blue bug in the header copies the website's bug report page with our game and version", function()
+        local ns = H.Boot({ client = "era" })
+        H.Slash("")
+        local f = _G.HeadHunterMainFrame
+        T.ok(f.bugReport ~= nil, "the bug button")
+        T.eq(f.bugReport.icon.texture, "Interface\\HelpFrame\\HelpIcon-Bug", "the game's blue bug")
+        f.bugReport.scripts.OnClick(f.bugReport)
+        local dialog = _G.StaticPopupDialogs.HEADHUNTER_LINK
+        T.ok(dialog.text:find("Found a bug?", 1, true) ~= nil, "what to do")
+        local box = { SetText = function(self, v) self.text = v end, HighlightText = function() end, SetFocus = function() end }
+        dialog.OnShow({ editBox = box }, H.popups[#H.popups].data)
+        T.eq(box.text, "https://headhunterwow.com/bugs?client=era&addon=" .. ns.version, "selected to copy")
+        T.noErrors()
+    end)
 end

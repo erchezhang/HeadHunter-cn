@@ -454,4 +454,33 @@ return function(T, H)
         T.ok(not S.Available(S.Option("glassThanksSound")), "greyed out with the glasses to me off")
         T.noErrors()
     end)
+
+    T.case("thousands of glasses: each catch finds its own at once, kept up as glasses come and go", function()
+        local ns = H.Boot({ client = "forever" })
+        local catch = Catch(ns)
+        T.eq((ns.Glasses:Of(catch)), 0, "none yet")
+        for i = 1, 5000 do
+            ns.Glasses:Add({ outlaw = "Outlaw " .. (i % 500), caughtAt = catch.t - i, t = catch.t, by = "Drinker " .. i },
+                "peer", "Drinker " .. i)
+        end
+        ns.Glasses:Add({ outlaw = catch.outlaw, caughtAt = catch.t, t = catch.t, by = "Rowena Ash" }, "peer", "Rowena Ash")
+        T.eq((ns.Glasses:Of(catch)), 1, "a glass after the first look counts")
+        T.ok(ns.Glasses:Raise(catch) ~= nil, "we raise one")
+        local count, ours = ns.Glasses:Of(catch)
+        T.eq(count, 2, "both")
+        T.eq(ours, true, "one ours")
+        T.eq(ns.Glasses:CanRaise(catch), false, "not twice")
+
+        local started = os.clock()
+        for i = 1, 500 do
+            ns.Glasses:Count({ outlaw = "Outlaw " .. i, t = catch.t - i })
+            ns.Glasses:CanRaise({ outlaw = "Outlaw " .. i, t = catch.t - i, killer = "Kestrel Vane" })
+        end
+        local seconds = os.clock() - started
+        T.ok(seconds < 0.2, string.format("500 rows over 5000 glasses: %.3f s (under 0.2 s)", seconds))
+
+        ns.Glasses:Prune(catch.t + ns.Reports.MAX_AGE + 1)
+        T.eq((ns.Glasses:Of(catch)), 0, "gone with the catch")
+        T.noErrors()
+    end)
 end

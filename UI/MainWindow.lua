@@ -541,26 +541,41 @@ MainWindow.COIN_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:14:14|t "
 -- Raise a glass: the game's ale mug
 MainWindow.GLASS_TEXTURE = "Interface\\Icons\\INV_Drink_05"
 
-local function BustedRows(now)
-    local U = ns.Utils
-    local list = {}
-    for _, record in ns.Justice:All() do
-        if type(record) == "table" and record.outlaw and ns.Relay.Counts(record) then list[#list + 1] = record end
+-- Adds the website's records to ours, the ones we do not know already (the same outlaw
+-- within dedupe seconds); onSeen(ours, site) for the ones we know. Our records are looked
+-- up by outlaw, not compared one by one: both lists run to the hundreds.
+local function MergeSite(list, site, dedupe, onSeen)
+    local byOutlaw = {}
+    for _, record in ipairs(list) do
+        local same = byOutlaw[record.outlaw]
+        if not same then
+            same = {}
+            byOutlaw[record.outlaw] = same
+        end
+        same[#same + 1] = record
     end
-    -- The website's catches of our world too (author, 2026-10-04), the ones we do not
-    -- know already (same outlaw within a minute)
-    local known = #list
-    for _, catch in ipairs(ns.SiteData:BustedList()) do
+    for _, catch in ipairs(site) do
         local seen = false
-        for i = 1, known do
-            if list[i].outlaw == catch.outlaw and math.abs((list[i].t or 0) - catch.t) <= ns.Justice.DEDUPE then
-                ns.Justice.LearnWhat(list[i], catch)
+        for _, record in ipairs(byOutlaw[catch.outlaw] or {}) do
+            if math.abs((record.t or 0) - catch.t) <= dedupe then
+                if onSeen then onSeen(record, catch) end
                 seen = true
                 break
             end
         end
         if not seen then list[#list + 1] = catch end
     end
+end
+MainWindow.MergeSite = MergeSite
+
+local function BustedRows(now)
+    local U = ns.Utils
+    local list = {}
+    for _, record in ns.Justice:All() do
+        if type(record) == "table" and record.outlaw and ns.Relay.Counts(record) then list[#list + 1] = record end
+    end
+    -- The website's catches of our world too (author, 2026-10-04)
+    MergeSite(list, ns.SiteData:BustedList(), ns.Justice.DEDUPE, ns.Justice.LearnWhat)
     table.sort(list, function(a, b) return (a.t or 0) > (b.t or 0) end)
     local rows = {}
     for _, record in ipairs(list) do
@@ -639,17 +654,7 @@ local function PunishedRows(now)
     for _, record in ns.Punishments:All() do
         if type(record) == "table" and record.outlaw then list[#list + 1] = record end
     end
-    local known = #list
-    for _, site in ipairs(ns.SiteData:PunishedList()) do
-        local seen = false
-        for i = 1, known do
-            if list[i].outlaw == site.outlaw and math.abs((list[i].t or 0) - site.t) <= ns.Punishments.DEDUPE then
-                seen = true
-                break
-            end
-        end
-        if not seen then list[#list + 1] = site end
-    end
+    MergeSite(list, ns.SiteData:PunishedList(), ns.Punishments.DEDUPE)
     table.sort(list, function(a, b) return (a.t or 0) > (b.t or 0) end)
     local rows = {}
     for _, record in ipairs(list) do
@@ -967,6 +972,15 @@ local function CreateMainFrame()
         GameTooltip:Show()
     end)
     f.options:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    f.bugReport = Theme.HeaderBug(f, f.options, function() MainWindow:CopyBugLink() end)
+    f.bugReport:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(L.BUG_BUTTON)
+        GameTooltip:AddLine(L.BUG_BUTTON_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    f.bugReport:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
     -- The toolbar under the header (only on tabs with buttons)
     local toolbarY = -(Theme.HEADER_HEIGHT + 10)
@@ -1614,6 +1628,17 @@ function MainWindow:CopyCreateLink()
     end
     self:ShowLink(L.EVENTS_CREATE_TEXT, url)
     return true
+end
+
+-- The website's bug report page, to copy, with our game and addon version filled in
+MainWindow.BUG_PAGE = "https://headhunterwow.com/bugs"
+
+function MainWindow.BugLink()
+    return string.format("%s?client=%s&addon=%s", MainWindow.BUG_PAGE, ns.Expansion.ClientKey, ns.version)
+end
+
+function MainWindow:CopyBugLink()
+    self:ShowLink(L.BUG_LINK_TEXT, MainWindow.BugLink())
 end
 
 -- A popup with a link selected in a box, for Ctrl+C

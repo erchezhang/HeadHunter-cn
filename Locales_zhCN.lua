@@ -15,6 +15,9 @@ local CN = {
     FOREVER_SAVED_VARS = "|cffff8800WoW Forever 处于测试模式：|r此客户端不会回读存档（已知客户端问题），每次重载后列表与设置都会重置。登录时会从其他 HeadHunter 补齐。",
     FOREVER_SAVED_VARS_SHORT = "Forever 测试模式：重载后存档重置（客户端问题）",
     OPTIONS_BUTTON = "选项",
+    BUG_BUTTON = "报告错误",
+    BUG_BUTTON_TIP = "显示 HeadHunter 网站错误报告页面的链接，供你复制。",
+    BUG_LINK_TEXT = "发现错误了吗？请在 HeadHunter 网站上告诉我们。按 Ctrl+C 复制链接，然后粘贴到浏览器中。你的游戏和插件版本已经填好。",
     MINIMAP_HINT = "左键点击：打开 · 拖动：移动",
 
     -- Tabs
