@@ -447,12 +447,26 @@ local function ShowTooltip(button)
     GameTooltip:Show()
 end
 
+-- A frame's mouse settings are protected in combat: the game blocks the call and blames
+-- HeadHunter (ADDON_ACTION_BLOCKED, the map opened in a fight), and pcall does not stop
+-- that. In combat the marks keep how they take clicks; when it ends (PLAYER_REGEN_ENABLED)
+-- the marks made meanwhile let clicks through and the PVP and DUELS marks catch up
+local function InCombat()
+    return InCombatLockdown ~= nil and InCombatLockdown() == true
+end
+local clicksBehind, madeInCombat = false, {}
+
 -- Hover = details. No click action (the pin already shows the place), so clicks go
 -- through to the map where the client allows it.
 local function MakeInteractive(button)
     button:SetScript("OnEnter", ShowTooltip)
     button:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    if button.SetMouseClickEnabled then pcall(button.SetMouseClickEnabled, button, false) end
+    if not button.SetMouseClickEnabled then return end
+    if InCombat() then
+        madeInCombat[#madeInCombat + 1] = button
+        return
+    end
+    pcall(button.SetMouseClickEnabled, button, false)
 end
 
 -- Skull: an icon with a fixed size on screen
@@ -612,6 +626,10 @@ end
 function MapMarkers.SetClicks(pin)
     local label, data = pin.label, pin.data
     if not (label and label.SetMouseClickEnabled and data) then return end
+    if InCombat() then
+        clicksBehind = true
+        return
+    end
     local enabled, menu
     if pin.kind == "duels" then
         menu = data.menu == true and ShiftDown()
@@ -724,9 +742,18 @@ ns.Events:Register("HH_INITIALIZED", function()
             "HH_DUEL_SPOTS_CHANGED", "HH_INVITE_ASKED" }) do
         ns.Events:Register(event, request, OWNER)
     end
-    ns.Events:Register("MODIFIER_STATE_CHANGED", function()
+    local function ApplyClicks()
         for _, pin in ipairs(active) do
             if AREA_KINDS[pin.kind] then MapMarkers.SetClicks(pin) end
+        end
+    end
+    ns.Events:Register("MODIFIER_STATE_CHANGED", ApplyClicks, OWNER)
+    ns.Events:Register("PLAYER_REGEN_ENABLED", function()
+        for _, button in ipairs(madeInCombat) do pcall(button.SetMouseClickEnabled, button, false) end
+        madeInCombat = {}
+        if clicksBehind then
+            clicksBehind = false
+            ApplyClicks()
         end
     end, OWNER)
     ns.Events:Register("HH_SETTING_CHANGED", function(_, path)

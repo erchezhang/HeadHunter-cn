@@ -634,6 +634,49 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("the map opened in a fight never touches the marks' mouse settings, they catch up when it ends", function()
+        local ns = H.Boot({ client = "era", worldMap = true })
+        H.playerMap = 1417
+        H.mapRects["1417:1415"] = { 0.5, 0.7, 0.3, 0.5 }
+        local map = H.worldMap
+        Battle(ns, 1417)
+        local function Label()
+            H.Advance(0.2)
+            for _, frame in ipairs(H.AllFrames()) do
+                if rawget(frame, "discs") and frame.shown then return frame.label end
+            end
+        end
+        local calls = 0
+        local function Count(label)
+            local original = label.SetMouseClickEnabled
+            label.SetMouseClickEnabled = function(...)
+                calls = calls + 1
+                return original(...)
+            end
+        end
+        local label
+        local ok, err = pcall(function()
+            _G.InCombatLockdown = function() return true end
+            map:Open(1417)
+            label = Label()
+            T.eq(rawget(label, "clicks"), nil, "in combat: the mark is drawn, its clicks left alone")
+            Count(label)
+            H.ctrlDown = true
+            H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+            H.ctrlDown = false
+            H.Fire("MODIFIER_STATE_CHANGED", "LCTRL", 0)
+            T.eq(calls, 0, "nor when Ctrl is pressed")
+            _G.InCombatLockdown = function() return false end
+            H.Fire("PLAYER_REGEN_ENABLED")
+        end)
+        _G.InCombatLockdown = nil
+        H.ctrlDown = false
+        if not ok then error(err, 0) end
+        T.ok(calls > 0, "the fight over: the mark is set")
+        T.eq(label.clicks, true, "a plain click whispers again")
+        T.noErrors()
+    end)
+
     T.case("a DUELS mark clicks like a PvP mark: a click whispers on its zone's map, Shift-right-click chooses, Ctrl-click the way", function()
         local ns = H.Boot({ client = "era", worldMap = true })
         H.playerMap = 1417
