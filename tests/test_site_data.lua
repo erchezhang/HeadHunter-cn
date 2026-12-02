@@ -47,6 +47,34 @@ return function(T, H)
         return data
     end
 
+    T.case("a Skyborne outlaw's crest is the side the website knows, not the enemy's", function()
+        local data = EraData()
+        data.worlds["era|eu|Firemaw"].wanted = { Outlaw("Skyhide", { race = "skyborne", faction = "alliance" }) }
+        data.worlds["era|eu|Firemaw"].busted = {
+            { name = "Skyroam", realm = "Firemaw", class = "druid", race = "skyborne", faction = "alliance",
+                caught_at = H.serverTime - 300, glasses = 0 },
+        }
+        local ns = H.Boot({ client = "era", siteData = data })
+        for i = 1, 5 do
+            local t = H.serverTime - 3600 + i * 30
+            ns.Reports:Add({ id = "Victim" .. i .. "-Firemaw:" .. t, t = t, victim = { key = "Victim" .. i .. "-Firemaw", level = 58 },
+                killer = { key = "Skyroam-Firemaw", name = "Skyroam-Firemaw", level = 60, class = "DRUID", race = "Skyborne" },
+                assists = {}, mapID = 1436, x = 0.5, y = 0.5, confidence = "exact" }, "peer", "Victim" .. i .. "-Firemaw")
+        end
+        Settle()
+        local M = ns.MainWindow
+        T.eq(M.EnemyFaction(), "Horde", "we play Alliance")
+        T.eq(M.EntryFaction(ns.Wanted:ByKey("Skyhide-Firemaw")), "Alliance", "the website's side")
+        T.eq(M.EntryFaction(ns.Wanted:ByKey("Skyroam-Firemaw")), "Horde", "no side known: the enemy's")
+        local skyroam
+        for _, row in ipairs(M.Rows("busted")) do
+            if row.plain == "Skyroam" then skyroam = row end
+        end
+        T.ok(skyroam ~= nil, "caught")
+        T.ok(skyroam.name:find("UI-PVP-Alliance", 1, true) ~= nil, "the catch's side: " .. skyroam.name)
+        T.noErrors()
+    end)
+
     T.case("the website's catches join the Busted list, with their glasses, once each", function()
         local data = EraData()
         data.worlds["era|eu|Firemaw"].busted = {

@@ -290,9 +290,11 @@ function MainWindow.EnemyFaction()
 end
 
 -- The website's WANTED list holds both factions. Entries without a race come from our
--- own reports (Forever given-name-only killers), and those are always enemies.
+-- own reports (Forever given-name-only killers), and those are always enemies. A faction
+-- the entry knows comes first: a Skyborne plays on both sides (2026-12-02: a Horde
+-- Skyborne shown with the Alliance crest to a Horde player)
 function MainWindow.EntryFaction(entry)
-    return ns.Utils.RaceFaction(entry.race) or MainWindow.EnemyFaction()
+    return entry.faction or ns.Utils.RaceFaction(entry.race) or MainWindow.EnemyFaction()
 end
 
 -- Every outlaw WANTED now, sorted; then (author, 2026-09-26) outlaws at large, newest
@@ -565,6 +567,16 @@ local function MergeSite(list, site, dedupe, onSeen)
 end
 MainWindow.MergeSite = MergeSite
 
+-- The outlaw of a catch or punishment as the lists show them: their WANTED entry, else
+-- what we saw of them, else what the catch says. A faction the entry lacks comes from the
+-- catch (the website knows a Skyborne's side)
+local function CatchOutlaw(record, entry)
+    local who = entry or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
+    local known = record.outlawWho and record.outlawWho.faction
+    if who.faction or not known then return who end
+    return setmetatable({ faction = known }, { __index = who })
+end
+
 local function BustedRows(now)
     local U = ns.Utils
     local list = {}
@@ -577,7 +589,7 @@ local function BustedRows(now)
     local rows = {}
     for _, record in ipairs(list) do
         local entry = ns.Wanted:Get(record.outlaw)
-        local who = entry or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
+        local who = CatchOutlaw(record, entry)
         local plain = (entry and OutlawName(entry))
             or (not record.outlaw:find("^guid:") and U.DisplayName(record.outlaw)) or "?"
         local by = record.killer or record.hunter
@@ -656,7 +668,7 @@ local function PunishedRows(now)
     local rows = {}
     for _, record in ipairs(list) do
         local entry = ns.Wanted:Get(record.outlaw)
-        local who = entry or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
+        local who = CatchOutlaw(record, entry)
         local plain = (entry and OutlawName(entry))
             or (not record.outlaw:find("^guid:") and U.DisplayName(record.outlaw)) or "?"
         local by = record.killer or record.by

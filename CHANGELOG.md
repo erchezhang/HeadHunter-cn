@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The right crest for Skyborne.** Skyborne play on both sides, so a Skyborne outlaw could show the crest of the faction you fight against instead of their own, and sit in the wrong faction's WANTED list. The side the website knows now comes first, also on Busted and Punished.
+
 - **No more catches of your own faction.** On WoW Forever, a WANTED player of your own faction who died near you, while you earned honor for another kill, could count as your catch and show on Busted. Only the other faction's players count now.
 
 - **No fight alerts about your own group.** A fight a group member was in could still pop up as "Fight nearby" (naming them under Fighting) a minute after their last fight message, while someone else fought on there. Now it stays quiet as long as they are named in that fight, and also for group members without HeadHunter that other HeadHunters see fighting with them.
