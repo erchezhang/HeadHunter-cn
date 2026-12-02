@@ -7,11 +7,8 @@
 -- Seeing it (spike 2026-10-02): a hunted player's nameplate or our target turning dead,
 -- seen alive less than ALIVE_WINDOW seconds before (a corpse found later says nothing
 -- about the time). Only players we know as hunted are watched, so big fights cost
--- nothing. HH-173: only the other faction's: the WANTED list holds both, and a
--- player of ours who died near our honor for another kill made a catch on Forever
--- (2026-12-02, an Alliance outlaw busted by an Alliance HeadHunter). The hunter sends
--- one for their own catch at once (HH_JUSTICE_ADDED, origin "local"), so every claim
--- has a place; a group member whose catch was a copy of
+-- nothing. The hunter sends one for their own catch at once (HH_JUSTICE_ADDED, origin
+-- "local"), so every claim has a place; a group member whose catch was a copy of
 -- another's (Justice:Record) sends one too.
 -- Sending: others wait 1..SEND_DELAY seconds (Forever: from just after the honor
 -- window) and stay quiet when another witness of the same death (not the hunter's own
@@ -20,6 +17,9 @@
 -- limit. Stored in ns.db.witness (id "<outlaw>:<t>:<by>") as long as the reports (30
 -- days), passed on at login catch-up ("X" records) and, relayed, counted only once a
 -- second source has them (Sync/Relay.lua).
+-- HH-173: only the other faction's players are watched. The WANTED list holds both,
+-- and on Forever one of ours who died near us while we earned honor for another kill
+-- became our catch (2026-12-02, an Alliance outlaw busted by an Alliance HeadHunter).
 -- Fires HH_WITNESS_ADDED(record), and HH_HUNTED_DIED(outlaw id, GUID) when we saw a
 -- hunted player die (Sync/Justice.lua makes it our catch on Forever when the game
 -- gives us honor for it).

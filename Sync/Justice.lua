@@ -214,7 +214,7 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
     if not ns.Guards:IsActive() then return nil end
     local Wanted = ns.Wanted
     local entry = (key and Wanted:ByKey(key)) or (guid and Wanted:Get("guid:" .. guid))
-    if entry and entry.faction and entry.faction == ns.Utils.UnitFaction("player") then
+    if Justice.OfOurFaction(entry) then
         ns.Log:Add("info", "Kill of " .. tostring(entry.key or entry.id) .. " skipped: our own faction")
         return nil
     end
@@ -325,8 +325,16 @@ local function AwardPatterns()
     return awardPatterns
 end
 
+-- HH-173: an entry of our own faction: its faction, or else the one its race gives (a
+-- shared or bounty entry may have the race only; Skyborne play on both sides, so none)
+function Justice.OfOurFaction(entry)
+    local U = ns.Utils
+    local mine = U.UnitFaction("player")
+    return entry ~= nil and mine ~= nil and (entry.faction or U.RaceFaction(entry.race)) == mine
+end
+
 -- The victim of an honorable kill line as a player key. Forever may give the given name
--- only: then the one watched outlaw with that given name
+-- only: then the one watched outlaw of the other faction with that given name
 function Justice.HonorVictim(name)
     local U = ns.Utils
     name = U.AccessibleString(name)
@@ -337,7 +345,8 @@ function Justice.HonorVictim(name)
     local given = (name:match("^([^%-%s]+)") or name):lower() -- "Given-Realm" on Forever too
     for _, entry in pairs(ns.Wanted:All()) do
         local first = entry.key and entry.key:match("^(%S+) ")
-        if first and first:lower() == given and (ns.Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry)) then
+        if first and first:lower() == given and (ns.Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry))
+                and not Justice.OfOurFaction(entry) then
             if found and found ~= entry.key then return nil end -- two of that name: not sure
             found = entry.key
         end

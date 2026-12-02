@@ -364,6 +364,32 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("an entry with no faction is ours by its race, never a Skyborne's", function()
+        local ns = H.Boot({ client = "forever" })
+        T.ok(ns.Justice.OfOurFaction({ race = "Human" }), "an Alliance race")
+        T.ok(not ns.Justice.OfOurFaction({ race = "Orc" }), "a Horde race")
+        T.ok(not ns.Justice.OfOurFaction({ race = "Skyborne" }), "Skyborne play on both sides")
+        T.ok(not ns.Justice.OfOurFaction({ faction = "Horde", race = "Human" }), "the faction wins over the race")
+        T.noErrors()
+    end)
+
+    T.case("forever: a given name an outlaw of our own faction shares still catches the enemy outlaw", function()
+        local ns = H.Boot({ client = "forever", siteData = { format_version = 1, generated_at = H.serverTime - 600,
+            characters = {}, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = { {
+                name = "Grim Stone", race = "human", class = "rogue", sex = 2, level = 60, rank = "outlaw", kills = 5,
+                wanted_since = H.serverTime - 7200, wanted_until = H.serverTime + 86400,
+                last_kill_at = H.serverTime - 3600, last_map_id = 1436 } },
+                duels = { alliance = {}, horde = {} }, bullies = {} } } } })
+        Spree(ns, "Grim Reaper", 5, 1436, true)
+        Settle()
+        T.eq(#ns.Wanted:List(), 2, "both WANTED")
+        H.Fire("CHAT_MSG_COMBAT_HONOR_GAIN", "Grim-ClassicBetaPvP2 dies, honorable kill Rank: Scout (Estimated Honor Points: 10)")
+        Settle()
+        T.eq(#ns.Wanted:List(), 1, "the enemy Grim Reaper caught")
+        T.eq(ns.Wanted:List()[1].key, "Grim Stone", "ours stays WANTED")
+        T.noErrors()
+    end)
+
     -- Forever: Grim Reaper as one of the website's Bullies, not WANTED
     local function ForeverBully()
         local ns = H.Boot({ client = "forever", siteData = { format_version = 1, generated_at = H.serverTime - 600,

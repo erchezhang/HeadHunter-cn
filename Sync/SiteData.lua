@@ -182,10 +182,11 @@ function SiteData.WantedEntry(w)
     end
     local kills = Number(w.kills) or 0
     local lastKillAt = Number(w.last_kill_at)
+    local race = SiteData.Race(w.race)
     return {
         id = key, key = key, name = key,
-        level = Number(w.level), class = SiteData.Class(w.class), race = SiteData.Race(w.race), sex = Number(w.sex),
-        faction = SiteData.Faction(w.faction) or ns.Utils.RaceFaction(SiteData.Race(w.race)),
+        level = Number(w.level), class = SiteData.Class(w.class), race = race, sex = Number(w.sex),
+        faction = SiteData.Faction(w.faction) or ns.Utils.RaceFaction(race),
         wanted = true, rank = rank, peakRank = rank, kills = kills,
         wantedSince = Number(w.wanted_since), wantedUntil = wantedUntil,
         timesWanted = Number(w.times_wanted) or 1, timesCaught = Number(w.times_caught) or 0,
