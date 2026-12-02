@@ -17,6 +17,9 @@
 -- limit. Stored in ns.db.witness (id "<outlaw>:<t>:<by>") as long as the reports (30
 -- days), passed on at login catch-up ("X" records) and, relayed, counted only once a
 -- second source has them (Sync/Relay.lua).
+-- HH-173: only the other faction's players are watched. The WANTED list holds both,
+-- and on Forever one of ours who died near us while we earned honor for another kill
+-- became our catch (2026-12-02, an Alliance outlaw busted by an Alliance HeadHunter).
 -- Fires HH_WITNESS_ADDED(record), and HH_HUNTED_DIED(outlaw id, GUID) when we saw a
 -- hunted player die (Sync/Justice.lua makes it our catch on Forever when the game
 -- gives us honor for it).
@@ -106,11 +109,11 @@ local function Hunted(entry)
     return entry ~= nil and (ns.Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry))
 end
 
--- Forever: an enemy Bully or Deadbeat, whose death with our honor is a punishment
+-- Forever: a Bully or Deadbeat, whose death with our honor is a punishment
 -- (Justice:OnEnemyKilled). Era sees those kills in the combat log, so nothing is
 -- watched for them there.
-local function BullyOrDeadbeat(unit, key, entry)
-    if ns.Features.HasCLEU or not ns.Utils.UnitIsEnemyPlayer(unit) then return false end
+local function BullyOrDeadbeat(key, entry)
+    if ns.Features.HasCLEU then return false end
     return (entry and entry.badges and entry.badges.coward) or ns.Bounties:IsBlocked(key)
 end
 
@@ -176,11 +179,11 @@ function Witness:Check(unit, discover)
     local outlaw = watched[guid]
     if not outlaw then
         if not discover then return end
-        if U.Accessible(U.SafeCall(UnitIsPlayer, unit)) ~= true then return end
+        if not U.UnitIsEnemyPlayer(unit) then return end
         local key = U.UnitKey(unit)
         if not key then return end
         local entry = ns.Wanted:ByKey(key)
-        if not (Hunted(entry) or BullyOrDeadbeat(unit, key, entry)) then return end
+        if not (Hunted(entry) or BullyOrDeadbeat(key, entry)) then return end
         outlaw = entry and entry.id or key
         watched[guid] = outlaw
     end
