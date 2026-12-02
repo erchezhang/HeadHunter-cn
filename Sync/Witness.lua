@@ -7,8 +7,11 @@
 -- Seeing it (spike 2026-10-02): a hunted player's nameplate or our target turning dead,
 -- seen alive less than ALIVE_WINDOW seconds before (a corpse found later says nothing
 -- about the time). Only players we know as hunted are watched, so big fights cost
--- nothing. The hunter sends one for their own catch at once (HH_JUSTICE_ADDED, origin
--- "local"), so every claim has a place; a group member whose catch was a copy of
+-- nothing. HH-173: only the other faction's: the WANTED list holds both, and a
+-- player of ours who died near our honor for another kill made a catch on Forever
+-- (2026-12-02, an Alliance outlaw busted by an Alliance HeadHunter). The hunter sends
+-- one for their own catch at once (HH_JUSTICE_ADDED, origin "local"), so every claim
+-- has a place; a group member whose catch was a copy of
 -- another's (Justice:Record) sends one too.
 -- Sending: others wait 1..SEND_DELAY seconds (Forever: from just after the honor
 -- window) and stay quiet when another witness of the same death (not the hunter's own
@@ -106,11 +109,11 @@ local function Hunted(entry)
     return entry ~= nil and (ns.Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry))
 end
 
--- Forever: an enemy Bully or Deadbeat, whose death with our honor is a punishment
+-- Forever: a Bully or Deadbeat, whose death with our honor is a punishment
 -- (Justice:OnEnemyKilled). Era sees those kills in the combat log, so nothing is
 -- watched for them there.
-local function BullyOrDeadbeat(unit, key, entry)
-    if ns.Features.HasCLEU or not ns.Utils.UnitIsEnemyPlayer(unit) then return false end
+local function BullyOrDeadbeat(key, entry)
+    if ns.Features.HasCLEU then return false end
     return (entry and entry.badges and entry.badges.coward) or ns.Bounties:IsBlocked(key)
 end
 
@@ -176,11 +179,11 @@ function Witness:Check(unit, discover)
     local outlaw = watched[guid]
     if not outlaw then
         if not discover then return end
-        if U.Accessible(U.SafeCall(UnitIsPlayer, unit)) ~= true then return end
+        if not U.UnitIsEnemyPlayer(unit) then return end
         local key = U.UnitKey(unit)
         if not key then return end
         local entry = ns.Wanted:ByKey(key)
-        if not (Hunted(entry) or BullyOrDeadbeat(unit, key, entry)) then return end
+        if not (Hunted(entry) or BullyOrDeadbeat(key, entry)) then return end
         outlaw = entry and entry.id or key
         watched[guid] = outlaw
     end

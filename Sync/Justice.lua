@@ -207,11 +207,17 @@ function Justice.KillerWho(record)
 end
 
 -- An enemy player died by our hand or our group's: a catch if WANTED right now, at
--- large, or with a player's bounty on them (HH-118)
+-- large, or with a player's bounty on them (HH-118). HH-173: never one of our own
+-- faction (the WANTED list holds both; a first-name honor line or a seen death could
+-- still point at one of ours)
 function Justice:OnEnemyKilled(key, guid, how, killer)
     if not ns.Guards:IsActive() then return nil end
     local Wanted = ns.Wanted
     local entry = (key and Wanted:ByKey(key)) or (guid and Wanted:Get("guid:" .. guid))
+    if entry and entry.faction and entry.faction == ns.Utils.UnitFaction("player") then
+        ns.Log:Add("info", "Kill of " .. tostring(entry.key or entry.id) .. " skipped: our own faction")
+        return nil
+    end
     if not (Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry)) then
         -- Hall of Shame: a bully, or the other faction's Deadbeat (HH-118). Bounty points
         -- only, no catch: they stay listed and their WANTED count goes on (author, 2026-09-28);

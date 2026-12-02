@@ -185,6 +185,7 @@ function SiteData.WantedEntry(w)
     return {
         id = key, key = key, name = key,
         level = Number(w.level), class = SiteData.Class(w.class), race = SiteData.Race(w.race), sex = Number(w.sex),
+        faction = SiteData.Faction(w.faction) or ns.Utils.RaceFaction(SiteData.Race(w.race)),
         wanted = true, rank = rank, peakRank = rank, kills = kills,
         wantedSince = Number(w.wanted_since), wantedUntil = wantedUntil,
         timesWanted = Number(w.times_wanted) or 1, timesCaught = Number(w.times_caught) or 0,
