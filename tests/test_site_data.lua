@@ -519,6 +519,26 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-175: a website total from before our recount is not taken, a newer one is; old double punish lines go", function()
+        local first = H.Boot({ client = "era" })
+        local home, me = first.Database:HomeKey(), first.Utils.UnitKey("player")
+        local t = H.serverTime - 5000
+        local saved = { schemaVersion = 6, homes = { [home] = { marks = { total = 13, owner = first.Utils.CompactName(me), events = {
+            { t = t, reason = "join", delta = 1, hunter = me, outlaw = "X" },
+            { t = t + 60, reason = "bully", delta = 3, hunter = me, outlaw = "Brute" },
+            { t = t + 60, reason = "punish", delta = 3, hunter = me, outlaw = "Brute", origin = "website" },
+        } } } } }
+        local data = EraData({ characters = { { world = "era|eu|Firemaw", name = "Vati", bounty = { total = 13, events = {} } } } })
+        local ns = H.Boot({ client = "era", siteData = data, savedDB = saved })
+        Settle()
+        T.eq(ns.Marks:Total(), 12.1, "the download from before the recount still counts the join at +1: not taken")
+        T.eq(#ns.db.marks.events, 2, "the old punish line next to our bully line is gone")
+        data.generated_at = H.serverTime + 60
+        ns.SiteData:Restore()
+        T.eq(ns.Marks:Total(), 13, "a download made after it is the website's word")
+        T.noErrors()
+    end)
+
     T.case("the window says when the website list is from", function()
         local ns = H.Boot({ client = "era", siteData = EraData() })
         Settle()

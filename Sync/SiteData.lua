@@ -774,9 +774,27 @@ function SiteData.MarksKind(reason)
     return reason
 end
 
-local function RestoreMarks(bounty, me)
+-- A website "punish" line an older version restored next to our own bully or deadbeat line
+-- of the same time goes: ours knows the kind
+local function DropDoublePunish(store)
+    local own = {}
+    for _, event in ipairs(store.events) do
+        if event.reason == "bully" or event.reason == "deadbeat" then own[(event.t or 0) .. "|" .. (event.hunter or "")] = true end
+    end
+    local kept = {}
+    for _, event in ipairs(store.events) do
+        if not (event.reason == "punish" and own[(event.t or 0) .. "|" .. (event.hunter or "")]) then kept[#kept + 1] = event end
+    end
+    if #kept < #store.events then store.events = kept end
+end
+
+-- The website's total counts only from a download made after HH-175 counted our saved joins
+-- again (store.recountedAt): an older one still has each join at +1, and SetTotalOf takes
+-- any total above ours
+local function RestoreMarks(bounty, me, generatedAt)
     ns.Marks:Total() -- the character we play owns marks.total
     local store = ns.db.marks
+    DropDoublePunish(store)
     local seen, added = {}, 0
     for _, event in ipairs(store.events) do
         seen[table.concat({ event.t or 0, SiteData.MarksKind(event.reason) or "", event.hunter or "" }, "|")] = true
@@ -795,7 +813,8 @@ local function RestoreMarks(bounty, me)
         ns.Marks.Trim(store)
     end
     -- Each character keeps its own total
-    if Number(bounty.total) and ns.Marks:SetTotalOf(me, bounty.total) then added = added + 1 end
+    local fresh = (generatedAt or 0) >= (store.recountedAt or 0)
+    if fresh and Number(bounty.total) and ns.Marks:SetTotalOf(me, bounty.total) then added = added + 1 end
     return added
 end
 
@@ -821,7 +840,7 @@ function SiteData:Restore()
                 end
             end
             if type(c.bounty) == "table" then
-                added = added + RestoreMarks(c.bounty, me)
+                added = added + RestoreMarks(c.bounty, me, Number(data.generated_at))
             end
         end
     end

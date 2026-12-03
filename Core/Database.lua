@@ -227,13 +227,15 @@ end
 
 -- HH-175: a posse join is worth +0.1 and a decline -0.1 (they were +1 and -1). The saved
 -- ones are worth that now, and each character's total moves by the difference, as the
--- website counts them again (WEB-141); it only ever raises our total, so it cannot lower it
+-- website counts them again (WEB-141); it only ever raises our total, so it cannot lower it.
+-- recountedAt: a website total from a download made before this is not taken (SiteData)
 MIGRATIONS[7] = function(db)
     local NEW = { join = 0.1, decline = -0.1 }
     local function Round(points) return math.floor(points * 10 + 0.5) / 10 end
     for _, home in pairs(db.homes or {}) do
         local store = type(home) == "table" and home.marks
         if type(store) == "table" and type(store.events) == "table" then
+            store.recountedAt = ns.Utils.ServerTime()
             local moved = {}
             for _, event in ipairs(store.events) do
                 local new = NEW[event.reason]
