@@ -510,6 +510,7 @@ local ES = {
     MARKS_REASON_SKIP = "Sin recompensa: %s tiene 10+ niveles menos que tú (cazar a los débiles también es gankear)",
     MARKS_REASON_BULLY = "derribaste al matón %s",
     MARKS_REASON_DEADBEAT = "derribaste al moroso %s",
+    MARKS_REASON_PUNISH = "derribaste al matón o moroso %s",
     MARKS_REASON_CLAIM = "derribaste a %s (recompensa de un jugador)",
     MARKS_RANK_UP = "|cffffd100¡Ahora eres %s!|r",
     MARKS_STATUS = "Rango de HeadHunter: |cffffd100%s|r · recompensa %d",

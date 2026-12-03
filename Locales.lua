@@ -795,6 +795,7 @@ L.SIGHTING_CHAT_BOUNTY = "|cffffd100BOUNTY|r |cffff4040%s|r spotted (%s)"
 L.MARKS_REASON_BULLY = "brought down the bully %s"
 L.MARKS_REASON_DEADBEAT = "brought down the Deadbeat %s"
 L.MARKS_REASON_CLAIM = "brought down %s (a player's bounty)"
+L.MARKS_REASON_PUNISH = "brought down the Bully or Deadbeat %s"
 
 -- HH-155: gangs
 L.GANG_TOOLTIP = "Gang: %s"

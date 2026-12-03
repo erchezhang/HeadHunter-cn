@@ -509,6 +509,7 @@ local BR = {
     MARKS_REASON_SKIP = "Sem recompensa: %s está 10+ níveis abaixo de você (caçar os fracos também é gank)",
     MARKS_REASON_BULLY = "derrubou o valentão %s",
     MARKS_REASON_DEADBEAT = "derrubou o caloteiro %s",
+    MARKS_REASON_PUNISH = "derrubou o valentão ou caloteiro %s",
     MARKS_REASON_CLAIM = "derrubou %s (recompensa de jogador)",
     MARKS_RANK_UP = "|cffffd100Agora você é %s!|r",
     MARKS_STATUS = "Posto de HeadHunter: |cffffd100%s|r · recompensa %d",

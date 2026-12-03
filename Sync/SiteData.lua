@@ -767,12 +767,19 @@ local function RestoreDeaths(list, me)
     return added
 end
 
+-- The website keeps a Bully's and a Deadbeat's +3 as one kind, "punish" (HunterEventType::Punish,
+-- the sync app sends both so): it is the same event as our own "bully" or "deadbeat" at that time
+function SiteData.MarksKind(reason)
+    if reason == "bully" or reason == "deadbeat" then return "punish" end
+    return reason
+end
+
 local function RestoreMarks(bounty, me)
     ns.Marks:Total() -- the character we play owns marks.total
     local store = ns.db.marks
     local seen, added = {}, 0
     for _, event in ipairs(store.events) do
-        seen[table.concat({ event.t or 0, event.reason or "", event.hunter or "" }, "|")] = true
+        seen[table.concat({ event.t or 0, SiteData.MarksKind(event.reason) or "", event.hunter or "" }, "|")] = true
     end
     for _, e in ipairs(type(bounty.events) == "table" and bounty.events or {}) do
         local event = type(e) == "table" and SiteData.MarksEvent(e, me)

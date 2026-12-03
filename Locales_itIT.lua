@@ -510,6 +510,7 @@ local IT = {
     MARKS_REASON_SKIP = "Niente taglia: %s è 10+ livelli sotto di te (anche cacciare i deboli è gank)",
     MARKS_REASON_BULLY = "abbattuto il bullo %s",
     MARKS_REASON_DEADBEAT = "abbattuto l'insolvente %s",
+    MARKS_REASON_PUNISH = "abbattuto il bullo o insolvente %s",
     MARKS_REASON_CLAIM = "abbattuto %s (taglia di un giocatore)",
     MARKS_RANK_UP = "|cffffd100Ora sei %s!|r",
     MARKS_STATUS = "Grado HeadHunter: |cffffd100%s|r · taglia %d",

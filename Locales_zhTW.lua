@@ -342,6 +342,7 @@ local TW = {
     MARKS_REASON_SKIP = "無賞金：%s 比你低 10 級以上（追殺低階也是偷襲）",
     MARKS_REASON_BULLY = "擊倒了欺凌者 %s",
     MARKS_REASON_DEADBEAT = "擊倒了賴帳者 %s",
+    MARKS_REASON_PUNISH = "擊倒了欺凌者或賴帳者 %s",
     MARKS_REASON_CLAIM = "擊倒了 %s（玩家懸賞）",
 
     -- Time and places in the lists

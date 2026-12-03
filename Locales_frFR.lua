@@ -509,6 +509,7 @@ local FR = {
     MARKS_REASON_SKIP = "Pas de prime : %s a 10 niveaux ou plus de moins que vous (traquer les faibles, c'est aussi du gank)",
     MARKS_REASON_BULLY = "a abattu la brute %s",
     MARKS_REASON_DEADBEAT = "a abattu le mauvais payeur %s",
+    MARKS_REASON_PUNISH = "a abattu la brute ou le mauvais payeur %s",
     MARKS_REASON_CLAIM = "a abattu %s (prime d'un joueur)",
     MARKS_RANK_UP = "|cffffd100Vous êtes maintenant %s !|r",
     MARKS_STATUS = "Rang HeadHunter : |cffffd100%s|r · prime %d",

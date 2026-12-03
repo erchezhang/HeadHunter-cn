@@ -509,6 +509,7 @@ local KR = {
     MARKS_REASON_SKIP = "현상금 없음: %s 님은 나보다 10레벨 이상 낮습니다 (사냥도 양학입니다)",
     MARKS_REASON_BULLY = "양학범 %s 처단",
     MARKS_REASON_DEADBEAT = "먹튀 %s 처단",
+    MARKS_REASON_PUNISH = "양학범 또는 먹튀 %s 처단",
     MARKS_REASON_CLAIM = "%s 처단 (플레이어 현상금)",
     MARKS_RANK_UP = "|cffffd100이제 당신은 %s입니다!|r",
     MARKS_STATUS = "HeadHunter 등급: |cffffd100%s|r · 현상금 %d",

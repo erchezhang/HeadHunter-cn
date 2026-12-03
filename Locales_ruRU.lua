@@ -509,6 +509,7 @@ local RU = {
     MARKS_REASON_SKIP = "Без награды: %s на 10+ уровней ниже вас (охота на слабых тоже ганк)",
     MARKS_REASON_BULLY = "повергли задиру %s",
     MARKS_REASON_DEADBEAT = "повергли должника %s",
+    MARKS_REASON_PUNISH = "повергли задиру или должника %s",
     MARKS_REASON_CLAIM = "повергли %s (награда игрока)",
     MARKS_RANK_UP = "|cffffd100Теперь вы: %s!|r",
     MARKS_STATUS = "Ранг HeadHunter: |cffffd100%s|r · награда %d",

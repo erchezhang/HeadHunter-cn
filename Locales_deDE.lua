@@ -509,6 +509,7 @@ local DE = {
     MARKS_REASON_SKIP = "Kein Kopfgeld: %s ist 10+ Stufen unter dir (Jagd auf Schwache ist auch Ganken)",
     MARKS_REASON_BULLY = "den Rüpel %s zur Strecke gebracht",
     MARKS_REASON_DEADBEAT = "den Zechpreller %s zur Strecke gebracht",
+    MARKS_REASON_PUNISH = "den Rüpel oder Zechpreller %s zur Strecke gebracht",
     MARKS_REASON_CLAIM = "%s zur Strecke gebracht (Kopfgeld eines Spielers)",
     MARKS_RANK_UP = "|cffffd100Du bist jetzt %s!|r",
     MARKS_STATUS = "HeadHunter-Rang: |cffffd100%s|r · Kopfgeld %d",

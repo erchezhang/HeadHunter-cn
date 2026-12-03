@@ -502,6 +502,23 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("a Bully or Deadbeat's +3 from the website reads as one, and is the same as our own", function()
+        local t = H.serverTime - 3000
+        local data = EraData({ characters = { { world = "era|eu|Firemaw", name = "Vati", bounty = { total = 6, events = {
+            { t = t, type = "punish", bounty = 3, total_after = 3, outlaw_name = "Brute" },
+            { t = t + 60, type = "punish", bounty = 3, total_after = 6, outlaw_name = "Miser" },
+        } } } } })
+        local ns = H.Boot({ client = "era", siteData = data })
+        Settle()
+        T.eq(#ns.db.marks.events, 2, "both restored")
+        T.eq(ns.Marks.Reason(ns.db.marks.events[1]), "brought down the Bully or Deadbeat Brute", "words, not the key")
+        ns.db.marks.events = { { t = t, delta = 3, reason = "bully", outlaw = "Brute", hunter = "Vati-Firemaw" } }
+        ns.SiteData:Restore()
+        T.eq(#ns.db.marks.events, 2, "our own bully kill is the website's punish: only Miser's added")
+        T.eq(ns.db.marks.events[1].reason, "bully", "ours kept, it knows the kind")
+        T.noErrors()
+    end)
+
     T.case("the window says when the website list is from", function()
         local ns = H.Boot({ client = "era", siteData = EraData() })
         Settle()
