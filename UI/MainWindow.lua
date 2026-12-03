@@ -551,7 +551,7 @@ local function MarksRows()
             time = date("%m-%d %H:%M", event.t),
             change = ns.Marks.Change(event),
             reason = ns.Marks.Reason(event),
-            total = tostring(event.total or 0),
+            total = ns.Marks.Points(event.total),
         }
     end
     return rows
@@ -1444,7 +1444,7 @@ function MainWindow:Refresh()
     frame.content:SetHeight(math.max(1, #rows) * self.ROW_HEIGHT)
     self:PaintVisible()
     if current.tab == "marks" then
-        frame.count:SetText(string.format(L.MARKS_STATUS, ns.Marks.RankNameByIndex(ns.Marks:RankIndex()), ns.Marks:Total()))
+        frame.count:SetText(string.format(L.MARKS_STATUS, ns.Marks.RankNameByIndex(ns.Marks:RankIndex()), ns.Marks.Points(ns.Marks:Total())))
     else
         local count = string.format(L.WINDOW_COUNT, #rows)
         local siteAt = (current.tab == "wanted" or current.tab == "duels") and ns.SiteData:GeneratedAt()

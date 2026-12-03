@@ -335,7 +335,7 @@ local TW = {
     DUEL_TOOLTIP = "|cffffd100決鬥：|r %s",
 
     -- My bounty tab (Rules/Marks.lua text)
-    MARKS_STATUS = "獵頭等級：|cffffd100%s|r · 賞金 %d",
+    MARKS_STATUS = "獵頭等級：|cffffd100%s|r · 賞金 %s",
     MARKS_REASON_JOIN = "加入了追捕 %s 的隊伍",
     MARKS_REASON_CATCH = "擊倒了 %s",
     MARKS_REASON_DECLINE = "拒絕了追捕 %s",
@@ -703,9 +703,9 @@ local TW = {
     HELP_TOOLTIP = "|cffffff00/hh tooltip [on|off]|r：敵人玩家滑鼠提示上的通緝行",
     POSTER_KILL = "%s · %s · %s · %s",
     HELP_OPTIONS = "|cffffff00/hh options|r：開啟 HeadHunter 選項頁",
-    MARKS_LINE = "%s|r 賞金：%s（總計 %d）",
+    MARKS_LINE = "%s|r 賞金：%s（總計 %s）",
     MARKS_RANK_UP = "|cffffd100你現在是 %s 了！|r",
-    MARKS_NEXT = "再得 %d 即可成為 %s",
+    MARKS_NEXT = "再得 %s 即可成為 %s",
     HELP_MARKS = "|cffffff00/hh bounty|r：你的獵頭等級與最近賞金",
     ACTIVITY_NOT_YOUR_LEVEL = "|cffaaaaaa不在你的等級段：不彈出視窗|r",
     DEBUG_LEVELS_OFF = "測試模式：等級視窗已關閉（所有等級都會彈出通緝視窗）。/hh debug levels on 恢復。",
