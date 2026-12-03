@@ -407,12 +407,13 @@ function SiteData.Poster(b)
 end
 
 -- A bounty's target we may never have seen: a plain entry, not WANTED; class and race
--- as the addon keeps them (also for Sync/SharedSite.lua, HH-158)
-function SiteData.BountyTargetEntry(key, class, race, sex)
+-- as the addon keeps them (also for Sync/SharedSite.lua, HH-158). killCount: the kills the
+-- website knows (HH-176), else killsUnknown, so the WANTED tab shows "-", not a made-up 0
+function SiteData.BountyTargetEntry(key, class, race, sex, killCount, level)
     return {
-        id = key, key = key, name = key, class = class, race = race, sex = sex,
-        wanted = false, kills = 0, timesWanted = 0, timesCaught = 0, killCount = 0, cowardKills = 0,
-        badges = {}, source = SiteData.ORIGIN,
+        id = key, key = key, name = key, class = class, race = race, sex = sex, level = level,
+        wanted = false, kills = 0, timesWanted = 0, timesCaught = 0, killCount = killCount or 0,
+        killsUnknown = killCount == nil or nil, cowardKills = 0, badges = {}, source = SiteData.ORIGIN,
     }
 end
 
@@ -420,7 +421,8 @@ end
 function SiteData.BountyTarget(person)
     local key = SiteData.Key(person)
     if not key then return nil end
-    return SiteData.BountyTargetEntry(key, SiteData.Class(person.class), SiteData.Race(person.race), Number(person.sex))
+    return SiteData.BountyTargetEntry(key, SiteData.Class(person.class), SiteData.Race(person.race), Number(person.sex),
+        Number(person.kill_count), Number(person.level))
 end
 
 -- The website's running players' bounties: poster id -> poster

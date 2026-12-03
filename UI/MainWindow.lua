@@ -400,7 +400,7 @@ function MainWindow.BountyRow(entry, summary, now)
         rank = string.format(L.BOUNTY_RANK, Bounties.Gold(summary.gold)),
         plain = OutlawName(entry),
         name = Named(OutlawName(entry), entry),
-        kills = tostring(entry.killCount or 0),
+        kills = entry.killsUnknown and "-" or tostring(entry.killCount or 0),
         lastKill = detail .. " · " .. string.format(L.BOUNTY_LEFT, ns.Wanted.TimeLeft({ wantedUntil = poster["until"] }, now)),
         badges = ns.Wanted.BadgeNames(entry),
         tooltip = tooltip,

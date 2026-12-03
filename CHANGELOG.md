@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Real kills on gold bounty rows.** A player with a gold bounty who is not WANTED showed 0 kills on the WANTED tab. The row now shows the kills and level the website knows, or "-" when it does not know them.
+
 - **A posse join is worth 0.1 bounty.** Joining a posse now adds 0.1 to your bounty instead of 1, and declining one takes 0.1 instead of 1. Catches, bounty kills and punished Bullies are worth what they were. Your saved joins and declines count at the new worth too, the same as on the website, so your total and rank may drop a little.
 
 - **Sort by the newest kill.** On WANTED, click a column header to sort by it (Last kill puts who is killing right now on top), and click it again to turn the order around. Every header that sorts has an arrow, bright on the column the list is sorted by, pointing down or up. Bullies has a new Last bully kill column, and it and Bully kills sort the same way. Each tab remembers its order. Bullies, My deaths and Gang now show just the level: the race and class are the icons next to the name.
