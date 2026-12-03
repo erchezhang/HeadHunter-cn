@@ -344,7 +344,8 @@ local function WantedRows(sortKey, now, faction, ascending)
         if Ours(entry) then list[#list + 1] = entry end
     end
     local before = MainWindow.Ordered(SORTS[sortKey] or SORTS.rank, ascending)
-    table.sort(list, before)
+    local mixed = sortKey ~= nil and sortKey ~= "rank"
+    if not mixed then table.sort(list, before) end
     for _, entry in ipairs(ns.Wanted:AtLarge()) do
         if #list >= MainWindow.BOARD_MIN then break end
         if Ours(entry) then list[#list + 1] = entry end
@@ -360,7 +361,7 @@ local function WantedRows(sortKey, now, faction, ascending)
     for _, entry in ipairs(list) do
         items[#items + 1] = { entry = entry, row = WantedRow(entry, now), at = #items + 1 }
     end
-    if sortKey ~= nil and sortKey ~= "rank" then
+    if mixed then
         table.sort(items, function(a, b)
             if before(a.entry, b.entry) then return true end
             if before(b.entry, a.entry) then return false end
@@ -1356,6 +1357,7 @@ local function LayoutHeaders(columns, extra)
     for _, header in ipairs(frame.headers) do header:Hide() end
     local top = ListTop(extra)
     local x = 16
+    local sortKey, ascending = MainWindow:Sort(current.tab)
     for c, column in ipairs(columns) do
         local header = frame.headers[c]
         if not header then
@@ -1385,7 +1387,6 @@ local function LayoutHeaders(columns, extra)
         header.sort = column.sort
         header.text:SetText(L[column.header])
         -- The sorted column in the light text colour, the others gold
-        local sortKey, ascending = MainWindow:Sort(current.tab)
         local sorted = column.sort ~= nil and column.sort == sortKey
         local color = sorted and Theme.COLORS.foreground or Theme.COLORS.gold
         header.text:SetTextColor(color[1], color[2], color[3])
