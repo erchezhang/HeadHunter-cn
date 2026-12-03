@@ -105,6 +105,8 @@ local DEFAULTS = {
         -- HH-155: "/gang " + space switches the chat box to gang chat (Sync/GangChat.lua); on since
         -- the in-game check of 2026-11-04 (/target typed in chat after it still worked)
         gangChatSlash = true,
+        -- HH-174: the order chosen on the main window's tabs (UI/MainWindow.lua MainWindow:Sort)
+        listSorts = {},
     },
     zones = {}, -- zone mapID -> { name, continent, locale }: names for the website (Alerts/Zones.lua)
     -- HH-161: buckle find uid -> true, revealed or quiet (Sync/Buckles.lua)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Sort by the newest kill.** On WANTED, click a column header to sort by it (Last kill puts who is killing right now on top); the sorted column shows an arrow. Bullies has a new Last bully kill column, and clicking it or Bully kills sorts the list. Each tab remembers its order.
+
 - **No more "HeadHunter tried to call a protected function" when opening the map in a fight.** The PvP and DUELS marks on the map changed how they take clicks while you were in combat, which the game blocks. Now they wait until the fight ends.
 
 - **The right crest for Skyborne.** Skyborne play on both sides, so a Skyborne outlaw could show the crest of the faction you fight against instead of their own, and sit in the wrong faction's WANTED list. The side the website knows now comes first, also on Busted and Punished.

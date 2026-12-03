@@ -97,11 +97,16 @@ MainWindow.SEARCH_TABS = { wanted = true, bullies = true, deadbeats = true, bust
 -- What a sub-tab lists, on hover (author, 2026-10-02)
 MainWindow.TAB_TIPS = { wanted = "TIP_TAB_WANTED", bullies = "TIP_TAB_BULLIES", deadbeats = "TIP_TAB_DEADBEATS",
     punished = "TIP_TAB_PUNISHED" }
+-- HH-174: the orders a tab's headers choose from, its default first
+MainWindow.SORTS_BY_TAB = { wanted = { "rank", "kills", "last" }, bullies = { "coward", "last" } }
+-- After the name of the column the list is sorted by: most, or newest, first
+MainWindow.SORT_ARROW = "Interface\\Buttons\\Arrow-Down-Up"
+
 -- The box fits between three sub-tabs and the faction switch on one row
 MainWindow.SEARCH_WIDTH = 140
 
--- Columns per tab: key, header, width, sort key (WANTED only); name columns use the
--- name font, like the website's player cells
+-- Columns per tab: key, header, width, sort key (WANTED and Bullies, MainWindow.SORTS_BY_TAB);
+-- name columns use the name font, like the website's player cells
 MainWindow.COLUMNS = {
     wanted = {
         { key = "rank", header = "COL_RANK", width = 125, sort = "rank" },
@@ -112,10 +117,11 @@ MainWindow.COLUMNS = {
     },
     bullies = {
         { key = "name", header = "COL_NAME", width = 215, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 180 },
-        { key = "coward", header = "COL_COWARD_KILLS", width = 115 },
+        { key = "desc", header = "COL_WHO", width = 120 },
+        { key = "coward", header = "COL_COWARD_KILLS", width = 115, sort = "coward" },
         { key = "kills", header = "COL_KILLS", width = 70 },
-        { key = "status", header = "COL_STATUS", width = 210 },
+        { key = "lastBully", header = "COL_LAST_BULLY_KILL", width = 120, sort = "last" },
+        { key = "status", header = "COL_STATUS", width = 150 },
     },
     deadbeats = {
         { key = "name", header = "COL_NAME", width = 300, font = "name" },
@@ -375,21 +381,34 @@ BullyRow.__index = function(row, field)
     rawset(row, "desc", ns.DeathReports.Describe(entry))
     rawset(row, "coward", tostring(entry.cowardKills or 0))
     rawset(row, "kills", tostring(entry.killCount or 0))
+    rawset(row, "lastBully", entry.lastCowardKill and ns.Utils.Ago(math.max(0, now - entry.lastCowardKill)) or "-")
     rawset(row, "status", entry.wanted and string.format(L.SHAME_WANTED, ns.Wanted.RankName(entry.rank)) or L.TIP_NOT_WANTED)
     rawset(row, "tooltip", MainWindow.EntryTooltip(entry, now))
     return rawget(row, field)
 end
 
+-- HH-174: the Bullies' orders: most bully kills (Wanted.BullyBefore), or the newest bully
+-- kill first, to see who is at it right now
+local BULLY_SORTS = {
+    coward = function(a, b) return ns.Wanted.BullyBefore(a, b) end,
+    last = function(a, b)
+        local ta, tb = a.lastCowardKill or 0, b.lastCowardKill or 0
+        if ta ~= tb then return ta > tb end
+        return ns.Wanted.BullyBefore(a, b)
+    end,
+}
+
 -- faction: "Alliance" | "Horde" or nil for both. HH-160: Bullies within BULLY_WINDOW of their
--- newest bully kill, in Wanted.BullyBefore's order (no shared places)
-local function BullyRows(now, faction)
+-- newest bully kill, in the order of sortKey (BULLY_SORTS, most bully kills by default; no
+-- shared places)
+local function BullyRows(now, faction, sortKey)
     local list = {}
     for _, entry in pairs(ns.Wanted:All()) do
         if ns.RulesEngine.IsBully(entry, now) and (not faction or MainWindow.EntryFaction(entry) == faction) then
             list[#list + 1] = entry
         end
     end
-    table.sort(list, ns.Wanted.BullyBefore)
+    table.sort(list, BULLY_SORTS[sortKey] or BULLY_SORTS.coward)
     local rows = {}
     for i, entry in ipairs(list) do
         rows[i] = setmetatable({ id = entry.id, plain = OutlawName(entry), entry = entry, now = now }, BullyRow)
@@ -879,7 +898,7 @@ function MainWindow.MatchRows(t, roundNumber, now)
     return rows
 end
 
--- tab: one of TABS; sortKey (WANTED): "rank" | "kills" | "last"; faction (WANTED, Bullies,
+-- tab: one of TABS; sortKey: WANTED "rank" | "kills" | "last", Bullies "coward" | "last"; faction (WANTED, Bullies,
 -- Deadbeats, High Noon): "Alliance" | "Horde", nil for both (not High Noon)
 -- Rows keep their place (the Duels # column) and are only left out, so a search by
 -- part of a name, any case, finds players far down the list too
@@ -903,7 +922,7 @@ function MainWindow.Rows(tab, sortKey, now, faction, search)
     elseif tab == "marks" then
         rows = MarksRows()
     elseif tab == "bullies" then
-        rows = BullyRows(now, faction)
+        rows = BullyRows(now, faction, sortKey)
     elseif tab == "deadbeats" then
         rows = DeadbeatRows(now, faction)
     elseif tab == "deaths" then
@@ -932,7 +951,7 @@ local frame
 -- searches: tab -> the text in its search box
 -- event: the open event's id (Events), round: the round shown in it (nil: the one played)
 -- lastView: section -> the view last shown there
-local current = { tab = "wanted", sort = "rank", duelFaction = MainWindow.ALL, boardFaction = MainWindow.ALL, searches = {},
+local current = { tab = "wanted", duelFaction = MainWindow.ALL, boardFaction = MainWindow.ALL, searches = {},
     event = nil, round = nil, lastView = {} }
 
 function MainWindow.SectionOf(view)
@@ -1303,6 +1322,16 @@ local function LayoutHeaders(columns, extra)
             header:SetScript("OnClick", function(self)
                 if self.sort then MainWindow:SetSort(self.sort) end
             end)
+            header:SetScript("OnEnter", function(self)
+                if not (self.sort and GameTooltip) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(L.TIP_SORT, 1, 1, 1)
+                GameTooltip:Show()
+            end)
+            header:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            header.arrow = header:CreateTexture(nil, "OVERLAY")
+            header.arrow:SetSize(12, 12)
+            header.arrow:SetTexture(MainWindow.SORT_ARROW)
             frame.headers[c] = header
         end
         header:ClearAllPoints()
@@ -1312,8 +1341,12 @@ local function LayoutHeaders(columns, extra)
         header.sort = column.sort
         header.text:SetText(L[column.header])
         -- The sorted column in the light text colour, the others gold
-        local color = (column.sort and column.sort == current.sort) and Theme.COLORS.foreground or Theme.COLORS.gold
+        local sorted = column.sort ~= nil and column.sort == MainWindow:Sort(current.tab)
+        local color = sorted and Theme.COLORS.foreground or Theme.COLORS.gold
         header.text:SetTextColor(color[1], color[2], color[3])
+        header.arrow:ClearAllPoints()
+        header.arrow:SetPoint("LEFT", header.text, "LEFT", math.min(header.text:GetStringWidth() or 0, column.width - 18) + 2, 0)
+        if sorted then header.arrow:Show() else header.arrow:Hide() end
         header:Show()
         x = x + column.width
     end
@@ -1357,7 +1390,7 @@ function MainWindow:Refresh()
         current.round = current.round and math.max(1, math.min(current.round, count)) or nil
         rows = self.MatchRows(event, self:EventRound(event))
     else
-        rows = self.Rows(current.tab, current.sort, nil, self:ListFaction(), search)
+        rows = self.Rows(current.tab, self:Sort(current.tab), nil, self:ListFaction(), search)
     end
     painted.rows, painted.columns = rows, columns
     frame.content:SetHeight(math.max(1, #rows) * self.ROW_HEIGHT)
@@ -1748,8 +1781,27 @@ function MainWindow:Search()
     return self.SEARCH_TABS[current.tab] and current.searches[current.tab] or nil
 end
 
+-- HH-174: a tab's order, saved per tab (settings.listSorts) so it stays after a /reload;
+-- the tab's first order until one is chosen, nil for a tab without orders
+function MainWindow:Sort(tab)
+    local sorts = self.SORTS_BY_TAB[tab]
+    if not sorts then return nil end
+    local saved = ns.db and ns.db.settings.listSorts and ns.db.settings.listSorts[tab]
+    for _, key in ipairs(sorts) do
+        if key == saved then return saved end
+    end
+    return sorts[1]
+end
+
 function MainWindow:SetSort(sortKey)
-    current.sort = sortKey
+    local sorts = self.SORTS_BY_TAB[current.tab]
+    if not sorts then return end
+    for _, key in ipairs(sorts) do
+        if key == sortKey then
+            ns.Database:SetSetting("listSorts." .. current.tab, sortKey)
+            break
+        end
+    end
     self:Refresh()
 end
 
@@ -1797,7 +1849,7 @@ function MainWindow:SwitchFaction()
 end
 
 function MainWindow:Current()
-    return current.tab, current.sort
+    return current.tab, self:Sort(current.tab)
 end
 
 -- A row opens the outlaw's poster (HH-061), or the event (Events)
