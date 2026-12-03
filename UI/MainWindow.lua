@@ -332,7 +332,9 @@ end
 
 -- Every outlaw WANTED now, sorted; then (author, 2026-09-26) outlaws at large, newest
 -- first, until the list has BOARD_MIN rows. A busy realm fills it with WANTED alone.
--- The players' bounties are on top in the Rank order; sorted by Kills or Last kill
+-- The players' bounties are on top in the Rank order, the most gold first (author,
+-- 2026-12-03; the least once turned around, the newest poster first for the same gold);
+-- sorted by Kills or Last kill
 -- (HH-174, author 2026-12-03) every row takes its place in that order, so who killed last
 -- is on top with or without a bounty
 local function WantedRows(sortKey, now, faction, ascending)
@@ -351,7 +353,8 @@ local function WantedRows(sortKey, now, faction, ascending)
     for _, summary in ipairs(ns.Bounties:Board(now)) do
         local entry = ns.Wanted:Get(summary.target)
         if entry and Ours(entry) then
-            items[#items + 1] = { entry = entry, row = MainWindow.BountyRow(entry, summary, now), at = #items + 1 }
+            items[#items + 1] = { entry = entry, row = MainWindow.BountyRow(entry, summary, now), at = #items + 1,
+                gold = summary.gold }
         end
     end
     for _, entry in ipairs(list) do
@@ -361,6 +364,15 @@ local function WantedRows(sortKey, now, faction, ascending)
         table.sort(items, function(a, b)
             if before(a.entry, b.entry) then return true end
             if before(b.entry, a.entry) then return false end
+            return a.at < b.at
+        end)
+    else
+        table.sort(items, function(a, b)
+            if (a.gold ~= nil) ~= (b.gold ~= nil) then return a.gold ~= nil end
+            if a.gold and a.gold ~= b.gold then
+                if ascending then return a.gold < b.gold end
+                return a.gold > b.gold
+            end
             return a.at < b.at
         end)
     end

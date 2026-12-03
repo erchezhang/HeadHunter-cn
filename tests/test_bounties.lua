@@ -452,23 +452,29 @@ return function(T, H)
         local data = { format_version = 1, generated_at = H.serverTime - 600, characters = {}, worlds = {
             ["era|eu|Firemaw"] = { generated_at = H.serverTime - 600, duels = { alliance = {}, horde = {} },
                 wanted = { Outlaw("Gravelgrin", 12, 7200), Outlaw("Fresh", 10, 60) },
-                bounties = { { t = H.serverTime - 3600, owner = { name = "Tallon", realm = "Firemaw", faction = "alliance" },
-                    target = { name = "Gravelgrin", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc" },
-                    reason = 1, gold = 20000, ["until"] = H.serverTime + 86400 } } },
+                bounties = {
+                    { t = H.serverTime - 3600, owner = { name = "Tallon", realm = "Firemaw", faction = "alliance" },
+                        target = { name = "Gravelgrin", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc" },
+                        reason = 1, gold = 20000, ["until"] = H.serverTime + 86400 },
+                    { t = H.serverTime - 600, owner = { name = "Rowena", realm = "Firemaw", faction = "alliance" },
+                        target = { name = "Fresh", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc" },
+                        reason = 1, gold = 10000, ["until"] = H.serverTime + 86400 },
+                } },
         } }
         local ns = H.Boot({ client = "era", siteData = data })
         Settle()
         local function Order(sortKey, ascending)
             local ids = {}
             for i, row in ipairs(ns.MainWindow.Rows("wanted", sortKey, nil, "Horde", nil, ascending)) do
-                ids[i] = row.plain .. (row.rank:find("2g", 1, true) and "$" or "")
+                ids[i] = row.plain .. ((row.rank:find("2g", 1, true) or row.rank:find("1g", 1, true)) and "$" or "")
             end
             return table.concat(ids, ",")
         end
-        T.eq(Order("rank"), "Gravelgrin$,Gravelgrin,Fresh", "by rank: the bounty pinned on top")
-        T.eq(Order("last"), "Fresh,Gravelgrin$,Gravelgrin", "by last kill: the newest killer on top, the bounty in its place")
-        T.eq(Order("last", true), "Gravelgrin$,Gravelgrin,Fresh", "turned around: the oldest first")
-        T.eq(Order("kills", true), "Fresh,Gravelgrin$,Gravelgrin", "by kills, fewest first")
+        T.eq(Order("rank"), "Gravelgrin$,Fresh$,Gravelgrin,Fresh", "by rank: the bounties on top, the most gold first, though the newer is Fresh's")
+        T.eq(Order("rank", true), "Fresh$,Gravelgrin$,Fresh,Gravelgrin", "turned around: the least gold first, then the WANTED turned around")
+        T.eq(Order("last"), "Fresh$,Fresh,Gravelgrin$,Gravelgrin", "by last kill: the newest killer on top, the bounties in their place")
+        T.eq(Order("last", true), "Gravelgrin$,Gravelgrin,Fresh$,Fresh", "turned around: the oldest first")
+        T.eq(Order("kills", true), "Fresh$,Fresh,Gravelgrin$,Gravelgrin", "by kills, fewest first")
         T.noErrors()
     end)
 
