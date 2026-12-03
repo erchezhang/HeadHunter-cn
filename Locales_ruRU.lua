@@ -380,7 +380,6 @@ local RU = {
     COL_KILLS = "Убийства",
     COL_LAST_KILL = "Последнее",
     COL_BADGES = "Значки",
-    COL_WHO = "Уровень, раса, класс",
     COL_COWARD_KILLS = "Убийства слабых",
     COL_LAST_BULLY_KILL = "Последнее избиение",
     TIP_SORT = "Нажмите, чтобы отсортировать",

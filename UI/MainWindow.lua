@@ -116,8 +116,8 @@ MainWindow.COLUMNS = {
         { key = "badges", header = "COL_BADGES", width = 135 },
     },
     bullies = {
-        { key = "name", header = "COL_NAME", width = 215, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 120 },
+        { key = "name", header = "COL_NAME", width = 275, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 60 },
         { key = "coward", header = "COL_COWARD_KILLS", width = 115, sort = "coward" },
         { key = "kills", header = "COL_KILLS", width = 70 },
         { key = "lastBully", header = "COL_LAST_BULLY_KILL", width = 120, sort = "last" },
@@ -184,18 +184,18 @@ MainWindow.COLUMNS = {
     },
     -- HH-155: our gang's members
     gang = {
-        { key = "name", header = "COL_NAME", width = 260, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 200 },
-        { key = "online", header = "COL_GANG_STATUS", width = 110 },
-        { key = "role", header = "COL_GANG_ROLE", width = 110 },
-        { key = "joined", header = "COL_GANG_JOINED", width = 100 },
+        { key = "name", header = "COL_NAME", width = 330, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 60 },
+        { key = "online", header = "COL_GANG_STATUS", width = 140 },
+        { key = "role", header = "COL_GANG_ROLE", width = 130 },
+        { key = "joined", header = "COL_GANG_JOINED", width = 120 },
     },
     deaths = {
         { key = "time", header = "COL_WHEN", width = 125 },
-        { key = "name", header = "COL_KILLER", width = 205, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 180 },
-        { key = "kind", header = "COL_KIND", width = 125 },
-        { key = "zone", header = "COL_ZONE", width = 145 },
+        { key = "name", header = "COL_KILLER", width = 265, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 60 },
+        { key = "kind", header = "COL_KIND", width = 145 },
+        { key = "zone", header = "COL_ZONE", width = 185 },
     },
 }
 
@@ -378,7 +378,7 @@ BullyRow.__index = function(row, field)
     if not entry or rawget(row, "filled") then return nil end
     rawset(row, "filled", true)
     rawset(row, "name", Named(rawget(row, "plain"), entry))
-    rawset(row, "desc", ns.DeathReports.Describe(entry))
+    rawset(row, "level", ns.Utils.LevelText(entry.level))
     rawset(row, "coward", tostring(entry.cowardKills or 0))
     rawset(row, "kills", tostring(entry.killCount or 0))
     rawset(row, "lastBully", entry.lastCowardKill and ns.Utils.Ago(math.max(0, now - entry.lastCowardKill)) or "-")
@@ -540,7 +540,7 @@ local function DeathRows(now)
                 time = date("%m-%d %H:%M", report.t),
                 plain = plain,
                 name = name,
-                desc = ns.DeathReports.Describe(report.killer),
+                level = ns.Utils.LevelText(report.killer.level),
                 kind = kind,
                 zone = zone,
                 tooltip = tooltip,
@@ -663,8 +663,7 @@ local function GangRows()
             name = Named(plain, { faction = ns.Gangs:MemberFaction(member, gang), race = race, sex = sex,
                 class = ns.Gangs:MemberClass(member) }),
             gangMember = member.key,
-            desc = ns.DeathReports.Describe({ level = ns.Gangs:MemberLevel(member), class = ns.Gangs:MemberClass(member),
-                race = race, sex = sex }),
+            level = ns.Utils.LevelText(ns.Gangs:MemberLevel(member)),
             online = ns.Gangs:IsOnline(member.key) and ("|cff40ff40" .. L.GANG_ONLINE .. "|r") or ("|cff808080" .. L.GANG_OFFLINE .. "|r"),
             role = leads and L.GANG_ROLE_LEADER or L.GANG_ROLE_MEMBER,
             joined = member.joinedAt and date("%m-%d %H:%M", member.joinedAt) or (gang.pending and L.GANG_ROLE_PENDING or ""),

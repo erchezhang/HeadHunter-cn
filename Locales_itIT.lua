@@ -381,7 +381,6 @@ local IT = {
     COL_KILLS = "Uccisioni",
     COL_LAST_KILL = "Ultima uccisione",
     COL_BADGES = "Distintivi",
-    COL_WHO = "Livello, razza, classe",
     COL_COWARD_KILLS = "Prepotenze",
     COL_LAST_BULLY_KILL = "Ultima prepotenza",
     TIP_SORT = "Clicca per ordinare",

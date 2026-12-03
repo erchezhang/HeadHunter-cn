@@ -380,7 +380,6 @@ local DE = {
     COL_KILLS = "Kills",
     COL_LAST_KILL = "Letzter Kill",
     COL_BADGES = "Abzeichen",
-    COL_WHO = "Stufe, Volk, Klasse",
     COL_COWARD_KILLS = "Rüpel-Kills",
     COL_LAST_BULLY_KILL = "Letzter Rüpel-Kill",
     TIP_SORT = "Klicken zum Sortieren",

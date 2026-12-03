@@ -380,7 +380,6 @@ local BR = {
     COL_KILLS = "Abates",
     COL_LAST_KILL = "Último abate",
     COL_BADGES = "Insígnias",
-    COL_WHO = "Nível, raça, classe",
     COL_COWARD_KILLS = "Abates covardes",
     COL_LAST_BULLY_KILL = "Último abate covarde",
     TIP_SORT = "Clique para ordenar",

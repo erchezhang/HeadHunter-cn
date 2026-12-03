@@ -39,7 +39,6 @@ local TW = {
     COL_KILLS = "擊殺",
     COL_LAST_KILL = "最近擊殺",
     COL_BADGES = "徽章",
-    COL_WHO = "等級、種族、職業",
     COL_COWARD_KILLS = "欺凌擊殺",
     COL_LAST_BULLY_KILL = "最近欺凌",
     TIP_SORT = "點擊排序",

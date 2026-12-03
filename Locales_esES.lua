@@ -381,7 +381,6 @@ local ES = {
     COL_KILLS = "Víctimas",
     COL_LAST_KILL = "Última víctima",
     COL_BADGES = "Insignias",
-    COL_WHO = "Nivel, raza, clase",
     COL_COWARD_KILLS = "Abusos",
     COL_LAST_BULLY_KILL = "Último abuso",
     TIP_SORT = "Clic para ordenar",

@@ -38,7 +38,6 @@ local CN = {
     COL_KILLS = "击杀",
     COL_LAST_KILL = "最近击杀",
     COL_BADGES = "徽章",
-    COL_WHO = "等级、种族、职业",
     COL_COWARD_KILLS = "欺凌击杀",
     COL_LAST_BULLY_KILL = "最近欺凌",
     TIP_SORT = "点击排序",

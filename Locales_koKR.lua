@@ -380,7 +380,6 @@ local KR = {
     COL_KILLS = "처치",
     COL_LAST_KILL = "마지막 처치",
     COL_BADGES = "배지",
-    COL_WHO = "레벨, 종족, 직업",
     COL_COWARD_KILLS = "양학 킬",
     COL_LAST_BULLY_KILL = "마지막 양학 킬",
     TIP_SORT = "클릭하여 정렬",

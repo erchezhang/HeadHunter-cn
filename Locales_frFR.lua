@@ -380,7 +380,6 @@ local FR = {
     COL_KILLS = "Victimes",
     COL_LAST_KILL = "Dernière victime",
     COL_BADGES = "Insignes",
-    COL_WHO = "Niveau, race, classe",
     COL_COWARD_KILLS = "Brimades",
     COL_LAST_BULLY_KILL = "Dernière brimade",
     TIP_SORT = "Cliquer pour trier",
