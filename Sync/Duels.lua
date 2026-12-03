@@ -10,7 +10,8 @@
 -- DUEL_OUTOFBOUNDS, DUEL_FINISHED; see "Our own duels" below). Era does both; the pair
 -- dedupe keeps one.
 -- Only fair duels count: both levels known, both at least MIN_LEVEL (10), and at most
--- LEVEL_RANGE apart (author, 2026-09-23: beating lowbies must not climb the list).
+-- LEVEL_RANGE apart (author, 2026-09-23: beating lowbies must not climb the list), or both
+-- TOP_BRACKET or higher (author, 2026-12-03: 51 to 60 is one bracket).
 -- Checked when a duel is seen, when a record arrives and when stored duels are pruned.
 -- A witness finds levels on the units it can read (target, mouseover, party, raid,
 -- nameplates) and on their targets: a duelist mostly targets the other one. When a
@@ -45,6 +46,7 @@ Duels.SENDER_WINDOW = 600
 Duels.WITNESS_DELAY = 10    -- a witness waits up to this long and shares only if nobody did
 Duels.LEVEL_RANGE = 5       -- the most levels apart two duelists can be
 Duels.MIN_LEVEL = 10        -- High Noon starts at level 10 (author, 2026-09-23)
+Duels.TOP_BRACKET = 51      -- two duelists this level or higher count at any gap
 Duels.MIN_FIGHT = 2         -- seconds after the last countdown line: shorter is a cancel
 Duels.PENDING = 90          -- a challenge not fought within this many seconds is dropped
 Duels.LEVEL_WAIT = 2 * 3600 -- a duel with an unknown level waits this long for it
@@ -198,11 +200,12 @@ local function Profile(key, unit)
     }
 end
 
--- Both levels known, both MIN_LEVEL or higher, and at most LEVEL_RANGE apart
+-- Both levels known, both MIN_LEVEL or higher, and at most LEVEL_RANGE apart or both
+-- in the TOP_BRACKET
 function Duels.Fair(duel)
     local a, b = tonumber(duel.winnerLevel), tonumber(duel.loserLevel)
-    return a ~= nil and b ~= nil and a >= Duels.MIN_LEVEL and b >= Duels.MIN_LEVEL
-        and math.abs(a - b) <= Duels.LEVEL_RANGE
+    if a == nil or b == nil or a < Duels.MIN_LEVEL or b < Duels.MIN_LEVEL then return false end
+    return math.abs(a - b) <= Duels.LEVEL_RANGE or math.min(a, b) >= Duels.TOP_BRACKET
 end
 
 -- Whose duel was it? A duelist we can see tells; one the enemy cache knows is the

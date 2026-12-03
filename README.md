@@ -127,7 +127,7 @@ Type `/hh online` to see how many HeadHunters are online right now, how many are
 
 ### Duels
 - Duels count when one of the duelists uses HeadHunter. Running away counts as a loss.
-- Only duels between players of level 10 or higher, at most 5 levels apart, count. Beating lowbies does not help.
+- Only duels between players of level 10 or higher, at most 5 levels apart, count. Beating lowbies does not help. Levels 51 to 60 are one bracket: any gap counts there.
 - Duels are shared like death reports, and never make anyone WANTED.
 - Click a player of your own faction in the Duels list to whisper them.
 - Ranked by record: wins minus losses first, then fewer losses. 6-1 is ahead of 8-3. With the same record, whoever got there first is ahead. You are listed from your first duel.

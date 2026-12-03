@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Levels 51 to 60 duel as one bracket.** A duel counts on the Duels list when both players are level 51 or higher, however many levels apart they are, so a 51 who beats a 60 gets the win. Below 51 the players still have to be at most 5 levels apart.
+
 - **Real kills on gold bounty rows.** A player with a gold bounty who is not WANTED showed 0 kills on the WANTED tab. The row now shows the kills and level the website knows, or "-" when it does not know them.
 
 - **A posse join is worth 0.1 bounty.** Joining a posse now adds 0.1 to your bounty instead of 1, and declining one takes 0.1 instead of 1. Catches, bounty kills and punished Bullies are worth what they were. Your saved joins and declines count at the new worth too, the same as on the website, so your total and rank may drop a little.

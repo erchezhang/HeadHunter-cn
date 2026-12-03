@@ -146,6 +146,15 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("duelists of level 51 to 60 count at any gap, below that 5 levels is the most", function()
+        local ns = H.Boot({ client = "era" })
+        T.eq(ns.Duels.Fair({ winnerLevel = 51, loserLevel = 60 }), true, "51 beats 60: counted")
+        T.eq(ns.Duels.Fair({ winnerLevel = 60, loserLevel = 51 }), true, "60 beats 51: counted")
+        T.eq(ns.Duels.Fair({ winnerLevel = 50, loserLevel = 60 }), false, "50 vs 60: not counted")
+        T.eq(ns.Duels.Fair({ winnerLevel = 30, loserLevel = 39 }), false, "30 vs 39: not counted")
+        T.noErrors()
+    end)
+
     T.case("the opponent's level is remembered from an earlier target", function()
         local ns = H.Boot({ client = "era" })
         H.units.target = { name = "Bob", level = 31, class = "MAGE", race = "Gnome", faction = "Alliance", isPlayer = true }
