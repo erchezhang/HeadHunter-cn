@@ -443,6 +443,35 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-174: WANTED keeps the bounties on top by rank; by last kill or kills every row takes its place", function()
+        local function Outlaw(name, kills, ago)
+            return { name = name, realm = "Firemaw", faction = "horde", class = "rogue", race = "orc", level = 60,
+                rank = "outlaw", kills = kills, wanted_since = H.serverTime - 86400, wanted_until = H.serverTime + 86400,
+                last_kill_at = H.serverTime - ago, last_map_id = 1436, times_wanted = 1, times_caught = 0, kill_count = kills }
+        end
+        local data = { format_version = 1, generated_at = H.serverTime - 600, characters = {}, worlds = {
+            ["era|eu|Firemaw"] = { generated_at = H.serverTime - 600, duels = { alliance = {}, horde = {} },
+                wanted = { Outlaw("Gravelgrin", 12, 7200), Outlaw("Fresh", 10, 60) },
+                bounties = { { t = H.serverTime - 3600, owner = { name = "Tallon", realm = "Firemaw", faction = "alliance" },
+                    target = { name = "Gravelgrin", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc" },
+                    reason = 1, gold = 20000, ["until"] = H.serverTime + 86400 } } },
+        } }
+        local ns = H.Boot({ client = "era", siteData = data })
+        Settle()
+        local function Order(sortKey, ascending)
+            local ids = {}
+            for i, row in ipairs(ns.MainWindow.Rows("wanted", sortKey, nil, "Horde", nil, ascending)) do
+                ids[i] = row.plain .. (row.rank:find("2g", 1, true) and "$" or "")
+            end
+            return table.concat(ids, ",")
+        end
+        T.eq(Order("rank"), "Gravelgrin$,Gravelgrin,Fresh", "by rank: the bounty pinned on top")
+        T.eq(Order("last"), "Fresh,Gravelgrin$,Gravelgrin", "by last kill: the newest killer on top, the bounty in its place")
+        T.eq(Order("last", true), "Gravelgrin$,Gravelgrin,Fresh", "turned around: the oldest first")
+        T.eq(Order("kills", true), "Fresh,Gravelgrin$,Gravelgrin", "by kills, fewest first")
+        T.noErrors()
+    end)
+
     T.case("the website's bounties we never heard in game: shown, claimable, never passed on", function()
         local function Bounty(owner, gold, t, untilT)
             return { t = t, owner = { name = owner, realm = "Firemaw", faction = "alliance" },

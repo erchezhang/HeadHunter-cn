@@ -107,6 +107,7 @@ local DEFAULTS = {
         gangChatSlash = true,
         -- HH-174: the order chosen on the main window's tabs (UI/MainWindow.lua MainWindow:Sort)
         listSorts = {},
+        listSortsUp = {},
     },
     zones = {}, -- zone mapID -> { name, continent, locale }: names for the website (Alerts/Zones.lua)
     -- HH-161: buckle find uid -> true, revealed or quiet (Sync/Buckles.lua)

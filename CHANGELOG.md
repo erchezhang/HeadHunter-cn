@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Sort by the newest kill.** On WANTED, click a column header to sort by it (Last kill puts who is killing right now on top); the sorted column shows an arrow. Bullies has a new Last bully kill column, and clicking it or Bully kills sorts the list. Each tab remembers its order.
+- **Sort by the newest kill.** On WANTED, click a column header to sort by it (Last kill puts who is killing right now on top), and click it again to turn the order around. Every header that sorts has an arrow, bright on the column the list is sorted by, pointing down or up. Bullies has a new Last bully kill column, and it and Bully kills sort the same way. Each tab remembers its order. Bullies, My deaths and Gang now show just the level: the race and class are the icons next to the name.
 
 - **No more "HeadHunter tried to call a protected function" when opening the map in a fight.** The PvP and DUELS marks on the map changed how they take clicks while you were in combat, which the game blocks. Now they wait until the fight ends.
 
