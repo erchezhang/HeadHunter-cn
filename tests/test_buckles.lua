@@ -224,6 +224,7 @@ return function(T, H)
     T.case("WoW Forever: names without realms", function()
         local data = {
             format_version = 1,
+            forever_servers = { ["1"] = "pvp" },
             worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 60, wanted = {}, duels = { alliance = {}, horde = {} },
                 buckles = { { name = "Grim Tusk", buckle = "last_call", quality = "uncommon" } } } },
             characters = { Character("Vati Guda", { Find(1, "last_call", { other = { name = "Moo Mello" } }) }, nil, "forever|us|pvp") },

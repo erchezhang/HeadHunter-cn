@@ -48,7 +48,7 @@ local RACES = {
 }
 local FACTIONS = { alliance = "Alliance", horde = "Horde" }
 
-local world, wanted, duelists, deadbeats, bullies, tournaments, busted, glasses, posters, bountyTargets, punished, gangs
+local world, worldKey, wanted, duelists, deadbeats, bullies, tournaments, busted, glasses, posters, bountyTargets, punished, gangs
 ns.Memory:Track("website lists (read for HeadHunter)", function()
     return { wanted, duelists, deadbeats, bullies, tournaments, busted, glasses, posters, bountyTargets, punished, gangs }
 end)
@@ -97,49 +97,57 @@ local function Split(key)
     return key:match("^([^|]+)|([^|]+)|(.+)$")
 end
 
--- WoW Forever (author, 2026-09-29): every realm has the same name, so the website lists
--- server numbers with their realm type ("4620" = "pve"). Our realm type, or nil when the
--- file has no list or does not know our server yet (then any Forever world counts).
-local function ForeverRealmType(data)
-    if not ns.Features.RealmlessNames then return nil end
-    local servers = type(data) == "table" and data.forever_servers
-    local server = ns.Utils.PlayerServer()
-    if type(servers) ~= "table" or not server then return nil end
-    return Text(servers[tostring(server)]) or Text(servers[server])
+local function Data()
+    local data = _G.HeadHunter_SiteData
+    if type(data) ~= "table" or data.format_version ~= SiteData.FORMAT_VERSION then return nil end
+    return data
 end
 
--- Ours: same client and region (when known) and, on Era, the same realm; on Forever
--- the realm type of our server when the website knows it
+-- WoW Forever (author, 2026-09-29): every realm has the same name, so the website lists
+-- server numbers with their realm type ("4620" = "pve"). A server's realm type, or nil
+-- when the file has no list or does not know that server yet
+function SiteData.ServerRealmType(server, data)
+    data = data or Data()
+    local servers = type(data) == "table" and data.forever_servers
+    if type(servers) ~= "table" or not server then return nil end
+    return Text(servers[tostring(server)]) or Text(servers[tonumber(server) or server])
+end
+
+-- HH-177: our realm type on Forever: our ruleset (Database:Ruleset: the game rules, else
+-- what the home kept), which wins over a website list that voted our server wrong, else
+-- our server's on the website's list, else nil (no website world)
+function SiteData.OurRealmType(data)
+    if not ns.Features.RealmlessNames then return nil end
+    return ns.Database:Ruleset() or SiteData.ServerRealmType(ns.Utils.PlayerServer(), data)
+end
+
+-- Ours: same client and region (when known) and, on Era, the same realm; on Forever our
+-- realm type (HH-177: none while it is unknown)
 local function IsOurWorld(key, realmType)
     if type(key) ~= "string" then return false end
     local client, region, place = Split(key)
     if client ~= ns.Expansion.ClientKey then return false end
     local myRegion = (ns.db and ns.db.meta.region) or ns.Utils.Region()
     if myRegion and region ~= myRegion then return false end
-    if ns.Features.RealmlessNames then return realmType == nil or place == realmType end
+    if ns.Features.RealmlessNames then return realmType ~= nil and place == realmType end
     local realm = ns.Utils.PlayerRealm()
     return realm ~= nil and place:gsub("%s", ""):lower() == realm:gsub("%s", ""):lower()
 end
 
--- The first matching world, by key, so the choice does not depend on table order
+-- Our world and its key, the first matching one by key so the choice does not depend on
+-- table order; nil when none is ours
 local function FindWorld(data)
     if type(data.worlds) ~= "table" then return nil end
-    local realmType = ForeverRealmType(data)
+    local realmType = SiteData.OurRealmType(data)
     if ns.Features.RealmlessNames and not realmType then
-        ns:Debug("Website data: our Forever server", tostring(ns.Utils.PlayerServer()), "is not on its list yet")
+        ns:Debug("Website data: the realm type of our Forever server", tostring(ns.Utils.PlayerServer()), "is not known")
     end
     local keys = {}
     for key in pairs(data.worlds) do
         if IsOurWorld(key, realmType) and type(data.worlds[key]) == "table" then keys[#keys + 1] = key end
     end
     table.sort(keys)
-    return keys[1] and data.worlds[keys[1]]
-end
-
-local function Data()
-    local data = _G.HeadHunter_SiteData
-    if type(data) ~= "table" or data.format_version ~= SiteData.FORMAT_VERSION then return nil end
-    return data
+    return keys[1] and data.worlds[keys[1]], keys[1]
 end
 
 -- Our characters in the download's list for our world: { { entry, key } }; on Era the
@@ -147,7 +155,7 @@ end
 local function OurCharacters(data)
     local list = {}
     if not (data and type(data.characters) == "table") then return list end
-    local realmType = ForeverRealmType(data)
+    local realmType = SiteData.OurRealmType(data)
     for _, c in ipairs(data.characters) do
         if type(c) == "table" and IsOurWorld(c.world, realmType) then
             local _, _, place = Split(c.world)
@@ -318,9 +326,9 @@ function SiteData:Load()
     ns.Bounties:ResetActive()
     world, wanted, duelists, deadbeats, bullies, tournaments, busted, glasses = nil, nil, nil, nil, nil, nil, nil, nil
     posters, bountyTargets, punished, gangs, wornBuckles = nil, nil, nil, nil, nil
-    buckleFinds, wornByOwner = nil, nil
+    buckleFinds, wornByOwner, worldKey = nil, nil, nil
     local data = Data()
-    world = data and FindWorld(data)
+    if data then world, worldKey = FindWorld(data) end
     if not world then return false end
     wanted = {}
     for _, w in ipairs(type(world.wanted) == "table" and world.wanted or {}) do
@@ -850,6 +858,77 @@ function SiteData:Restore()
     return added
 end
 
+-------------------------------------------------
+-- HH-177: our world changed
+-------------------------------------------------
+
+-- Drops a home's records restored from the website (origin "website"): deaths, duels,
+-- catches, bounty events and website bounties, but a bounty with a claim (its payment still
+-- needs it). Our own, peer and relayed records stay. Returns how many went.
+function SiteData.DropWebsiteRecords(home)
+    local dropped = 0
+    local function FromWebsite(record)
+        return type(record) == "table" and record.origin == SiteData.ORIGIN
+    end
+    local function KeepList(list)
+        if type(list) ~= "table" then return list end
+        local kept = {}
+        for _, record in ipairs(list) do
+            if FromWebsite(record) then dropped = dropped + 1 else kept[#kept + 1] = record end
+        end
+        return kept
+    end
+    home.deaths = KeepList(home.deaths)
+    if type(home.marks) == "table" then home.marks.events = KeepList(home.marks.events) end
+    local payments = type(home.bountyPay) == "table" and home.bountyPay or {}
+    for _, name in ipairs({ "duels", "justice", "posters" }) do
+        local store = type(home[name]) == "table" and home[name] or {}
+        for id, record in pairs(store) do
+            if FromWebsite(record) and not (name == "posters" and payments[id]) then
+                store[id] = nil
+                dropped = dropped + 1
+            end
+        end
+    end
+    return dropped
+end
+
+-- WoW Forever: each home keeps the website world its records came from (siteWorld, a key of
+-- the file's worlds). When we use another world now, or none was kept yet (the first login
+-- with HH-177), the home's website records go before ours are restored. When no world can
+-- be used, a kept world that is not ours (another client, region or realm type) goes too,
+-- with its records, but only once our realm type is known (the game rules answered or the
+-- home kept them). Returns how many went.
+function SiteData:ForgetOtherWorld()
+    local DB = ns.Database
+    if not ns.Features.RealmlessNames then return 0 end
+    DB:ConfirmHome()
+    local root = DB.homeConfirmed and DB:Root()
+    local home = root and root.homes[DB:HomeKey()]
+    if type(home) ~= "table" or (worldKey and home.siteWorld == worldKey) then return 0 end
+    if not worldKey then
+        local realmType = SiteData.OurRealmType()
+        local known = realmType and (DB:Ruleset() or ns.Transport.rulesetSettled)
+        if not home.siteWorld or not known or IsOurWorld(home.siteWorld, realmType) then return 0 end
+    end
+    local dropped = SiteData.DropWebsiteRecords(home)
+    ns:Debug("Website world", tostring(worldKey), "after", tostring(home.siteWorld), ":", dropped, "website records dropped")
+    home.siteWorld = worldKey
+    if dropped > 0 then ns.Duels:Prune() end
+    return dropped
+end
+
+-- The website's data is there but has no world for us (HH-177: a Forever server whose realm
+-- type is not known, once the game rules had their tries: Transport.rulesetSettled): said
+-- once a session; never on Classic Era
+function SiteData:TellNoWorld()
+    if not ns.Features.RealmlessNames or not ns.Transport.rulesetSettled then return false end
+    if world or self.toldNoWorld or not Data() then return false end
+    self.toldNoWorld = true
+    ns:Print(ns.L.SITE_NO_WORLD)
+    return true
+end
+
 -- Our own entry in the website's WANTED list, while it runs
 function SiteData:SelfWanted(now)
     local me = ns.Utils.UnitKey("player")
@@ -886,6 +965,7 @@ end, OWNER)
 -- Our world's lists and our own records, into the current home's data
 local function LoadAndRestore()
     SiteData:Load()
+    SiteData:ForgetOtherWorld()
     local added = SiteData:Restore()
     if added > 0 then ns:Debug("Website data restored", added, "records") end
     ns.Wanted:RequestRecompute()
@@ -896,8 +976,19 @@ end
 ns.Events:Register("PLAYER_LOGIN", function()
     if not ns.db then return end
     LoadAndRestore()
-    C_Timer.After(SiteData.SELF_WANTED_DELAY, function() SiteData:TellSelfWanted() end)
+    C_Timer.After(SiteData.SELF_WANTED_DELAY, function()
+        SiteData:TellSelfWanted()
+        SiteData:TellNoWorld()
+    end)
 end, OWNER)
 
 -- The realm became known after the load (Core/Database.lua ConfirmHome)
 ns.Events:Register("HH_HOME_CHANGED", LoadAndRestore, OWNER)
+
+-- HH-177: the game rules answered late, or never (Transport): our world again, and the
+-- line when there is none
+ns.Events:Register("HH_RULESET_SETTLED", function()
+    if not ns.db then return end
+    LoadAndRestore()
+    C_Timer.After(SiteData.SELF_WANTED_DELAY, function() SiteData:TellNoWorld() end)
+end, OWNER)

@@ -339,9 +339,11 @@ function Matches:OnDuel(winner, loser)
     end
 end
 
--- A whisper from a called player saying "ready" (players without the addon)
+-- A whisper from a called player saying "ready" (players without the addon). HH-178: the
+-- text can be a secret value on WoW Forever, which cannot be read
 function Matches:OnWhisper(text, sender)
-    if type(text) ~= "string" or not text:lower():find("ready", 1, true) then return end
+    text = ns.Utils.AccessibleString(text)
+    if not text or not text:lower():find("ready", 1, true) then return end
     local key = ns.Utils.PlayerKey(ns.Utils.AccessibleString(sender))
     for _, call in pairs(calls) do
         local side = key and SideOf(call, key)

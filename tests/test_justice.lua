@@ -350,7 +350,7 @@ return function(T, H)
 
     T.case("forever: an honor line naming the website's WANTED of our own faction is no catch", function()
         local ns = H.Boot({ client = "forever", siteData = { format_version = 1, generated_at = H.serverTime - 600,
-            characters = {}, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = { {
+            characters = {}, forever_servers = { ["1"] = "pvp" }, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = { {
                 name = "Grim Reaper", faction = "alliance", class = "rogue", race = "human", sex = 2,
                 level = 60, rank = "outlaw", kills = 5, wanted_since = H.serverTime - 7200,
                 wanted_until = H.serverTime + 86400, last_kill_at = H.serverTime - 3600, last_map_id = 1436 } },
@@ -375,7 +375,7 @@ return function(T, H)
 
     T.case("forever: a given name an outlaw of our own faction shares still catches the enemy outlaw", function()
         local ns = H.Boot({ client = "forever", siteData = { format_version = 1, generated_at = H.serverTime - 600,
-            characters = {}, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = { {
+            characters = {}, forever_servers = { ["1"] = "pvp" }, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = { {
                 name = "Grim Stone", race = "human", class = "rogue", sex = 2, level = 60, rank = "outlaw", kills = 5,
                 wanted_since = H.serverTime - 7200, wanted_until = H.serverTime + 86400,
                 last_kill_at = H.serverTime - 3600, last_map_id = 1436 } },
@@ -393,7 +393,7 @@ return function(T, H)
     -- Forever: Grim Reaper as one of the website's Bullies, not WANTED
     local function ForeverBully()
         local ns = H.Boot({ client = "forever", siteData = { format_version = 1, generated_at = H.serverTime - 600,
-            characters = {}, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = {},
+            characters = {}, forever_servers = { ["1"] = "pvp" }, worlds = { ["forever|us|pvp"] = { generated_at = H.serverTime - 600, wanted = {},
                 duels = { alliance = {}, horde = {} }, bullies = { { name = "Grim Reaper", faction = "horde", race = "orc",
                     level = 60, coward_kills = 2, kill_count = 2, last_coward_kill_at = H.serverTime - 3600 } } } } } })
         Settle()

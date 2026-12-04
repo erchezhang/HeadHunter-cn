@@ -69,6 +69,10 @@ Bridge.stats = { forwarded = 0, delivered = 0, duplicates = 0, refused = 0, drop
 
 local ruleset
 
+-- HH-177: the relay's tag of each ruleset (Utils.Ruleset); RP-PvP has its own since HH-177
+-- (it was "rp", the same as RP-PvE)
+Bridge.TAGS = { pvp = "pvp", pve = "pve", roleplay = "rp", rppvp = "rppvp", hardcore = "hc" }
+
 local function RuleActive(rule)
     if rule == nil or not C_GameRules or type(C_GameRules.IsGameRuleActive) ~= "function" then return nil end
     local ok, active = pcall(C_GameRules.IsGameRuleActive, rule)
@@ -87,9 +91,9 @@ local function RulesetFromRealmName()
     return nil
 end
 
--- pvp, pve, rp or hc; "?" while the game does not say. Kept once known.
-function Bridge.Ruleset()
-    if ruleset then return ruleset end
+-- Classic Era keeps its tags from before HH-177: RP-PvP is "rp" there, and a rule that
+-- answers is enough
+local function EraRuleset()
     local rules = Enum and Enum.GameRule
     local hc = RuleActive(rules and rules.HardcoreRuleset)
     local rp = RuleActive(rules and rules.RPRuleset)
@@ -97,7 +101,18 @@ function Bridge.Ruleset()
     local found = (hc and "hc") or (rp and "rp") or (pvp and "pvp") or nil
     local fromName = RulesetFromRealmName()
     if not found and hc == false and rp == false and pvp == false then found = fromName or "pve" end
-    found = found or fromName
+    return found or fromName
+end
+
+-- pvp, pve, rp, rppvp (WoW Forever only) or hc; "?" while the game does not say. Kept once known.
+function Bridge.Ruleset()
+    if ruleset then return ruleset end
+    local found
+    if ns.Features.RealmlessNames then
+        found = Bridge.TAGS[ns.Utils.Ruleset() or ""]
+    else
+        found = EraRuleset()
+    end
     if found then ruleset = found end
     return found or "?"
 end
@@ -107,12 +122,15 @@ function Bridge.World()
     return (ns.Utils.Region() or "?") .. "-" .. Bridge.Ruleset()
 end
 
--- The same world; a part one side does not know yet does not split it
+-- The same world. While ours is not known yet, a part one side does not know does not
+-- split it; HH-177: once ours is known, only the same world counts ("?" in theirs too)
 function Bridge.SameWorld(tag)
     if type(tag) ~= "string" then return false end
     local region, rules = tag:match("^([^%-]+)%-(.+)$")
-    local myRegion, myRules = Bridge.World():match("^([^%-]+)%-(.+)$")
+    local mine = Bridge.World()
+    local myRegion, myRules = mine:match("^([^%-]+)%-(.+)$")
     if not region then return false end
+    if not mine:find("?", 1, true) then return region == myRegion and rules == myRules end
     local function Same(a, b) return a == b or a == "?" or b == "?" end
     return Same(region, myRegion) and Same(rules, myRules)
 end

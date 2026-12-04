@@ -266,6 +266,7 @@ return function(T, H)
     T.case("Forever takes the world of our client and region", function()
         local data = {
             format_version = 1,
+            forever_servers = { ["1"] = "pvp" },
             worlds = {
                 ["forever|us|pvp"] = { generated_at = H.serverTime - 60, wanted = { Outlaw("Grim Tusk", { realm = nil }) },
                     duels = { alliance = {}, horde = {} } },
@@ -326,16 +327,16 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("forever: a server the website does not know yet, or an older file, works as before", function()
+    T.case("HH-177: a server the website does not know yet, or an older file, has no world without our ruleset", function()
         local ns = H.Boot({ client = "forever", playerGUID = "Player-4700-00ABCDEF",
             siteData = ForeverData({ ["4619"] = "pvp", ["4620"] = "pve" }) })
         Settle()
-        T.eq(#ns.Wanted:List(), 1, "a list as before")
-        T.eq(RestoredFrom(ns), "Pve Alt,Pvp Main", "every Forever character as before")
+        T.eq(#ns.Wanted:List(), 0, "no list of another world")
+        T.eq(RestoredFrom(ns), "", "no character of another world")
 
         local old = H.Boot({ client = "forever", playerGUID = "Player-4620-00ABCDEF", siteData = ForeverData(nil) })
         Settle()
-        T.eq(#old.Wanted:List(), 1, "no server list: a list as before")
+        T.eq(#old.Wanted:List(), 0, "no server list: no list")
         T.noErrors()
     end)
 

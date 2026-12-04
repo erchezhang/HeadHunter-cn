@@ -39,6 +39,18 @@ end
 -- Availability
 -------------------------------------------------
 
+-- HH-177: the ruleset (Utils.Ruleset) and each game rule's number and answer
+local function ReportRuleset()
+    local parts = { "ruleset:", Show(ns.Utils.Ruleset()), "relay world:", Show(ns.Bridge and ns.Bridge.World()) }
+    for _, name in ipairs(ns.Utils.RULESET_RULES) do
+        local rule, active = ns.Utils.GameRule(name)
+        parts[#parts + 1] = name .. " (" .. Show(rule) .. "):"
+        parts[#parts + 1] = Show(active)
+    end
+    Write(unpack(parts))
+    ns:Print(string.format(L.PROBE_RULESET, Show(ns.Utils.Ruleset())))
+end
+
 local scratch = CreateFrame("Frame")
 
 local function EventAvailable(event)
@@ -144,6 +156,7 @@ function Probe:Run()
     Write("canaccessvalue:", Exists(canaccessvalue), "issecretvalue:", Exists(issecretvalue))
     Write("GetServerTime:", Exists(GetServerTime), "realm:", Show(ns.Utils.PlayerRealm()),
         "server:", Show(ns.Utils.PlayerServer()), "player key:", Show(ns.Utils.UnitKey("player")))
+    ReportRuleset()
 
     local mapID = ns.Utils.PlayerMapID()
     Write("map:", Show(mapID), Show(ns.Utils.MapName(mapID)), "continent:", Show(ns.Utils.ContinentOf(mapID)),

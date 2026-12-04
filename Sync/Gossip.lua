@@ -119,10 +119,11 @@ end
 -- The member list
 -------------------------------------------------
 
--- Our channel's place in the channel list (Blizzard's channel "ID" for the roster calls)
-function Gossip.ChannelIndex()
+-- Our channel's place in the channel list (Blizzard's channel "ID" for the roster calls);
+-- HH-177: or another channel's, by name
+function Gossip.ChannelIndex(channel)
     local count = tonumber(ns.Utils.SafeCall(GetNumDisplayChannels)) or 30
-    local ours = ns.Transport.CHANNEL:lower()
+    local ours = (channel or ns.Transport.CHANNEL):lower()
     for i = 1, count do
         local name = ns.Utils.SafeCall(GetChannelDisplayInfo, i)
         if type(name) == "string" and (name:match("^%d+%. (.+)$") or name):lower() == ours then return i end
@@ -178,10 +179,32 @@ function Gossip:RequestRoster()
     rosterPending = true
     pcall(SetSelectedDisplayChannel, index)
     C_Timer.After(self.ROSTER_WAIT, function()
-        rosterPending = false
         local now = self.ChannelIndex()
         local members = now and self:ReadRoster(now)
         if members and next(members) then self:ApplyRoster(members) end
+        self:RequestLegacyRoster()
+    end)
+end
+
+-- HH-177: after ours, the member list of the plain channel we listen to
+-- (Transport:LegacyChannel): its members' home servers judge its addon messages, which
+-- carry no GUID (Presence:SetLegacyRoster)
+function Gossip:RequestLegacyRoster()
+    local legacy = ns.Transport:LegacyChannel()
+    local index = legacy and self.ChannelIndex(legacy)
+    if not index or ChannelWindowOpen() then
+        rosterPending = false
+        return
+    end
+    pcall(SetSelectedDisplayChannel, index)
+    C_Timer.After(self.ROSTER_WAIT, function()
+        rosterPending = false
+        local now = self.ChannelIndex(legacy)
+        local members = now and self:ReadRoster(now)
+        if members and next(members) then
+            ns.Presence:SetLegacyRoster(members)
+            ns:Debug("Gossip: member list of", legacy, "read")
+        end
     end)
 end
 

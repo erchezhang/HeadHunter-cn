@@ -382,7 +382,8 @@ return function(T, H)
             for k, v in pairs(extra or {}) do person[k] = v end
             return person
         end
-        local sender = H.Boot({ client = "forever", siteData = { format_version = 1, characters = {}, worlds = {
+        local sender = H.Boot({ client = "forever", siteData = { format_version = 1, characters = {},
+            forever_servers = { ["1"] = "pvp" }, worlds = {
             ["forever|us|pvp"] = { generated_at = H.serverTime - 600, duels = { alliance = {}, horde = {} },
                 bounties = { { t = t, owner = Person("Sven Shmoves"),
                     target = Person("Gobeuse Devier", { faction = "alliance", class = "druid", race = "night_elf", sex = 3 }),

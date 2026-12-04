@@ -94,6 +94,19 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-178: a whisper whose text is a secret value is left alone", function()
+        local ns = H.Boot({ client = "era", siteData = Data("Vati") })
+        local t, m, _, b = OtherMatch(ns)
+        ns.Matches:CallMatch(t, 1, m.match)
+        local secret = "ready"
+        _G.issecretvalue = function(value) return value == secret end
+        H.Fire("CHAT_MSG_WHISPER", secret, b)
+        _G.issecretvalue = nil
+        local row = ns.MainWindow.MatchRows(t, 1)[m.match]
+        T.ok(row.status:find("0/2", 1, true) ~= nil, "not taken as ready: " .. row.status)
+        T.noErrors()
+    end)
+
     T.case("not ready after 3 minutes: the organizer gives the match as a no-show", function()
         local ns = H.Boot({ client = "era", siteData = Data("Vati") })
         local t, m, a, b = OtherMatch(ns)
