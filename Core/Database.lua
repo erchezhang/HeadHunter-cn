@@ -15,7 +15,7 @@ local addonName, ns = ...
 
 local DB = ns:RegisterModule("Database", {})
 
-DB.SCHEMA_VERSION = 6
+DB.SCHEMA_VERSION = 7
 
 -- Old saved data mixed every realm. On WoW Forever it goes to the PvP realm, where the
 -- author played most (author, 2026-09-29); Era takes the realm of the last character.
@@ -105,6 +105,9 @@ local DEFAULTS = {
         -- HH-155: "/gang " + space switches the chat box to gang chat (Sync/GangChat.lua); on since
         -- the in-game check of 2026-11-04 (/target typed in chat after it still worked)
         gangChatSlash = true,
+        -- HH-174: the order chosen on the main window's tabs (UI/MainWindow.lua MainWindow:Sort)
+        listSorts = {},
+        listSortsUp = {},
     },
     zones = {}, -- zone mapID -> { name, continent, locale }: names for the website (Alerts/Zones.lua)
     -- HH-161: buckle find uid -> true, revealed or quiet (Sync/Buckles.lua)
@@ -220,6 +223,37 @@ end
 -- orange chosen after that stays
 MIGRATIONS[6] = function(db)
     if type(db.settings) == "table" and db.settings.gangChatColor == "ff9f40" then db.settings.gangChatColor = "d4ffb6" end
+end
+
+-- HH-175: a posse join is worth +0.1 and a decline -0.1 (they were +1 and -1). The saved
+-- ones are worth that now, and each character's total moves by the difference, as the
+-- website counts them again (WEB-141); it only ever raises our total, so it cannot lower it.
+-- recountedAt: a website total from a download made before this is not taken (SiteData)
+MIGRATIONS[7] = function(db)
+    local NEW = { join = 0.1, decline = -0.1 }
+    local function Round(points) return math.floor(points * 10 + 0.5) / 10 end
+    for _, home in pairs(db.homes or {}) do
+        local store = type(home) == "table" and home.marks
+        if type(store) == "table" and type(store.events) == "table" then
+            store.recountedAt = ns.Utils.ServerTime()
+            local moved = {}
+            for _, event in ipairs(store.events) do
+                local new = NEW[event.reason]
+                if new and type(event.delta) == "number" and event.delta ~= new then
+                    local id = ns.Utils.CompactName(event.hunter) or store.owner or "?"
+                    moved[id] = (moved[id] or 0) + new - event.delta
+                    event.delta = new
+                end
+            end
+            for id, change in pairs(moved) do
+                if id == store.owner or store.owner == nil then
+                    store.total = Round(math.max(0, (store.total or 0) + change))
+                elseif type(store.totals) == "table" and store.totals[id] then
+                    store.totals[id] = Round(math.max(0, store.totals[id] + change))
+                end
+            end
+        end
+    end
 end
 
 -- Use this home's data. Returns true when the home changed. A confirmed home keeps the

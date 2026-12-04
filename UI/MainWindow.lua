@@ -100,11 +100,19 @@ MainWindow.SEARCH_TABS = { wanted = true, bullies = true, deadbeats = true, bust
 -- What a sub-tab lists, on hover (author, 2026-10-02)
 MainWindow.TAB_TIPS = { wanted = "TIP_TAB_WANTED", bullies = "TIP_TAB_BULLIES", deadbeats = "TIP_TAB_DEADBEATS",
     punished = "TIP_TAB_PUNISHED" }
+-- HH-174: the orders a tab's headers choose from, its default first
+MainWindow.SORTS_BY_TAB = { wanted = { "rank", "kills", "last" }, bullies = { "coward", "last" } }
+-- After the name of each column that sorts: down for most, or newest, first (the first
+-- click), up once clicked again; dim on the columns the list is not sorted by
+MainWindow.SORT_ARROW = "Interface\\Buttons\\Arrow-Down-Up"
+MainWindow.SORT_ARROW_UP = "Interface\\Buttons\\Arrow-Up-Up"
+MainWindow.SORT_ARROW_DIM = 0.35
+
 -- The box fits between three sub-tabs and the faction switch on one row
 MainWindow.SEARCH_WIDTH = 140
 
--- Columns per tab: key, header, width, sort key (WANTED only); name columns use the
--- name font, like the website's player cells
+-- Columns per tab: key, header, width, sort key (WANTED and Bullies, MainWindow.SORTS_BY_TAB);
+-- name columns use the name font, like the website's player cells
 MainWindow.COLUMNS = {
     wanted = {
         { key = "rank", header = "COL_RANK", width = 125, sort = "rank" },
@@ -114,11 +122,12 @@ MainWindow.COLUMNS = {
         { key = "badges", header = "COL_BADGES", width = 135 },
     },
     bullies = {
-        { key = "name", header = "COL_NAME", width = 215, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 180 },
-        { key = "coward", header = "COL_COWARD_KILLS", width = 115 },
+        { key = "name", header = "COL_NAME", width = 275, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 60 },
+        { key = "coward", header = "COL_COWARD_KILLS", width = 115, sort = "coward" },
         { key = "kills", header = "COL_KILLS", width = 70 },
-        { key = "status", header = "COL_STATUS", width = 210 },
+        { key = "lastBully", header = "COL_LAST_BULLY_KILL", width = 120, sort = "last" },
+        { key = "status", header = "COL_STATUS", width = 150 },
     },
     deadbeats = {
         { key = "name", header = "COL_NAME", width = 300, font = "name" },
@@ -181,18 +190,18 @@ MainWindow.COLUMNS = {
     },
     -- HH-155: our gang's members
     gang = {
-        { key = "name", header = "COL_NAME", width = 260, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 200 },
-        { key = "online", header = "COL_GANG_STATUS", width = 110 },
-        { key = "role", header = "COL_GANG_ROLE", width = 110 },
-        { key = "joined", header = "COL_GANG_JOINED", width = 100 },
+        { key = "name", header = "COL_NAME", width = 330, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 60 },
+        { key = "online", header = "COL_GANG_STATUS", width = 140 },
+        { key = "role", header = "COL_GANG_ROLE", width = 130 },
+        { key = "joined", header = "COL_GANG_JOINED", width = 120 },
     },
     deaths = {
         { key = "time", header = "COL_WHEN", width = 125 },
-        { key = "name", header = "COL_KILLER", width = 205, font = "name" },
-        { key = "desc", header = "COL_WHO", width = 180 },
-        { key = "kind", header = "COL_KIND", width = 125 },
-        { key = "zone", header = "COL_ZONE", width = 145 },
+        { key = "name", header = "COL_KILLER", width = 265, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 60 },
+        { key = "kind", header = "COL_KIND", width = 145 },
+        { key = "zone", header = "COL_ZONE", width = 185 },
     },
 }
 
@@ -270,14 +279,19 @@ local function LastKillTime(entry)
     return entry.lastKill and entry.lastKill.t or 0
 end
 
+-- A bounty target who is not WANTED has no kills of their own count
+local function Kills(entry)
+    return entry.kills or 0
+end
+
 local SORTS = {
     rank = function(a, b)
         if RankOrder(a) ~= RankOrder(b) then return RankOrder(a) > RankOrder(b) end
-        if a.kills ~= b.kills then return a.kills > b.kills end
+        if Kills(a) ~= Kills(b) then return Kills(a) > Kills(b) end
         return LastKillTime(a) > LastKillTime(b)
     end,
     kills = function(a, b)
-        if a.kills ~= b.kills then return a.kills > b.kills end
+        if Kills(a) ~= Kills(b) then return Kills(a) > Kills(b) end
         return LastKillTime(a) > LastKillTime(b)
     end,
     last = function(a, b)
@@ -293,48 +307,81 @@ function MainWindow.EnemyFaction()
 end
 
 -- The website's WANTED list holds both factions. Entries without a race come from our
--- own reports (Forever given-name-only killers), and those are always enemies.
+-- own reports (Forever given-name-only killers), and those are always enemies. A faction
+-- the entry knows comes first: a Skyborne plays on both sides (2026-12-02: a Horde
+-- Skyborne shown with the Alliance crest to a Horde player)
 function MainWindow.EntryFaction(entry)
-    return ns.Utils.RaceFaction(entry.race) or MainWindow.EnemyFaction()
+    return entry.faction or ns.Utils.RaceFaction(entry.race) or MainWindow.EnemyFaction()
+end
+
+local function WantedRow(entry, now)
+    local kill = entry.lastKill
+    local lastKill = "-"
+    if kill then
+        lastKill = ns.Utils.Ago(math.max(0, now - kill.t)) .. " · " .. (ns.Utils.MapName(kill.mapID) or L.UNKNOWN_ZONE)
+    end
+    return {
+        id = entry.id,
+        atLarge = entry.atLarge or nil,
+        rank = entry.wanted and ns.Wanted.RankName(entry.rank) or L.AT_LARGE,
+        plain = OutlawName(entry),
+        name = Named(OutlawName(entry), entry),
+        kills = entry.wanted and tostring(math.floor(entry.kills)) or ("|cff999999" .. (entry.killCount or 0) .. "|r"),
+        lastKill = lastKill,
+        badges = ns.Wanted.BadgeNames(entry),
+        tooltip = MainWindow.EntryTooltip(entry, now),
+    }
 end
 
 -- Every outlaw WANTED now, sorted; then (author, 2026-09-26) outlaws at large, newest
 -- first, until the list has BOARD_MIN rows. A busy realm fills it with WANTED alone.
-local function WantedRows(sortKey, now, faction)
+-- The players' bounties are on top in the Rank order, the most gold first (author,
+-- 2026-12-03; the least once turned around, the newest poster first for the same gold);
+-- sorted by Kills or Last kill
+-- (HH-174, author 2026-12-03) every row takes its place in that order, so who killed last
+-- is on top with or without a bounty
+local function WantedRows(sortKey, now, faction, ascending)
     local function Ours(entry) return not faction or MainWindow.EntryFaction(entry) == faction end
     local list = {}
     for _, entry in ipairs(ns.Wanted:List()) do
         if Ours(entry) then list[#list + 1] = entry end
     end
-    table.sort(list, SORTS[sortKey] or SORTS.rank)
+    local before = MainWindow.Ordered(SORTS[sortKey] or SORTS.rank, ascending)
+    local mixed = sortKey ~= nil and sortKey ~= "rank"
+    if not mixed then table.sort(list, before) end
     for _, entry in ipairs(ns.Wanted:AtLarge()) do
         if #list >= MainWindow.BOARD_MIN then break end
         if Ours(entry) then list[#list + 1] = entry end
     end
-    local rows = {}
+    local items = {}
     for _, summary in ipairs(ns.Bounties:Board(now)) do
         local entry = ns.Wanted:Get(summary.target)
-        if entry and Ours(entry) then rows[#rows + 1] = MainWindow.BountyRow(entry, summary, now) end
+        if entry and Ours(entry) then
+            items[#items + 1] = { entry = entry, row = MainWindow.BountyRow(entry, summary, now), at = #items + 1,
+                gold = summary.gold }
+        end
     end
     for _, entry in ipairs(list) do
-        local kill = entry.lastKill
-        local lastKill = "-"
-        if kill then
-            lastKill = ns.Utils.Ago(math.max(0, now - kill.t)) .. " · " .. (ns.Utils.MapName(kill.mapID) or L.UNKNOWN_ZONE)
-        end
-        local rank = entry.wanted and ns.Wanted.RankName(entry.rank) or L.AT_LARGE
-        rows[#rows + 1] = {
-            id = entry.id,
-            atLarge = entry.atLarge or nil,
-            rank = rank,
-            plain = OutlawName(entry),
-            name = Named(OutlawName(entry), entry),
-            kills = entry.wanted and tostring(math.floor(entry.kills)) or ("|cff999999" .. (entry.killCount or 0) .. "|r"),
-            lastKill = lastKill,
-            badges = ns.Wanted.BadgeNames(entry),
-            tooltip = MainWindow.EntryTooltip(entry, now),
-        }
+        items[#items + 1] = { entry = entry, row = WantedRow(entry, now), at = #items + 1 }
     end
+    if mixed then
+        table.sort(items, function(a, b)
+            if before(a.entry, b.entry) then return true end
+            if before(b.entry, a.entry) then return false end
+            return a.at < b.at
+        end)
+    else
+        table.sort(items, function(a, b)
+            if (a.gold ~= nil) ~= (b.gold ~= nil) then return a.gold ~= nil end
+            if a.gold and a.gold ~= b.gold then
+                if ascending then return a.gold < b.gold end
+                return a.gold > b.gold
+            end
+            return a.at < b.at
+        end)
+    end
+    local rows = {}
+    for i, item in ipairs(items) do rows[i] = item.row end
     return rows
 end
 
@@ -356,7 +403,7 @@ function MainWindow.BountyRow(entry, summary, now)
         rank = string.format(L.BOUNTY_RANK, Bounties.Gold(summary.gold)),
         plain = OutlawName(entry),
         name = Named(OutlawName(entry), entry),
-        kills = tostring(entry.killCount or 0),
+        kills = entry.killsUnknown and "-" or tostring(entry.killCount or 0),
         lastKill = detail .. " · " .. string.format(L.BOUNTY_LEFT, ns.Wanted.TimeLeft({ wantedUntil = poster["until"] }, now)),
         badges = ns.Wanted.BadgeNames(entry),
         tooltip = tooltip,
@@ -373,24 +420,37 @@ BullyRow.__index = function(row, field)
     if not entry or rawget(row, "filled") then return nil end
     rawset(row, "filled", true)
     rawset(row, "name", Named(rawget(row, "plain"), entry))
-    rawset(row, "desc", ns.DeathReports.Describe(entry))
+    rawset(row, "level", ns.Utils.LevelText(entry.level))
     rawset(row, "coward", tostring(entry.cowardKills or 0))
     rawset(row, "kills", tostring(entry.killCount or 0))
+    rawset(row, "lastBully", entry.lastCowardKill and ns.Utils.Ago(math.max(0, now - entry.lastCowardKill)) or "-")
     rawset(row, "status", entry.wanted and string.format(L.SHAME_WANTED, ns.Wanted.RankName(entry.rank)) or L.TIP_NOT_WANTED)
     rawset(row, "tooltip", MainWindow.EntryTooltip(entry, now))
     return rawget(row, field)
 end
 
+-- HH-174: the Bullies' orders: most bully kills (Wanted.BullyBefore), or the newest bully
+-- kill first, to see who is at it right now
+local BULLY_SORTS = {
+    coward = function(a, b) return ns.Wanted.BullyBefore(a, b) end,
+    last = function(a, b)
+        local ta, tb = a.lastCowardKill or 0, b.lastCowardKill or 0
+        if ta ~= tb then return ta > tb end
+        return ns.Wanted.BullyBefore(a, b)
+    end,
+}
+
 -- faction: "Alliance" | "Horde" or nil for both. HH-160: Bullies within BULLY_WINDOW of their
--- newest bully kill, in Wanted.BullyBefore's order (no shared places)
-local function BullyRows(now, faction)
+-- newest bully kill, in the order of sortKey (BULLY_SORTS, most bully kills by default; no
+-- shared places)
+local function BullyRows(now, faction, sortKey, ascending)
     local list = {}
     for _, entry in pairs(ns.Wanted:All()) do
         if ns.RulesEngine.IsBully(entry, now) and (not faction or MainWindow.EntryFaction(entry) == faction) then
             list[#list + 1] = entry
         end
     end
-    table.sort(list, ns.Wanted.BullyBefore)
+    table.sort(list, MainWindow.Ordered(BULLY_SORTS[sortKey] or BULLY_SORTS.coward, ascending))
     local rows = {}
     for i, entry in ipairs(list) do
         rows[i] = setmetatable({ id = entry.id, plain = OutlawName(entry), entry = entry, now = now }, BullyRow)
@@ -495,7 +555,7 @@ local function MarksRows()
             time = date("%m-%d %H:%M", event.t),
             change = ns.Marks.Change(event),
             reason = ns.Marks.Reason(event),
-            total = tostring(event.total or 0),
+            total = ns.Marks.Points(event.total),
         }
     end
     return rows
@@ -522,7 +582,7 @@ local function DeathRows(now)
                 time = date("%m-%d %H:%M", report.t),
                 plain = plain,
                 name = name,
-                desc = ns.DeathReports.Describe(report.killer),
+                level = ns.Utils.LevelText(report.killer.level),
                 kind = kind,
                 zone = zone,
                 tooltip = tooltip,
@@ -568,6 +628,16 @@ local function MergeSite(list, site, dedupe, onSeen)
 end
 MainWindow.MergeSite = MergeSite
 
+-- The outlaw of a catch or punishment as the lists show them: their WANTED entry, else
+-- what we saw of them, else what the catch says. A faction the entry lacks comes from the
+-- catch (the website knows a Skyborne's side)
+local function CatchOutlaw(record, entry)
+    local who = entry or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
+    local known = record.outlawWho and record.outlawWho.faction
+    if who.faction or not known then return who end
+    return setmetatable({ faction = known }, { __index = who })
+end
+
 local function BustedRows(now)
     local U = ns.Utils
     local list = {}
@@ -580,7 +650,7 @@ local function BustedRows(now)
     local rows = {}
     for _, record in ipairs(list) do
         local entry = ns.Wanted:Get(record.outlaw)
-        local who = entry or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
+        local who = CatchOutlaw(record, entry)
         local plain = (entry and OutlawName(entry))
             or (not record.outlaw:find("^guid:") and U.DisplayName(record.outlaw)) or "?"
         local by = record.killer or record.hunter
@@ -635,8 +705,7 @@ local function GangRows()
             name = Named(plain, { faction = ns.Gangs:MemberFaction(member, gang), race = race, sex = sex,
                 class = ns.Gangs:MemberClass(member) }),
             gangMember = member.key,
-            desc = ns.DeathReports.Describe({ level = ns.Gangs:MemberLevel(member), class = ns.Gangs:MemberClass(member),
-                race = race, sex = sex }),
+            level = ns.Utils.LevelText(ns.Gangs:MemberLevel(member)),
             online = ns.Gangs:IsOnline(member.key) and ("|cff40ff40" .. L.GANG_ONLINE .. "|r") or ("|cff808080" .. L.GANG_OFFLINE .. "|r"),
             role = leads and L.GANG_ROLE_LEADER or L.GANG_ROLE_MEMBER,
             joined = member.joinedAt and date("%m-%d %H:%M", member.joinedAt) or (gang.pending and L.GANG_ROLE_PENDING or ""),
@@ -659,7 +728,7 @@ local function PunishedRows(now)
     local rows = {}
     for _, record in ipairs(list) do
         local entry = ns.Wanted:Get(record.outlaw)
-        local who = entry or ns.EnemyCache:ByKey(record.outlaw) or record.outlawWho or {}
+        local who = CatchOutlaw(record, entry)
         local plain = (entry and OutlawName(entry))
             or (not record.outlaw:find("^guid:") and U.DisplayName(record.outlaw)) or "?"
         local by = record.killer or record.by
@@ -870,7 +939,7 @@ function MainWindow.MatchRows(t, roundNumber, now)
     return rows
 end
 
--- tab: one of TABS; sortKey (WANTED): "rank" | "kills" | "last"; faction (WANTED, Bullies,
+-- tab: one of TABS; sortKey: WANTED "rank" | "kills" | "last", Bullies "coward" | "last"; faction (WANTED, Bullies,
 -- Deadbeats, High Noon): "Alliance" | "Horde", nil for both (not High Noon)
 -- Rows keep their place (the Duels # column) and are only left out, so a search by
 -- part of a name, any case, finds players far down the list too
@@ -884,7 +953,15 @@ local function Matching(rows, search)
     return found
 end
 
-function MainWindow.Rows(tab, sortKey, now, faction, search)
+-- HH-174: a list's order as chosen: before(a, b) as it is (most or newest first), or turned
+-- around when ascending
+function MainWindow.Ordered(before, ascending)
+    if not ascending then return before end
+    return function(a, b) return before(b, a) end
+end
+
+-- ascending (WANTED, Bullies): the sortKey order turned around
+function MainWindow.Rows(tab, sortKey, now, faction, search, ascending)
     now = now or ns.Utils.ServerTime()
     local rows
     if tab == "ongoing" or tab == "upcoming" or tab == "finished" then
@@ -894,7 +971,7 @@ function MainWindow.Rows(tab, sortKey, now, faction, search)
     elseif tab == "marks" then
         rows = MarksRows()
     elseif tab == "bullies" then
-        rows = BullyRows(now, faction)
+        rows = BullyRows(now, faction, sortKey, ascending)
     elseif tab == "deadbeats" then
         rows = DeadbeatRows(now, faction)
     elseif tab == "deaths" then
@@ -908,7 +985,7 @@ function MainWindow.Rows(tab, sortKey, now, faction, search)
     elseif tab == "gang" then
         rows = GangRows()
     else
-        rows = WantedRows(sortKey, now, faction)
+        rows = WantedRows(sortKey, now, faction, ascending)
     end
     if MainWindow.SEARCH_TABS[tab] and tab ~= "duels" then rows = Matching(rows, search) end
     return rows
@@ -923,7 +1000,7 @@ local frame
 -- searches: tab -> the text in its search box
 -- event: the open event's id (Events), round: the round shown in it (nil: the one played)
 -- lastView: section -> the view last shown there
-local current = { tab = "wanted", sort = "rank", duelFaction = MainWindow.ALL, boardFaction = MainWindow.ALL, searches = {},
+local current = { tab = "wanted", duelFaction = MainWindow.ALL, boardFaction = MainWindow.ALL, searches = {},
     event = nil, round = nil, lastView = {} }
 
 function MainWindow.SectionOf(view)
@@ -1285,6 +1362,7 @@ local function LayoutHeaders(columns, extra)
     for _, header in ipairs(frame.headers) do header:Hide() end
     local top = ListTop(extra)
     local x = 16
+    local sortKey, ascending = MainWindow:Sort(current.tab)
     for c, column in ipairs(columns) do
         local header = frame.headers[c]
         if not header then
@@ -1296,6 +1374,15 @@ local function LayoutHeaders(columns, extra)
             header:SetScript("OnClick", function(self)
                 if self.sort then MainWindow:SetSort(self.sort) end
             end)
+            header:SetScript("OnEnter", function(self)
+                if not (self.sort and GameTooltip) then return end
+                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                GameTooltip:SetText(L.TIP_SORT, 1, 1, 1)
+                GameTooltip:Show()
+            end)
+            header:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            header.arrow = header:CreateTexture(nil, "OVERLAY")
+            header.arrow:SetSize(12, 12)
             frame.headers[c] = header
         end
         header:ClearAllPoints()
@@ -1305,8 +1392,14 @@ local function LayoutHeaders(columns, extra)
         header.sort = column.sort
         header.text:SetText(L[column.header])
         -- The sorted column in the light text colour, the others gold
-        local color = (column.sort and column.sort == current.sort) and Theme.COLORS.foreground or Theme.COLORS.gold
+        local sorted = column.sort ~= nil and column.sort == sortKey
+        local color = sorted and Theme.COLORS.foreground or Theme.COLORS.gold
         header.text:SetTextColor(color[1], color[2], color[3])
+        header.arrow:ClearAllPoints()
+        header.arrow:SetPoint("LEFT", header.text, "LEFT", math.min(header.text:GetStringWidth() or 0, column.width - 18) + 2, 0)
+        header.arrow:SetTexture((sorted and ascending) and MainWindow.SORT_ARROW_UP or MainWindow.SORT_ARROW)
+        header.arrow:SetAlpha(sorted and 1 or MainWindow.SORT_ARROW_DIM)
+        if column.sort then header.arrow:Show() else header.arrow:Hide() end
         header:Show()
         x = x + column.width
     end
@@ -1350,13 +1443,14 @@ function MainWindow:Refresh()
         current.round = current.round and math.max(1, math.min(current.round, count)) or nil
         rows = self.MatchRows(event, self:EventRound(event))
     else
-        rows = self.Rows(current.tab, current.sort, nil, self:ListFaction(), search)
+        local sortKey, ascending = self:Sort(current.tab)
+        rows = self.Rows(current.tab, sortKey, nil, self:ListFaction(), search, ascending)
     end
     painted.rows, painted.columns = rows, columns
     frame.content:SetHeight(math.max(1, #rows) * self.ROW_HEIGHT)
     self:PaintVisible()
     if current.tab == "marks" then
-        frame.count:SetText(string.format(L.MARKS_STATUS, ns.Marks.RankNameByIndex(ns.Marks:RankIndex()), ns.Marks:Total()))
+        frame.count:SetText(string.format(L.MARKS_STATUS, ns.Marks.RankNameByIndex(ns.Marks:RankIndex()), ns.Marks.Points(ns.Marks:Total())))
     else
         local count = string.format(L.WINDOW_COUNT, #rows)
         local siteAt = (current.tab == "wanted" or current.tab == "duels") and ns.SiteData:GeneratedAt()
@@ -1789,8 +1883,31 @@ function MainWindow:Search()
     return self.SEARCH_TABS[current.tab] and current.searches[current.tab] or nil
 end
 
+-- HH-174: a tab's order and whether it is turned around (ascending), saved per tab
+-- (settings.listSorts, listSortsUp) so they stay after a /reload; the tab's first order,
+-- most first, until one is chosen; nil for a tab without orders
+function MainWindow:Sort(tab)
+    local sorts = self.SORTS_BY_TAB[tab]
+    if not sorts then return nil, false end
+    local settings = ns.db and ns.db.settings or {}
+    local saved = settings.listSorts and settings.listSorts[tab]
+    for _, key in ipairs(sorts) do
+        if key == saved then return saved, (settings.listSortsUp and settings.listSortsUp[tab]) == true end
+    end
+    return sorts[1], false
+end
+
+-- A header's order: the one shown turns around, another starts most (or newest) first
 function MainWindow:SetSort(sortKey)
-    current.sort = sortKey
+    local tab = current.tab
+    local known = false
+    for _, key in ipairs(self.SORTS_BY_TAB[tab] or {}) do
+        if key == sortKey then known = true end
+    end
+    if not known then return end
+    local shown, ascending = self:Sort(tab)
+    ns.Database:SetSetting("listSorts." .. tab, sortKey)
+    ns.Database:SetSetting("listSortsUp." .. tab, shown == sortKey and not ascending)
     self:Refresh()
 end
 
@@ -1838,7 +1955,8 @@ function MainWindow:SwitchFaction()
 end
 
 function MainWindow:Current()
-    return current.tab, current.sort
+    local sortKey, ascending = self:Sort(current.tab)
+    return current.tab, sortKey, ascending
 end
 
 -- A row opens the outlaw's poster (HH-061), or the event (Events)

@@ -97,6 +97,26 @@ return function(T, H)
         T.eq(ns.Database:GetSetting("gangChatColor"), "ff9f40", "a player's own orange stays")
     end)
 
+    T.case("HH-175: saved posse joins and declines are worth 0.1 once, and each character's total moves by that", function()
+        local first = H.Boot({ client = "era" })
+        local home, me = first.Database:HomeKey(), first.Utils.UnitKey("player")
+        local alt = "Altie-" .. (me:match("%-(.+)$") or "Firemaw")
+        local meId, altId = first.Utils.CompactName(me), first.Utils.CompactName(alt)
+        local function Event(reason, delta, hunter) return { t = 1, reason = reason, delta = delta, hunter = hunter, outlaw = "X" } end
+        local ns = H.Boot({ client = "era", savedDB = { schemaVersion = 6, homes = { [home] = { marks = {
+            total = 13, owner = meId, totals = { [altId] = 5 },
+            events = { Event("join", 1, me), Event("join", 1, me), Event("decline", -1, me), Event("catch", 12, me),
+                Event("join", 1, alt) },
+        } } } } })
+        T.eq(ns.Marks:Total(), 12.1, "ours: 13 - 0.9 - 0.9 + 0.9")
+        T.eq(ns.db.marks.totals[altId], 4.1, "the other character's: 5 - 0.9")
+        T.eq(ns.db.marks.events[1].delta, 0.1, "a join is 0.1")
+        T.eq(ns.db.marks.events[3].delta, -0.1, "a decline -0.1")
+        T.eq(ns.db.marks.events[4].delta, 12, "a catch as it was")
+        ns = H.Boot({ client = "era", savedDB = _G.HeadHunter_DB })
+        T.eq(ns.Marks:Total(), 12.1, "once")
+    end)
+
     T.case("PvP alerts reach the whole continent from a Warzone and map marks from a Battle by default", function()
         local ns = H.Boot({ client = "era", savedDB = { schemaVersion = 6, settings = { alerts = { range = "adjacent" } } } })
         T.eq(ns.Database:GetSetting("alerts.hotspotContinent"), "warzone", "alerts")

@@ -47,6 +47,34 @@ return function(T, H)
         return data
     end
 
+    T.case("a Skyborne outlaw's crest is the side the website knows, not the enemy's", function()
+        local data = EraData()
+        data.worlds["era|eu|Firemaw"].wanted = { Outlaw("Skyhide", { race = "skyborne", faction = "alliance" }) }
+        data.worlds["era|eu|Firemaw"].busted = {
+            { name = "Skyroam", realm = "Firemaw", class = "druid", race = "skyborne", faction = "alliance",
+                caught_at = H.serverTime - 300, glasses = 0 },
+        }
+        local ns = H.Boot({ client = "era", siteData = data })
+        for i = 1, 5 do
+            local t = H.serverTime - 3600 + i * 30
+            ns.Reports:Add({ id = "Victim" .. i .. "-Firemaw:" .. t, t = t, victim = { key = "Victim" .. i .. "-Firemaw", level = 58 },
+                killer = { key = "Skyroam-Firemaw", name = "Skyroam-Firemaw", level = 60, class = "DRUID", race = "Skyborne" },
+                assists = {}, mapID = 1436, x = 0.5, y = 0.5, confidence = "exact" }, "peer", "Victim" .. i .. "-Firemaw")
+        end
+        Settle()
+        local M = ns.MainWindow
+        T.eq(M.EnemyFaction(), "Horde", "we play Alliance")
+        T.eq(M.EntryFaction(ns.Wanted:ByKey("Skyhide-Firemaw")), "Alliance", "the website's side")
+        T.eq(M.EntryFaction(ns.Wanted:ByKey("Skyroam-Firemaw")), "Horde", "no side known: the enemy's")
+        local skyroam
+        for _, row in ipairs(M.Rows("busted")) do
+            if row.plain == "Skyroam" then skyroam = row end
+        end
+        T.ok(skyroam ~= nil, "caught")
+        T.ok(skyroam.name:find("UI-PVP-Alliance", 1, true) ~= nil, "the catch's side: " .. skyroam.name)
+        T.noErrors()
+    end)
+
     T.case("the website's catches join the Busted list, with their glasses, once each", function()
         local data = EraData()
         data.worlds["era|eu|Firemaw"].busted = {
@@ -471,6 +499,43 @@ return function(T, H)
         T.eq(ns.db.marks.events[1].rank, "mostwanted", "rank token")
 
         T.eq(ns.SiteData:Restore(), 0, "a second restore adds nothing")
+        T.noErrors()
+    end)
+
+    T.case("a Bully or Deadbeat's +3 from the website reads as one, and is the same as our own", function()
+        local t = H.serverTime - 3000
+        local data = EraData({ characters = { { world = "era|eu|Firemaw", name = "Vati", bounty = { total = 6, events = {
+            { t = t, type = "punish", bounty = 3, total_after = 3, outlaw_name = "Brute" },
+            { t = t + 60, type = "punish", bounty = 3, total_after = 6, outlaw_name = "Miser" },
+        } } } } })
+        local ns = H.Boot({ client = "era", siteData = data })
+        Settle()
+        T.eq(#ns.db.marks.events, 2, "both restored")
+        T.eq(ns.Marks.Reason(ns.db.marks.events[1]), "brought down the Bully or Deadbeat Brute", "words, not the key")
+        ns.db.marks.events = { { t = t, delta = 3, reason = "bully", outlaw = "Brute", hunter = "Vati-Firemaw" } }
+        ns.SiteData:Restore()
+        T.eq(#ns.db.marks.events, 2, "our own bully kill is the website's punish: only Miser's added")
+        T.eq(ns.db.marks.events[1].reason, "bully", "ours kept, it knows the kind")
+        T.noErrors()
+    end)
+
+    T.case("HH-175: a website total from before our recount is not taken, a newer one is; old double punish lines go", function()
+        local first = H.Boot({ client = "era" })
+        local home, me = first.Database:HomeKey(), first.Utils.UnitKey("player")
+        local t = H.serverTime - 5000
+        local saved = { schemaVersion = 6, homes = { [home] = { marks = { total = 13, owner = first.Utils.CompactName(me), events = {
+            { t = t, reason = "join", delta = 1, hunter = me, outlaw = "X" },
+            { t = t + 60, reason = "bully", delta = 3, hunter = me, outlaw = "Brute" },
+            { t = t + 60, reason = "punish", delta = 3, hunter = me, outlaw = "Brute", origin = "website" },
+        } } } } }
+        local data = EraData({ characters = { { world = "era|eu|Firemaw", name = "Vati", bounty = { total = 13, events = {} } } } })
+        local ns = H.Boot({ client = "era", siteData = data, savedDB = saved })
+        Settle()
+        T.eq(ns.Marks:Total(), 12.1, "the download from before the recount still counts the join at +1: not taken")
+        T.eq(#ns.db.marks.events, 2, "the old punish line next to our bully line is gone")
+        data.generated_at = H.serverTime + 60
+        ns.SiteData:Restore()
+        T.eq(ns.Marks:Total(), 13, "a download made after it is the website's word")
         T.noErrors()
     end)
 

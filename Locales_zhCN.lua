@@ -38,8 +38,9 @@ local CN = {
     COL_KILLS = "击杀",
     COL_LAST_KILL = "最近击杀",
     COL_BADGES = "徽章",
-    COL_WHO = "等级、种族、职业",
     COL_COWARD_KILLS = "欺凌击杀",
+    COL_LAST_BULLY_KILL = "最近欺凌",
+    TIP_SORT = "点击排序，再次点击反向",
     COL_STATUS = "状态",
     COL_WHEN = "时间",
     COL_KILLER = "击杀者",
@@ -333,13 +334,14 @@ local CN = {
     DUEL_TOOLTIP = "|cffffd100决斗：|r %s",
 
     -- My bounty tab (Rules/Marks.lua text)
-    MARKS_STATUS = "猎头等级：|cffffd100%s|r · 赏金 %d",
+    MARKS_STATUS = "猎头等级：|cffffd100%s|r · 赏金 %s",
     MARKS_REASON_JOIN = "加入了追捕 %s 的队伍",
     MARKS_REASON_CATCH = "击倒了 %s",
     MARKS_REASON_DECLINE = "拒绝了追捕 %s",
     MARKS_REASON_SKIP = "无赏金：%s 比你低 10 级以上（追杀低级也是偷袭）",
     MARKS_REASON_BULLY = "击倒了欺凌者 %s",
     MARKS_REASON_DEADBEAT = "击倒了老赖 %s",
+    MARKS_REASON_PUNISH = "击倒了欺凌者或老赖 %s",
     MARKS_REASON_CLAIM = "击倒了 %s（玩家悬赏）",
 
     -- Time and places in the lists
@@ -713,9 +715,9 @@ local CN = {
     HELP_TOOLTIP = "|cffffff00/hh tooltip [on|off]|r：敌人玩家鼠标提示上的通缉行",
     POSTER_KILL = "%s · %s · %s · %s",
     HELP_OPTIONS = "|cffffff00/hh options|r：打开 HeadHunter 选项页",
-    MARKS_LINE = "%s|r 赏金：%s（总计 %d）",
+    MARKS_LINE = "%s|r 赏金：%s（总计 %s）",
     MARKS_RANK_UP = "|cffffd100你现在是 %s 了！|r",
-    MARKS_NEXT = "再得 %d 即可成为 %s",
+    MARKS_NEXT = "再得 %s 即可成为 %s",
     HELP_MARKS = "|cffffff00/hh bounty|r：你的猎头等级与最近赏金",
     ACTIVITY_NOT_YOUR_LEVEL = "|cffaaaaaa不在你的等级段：不弹窗|r",
     DEBUG_LEVELS_OFF = "测试模式：等级窗口已关闭（所有等级都会弹通缉窗）。/hh debug levels on 恢复。",

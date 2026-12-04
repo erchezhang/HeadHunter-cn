@@ -407,12 +407,13 @@ function SiteData.Poster(b)
 end
 
 -- A bounty's target we may never have seen: a plain entry, not WANTED; class and race
--- as the addon keeps them (also for Sync/SharedSite.lua, HH-158)
-function SiteData.BountyTargetEntry(key, class, race, sex)
+-- as the addon keeps them (also for Sync/SharedSite.lua, HH-158). killCount: the kills the
+-- website knows (HH-176), else killsUnknown, so the WANTED tab shows "-", not a made-up 0
+function SiteData.BountyTargetEntry(key, class, race, sex, killCount, level)
     return {
-        id = key, key = key, name = key, class = class, race = race, sex = sex,
-        wanted = false, kills = 0, timesWanted = 0, timesCaught = 0, killCount = 0, cowardKills = 0,
-        badges = {}, source = SiteData.ORIGIN,
+        id = key, key = key, name = key, class = class, race = race, sex = sex, level = level,
+        wanted = false, kills = 0, timesWanted = 0, timesCaught = 0, killCount = killCount or 0,
+        killsUnknown = killCount == nil or nil, cowardKills = 0, badges = {}, source = SiteData.ORIGIN,
     }
 end
 
@@ -420,7 +421,8 @@ end
 function SiteData.BountyTarget(person)
     local key = SiteData.Key(person)
     if not key then return nil end
-    return SiteData.BountyTargetEntry(key, SiteData.Class(person.class), SiteData.Race(person.race), Number(person.sex))
+    return SiteData.BountyTargetEntry(key, SiteData.Class(person.class), SiteData.Race(person.race), Number(person.sex),
+        Number(person.kill_count), Number(person.level))
 end
 
 -- The website's running players' bounties: poster id -> poster
@@ -767,12 +769,37 @@ local function RestoreDeaths(list, me)
     return added
 end
 
-local function RestoreMarks(bounty, me)
+-- The website keeps a Bully's and a Deadbeat's +3 as one kind, "punish" (HunterEventType::Punish,
+-- the sync app sends both so): it is the same event as our own "bully" or "deadbeat" at that time
+function SiteData.MarksKind(reason)
+    if reason == "bully" or reason == "deadbeat" then return "punish" end
+    return reason
+end
+
+-- A website "punish" line an older version restored next to our own bully or deadbeat line
+-- of the same time goes: ours knows the kind
+local function DropDoublePunish(store)
+    local own = {}
+    for _, event in ipairs(store.events) do
+        if event.reason == "bully" or event.reason == "deadbeat" then own[(event.t or 0) .. "|" .. (event.hunter or "")] = true end
+    end
+    local kept = {}
+    for _, event in ipairs(store.events) do
+        if not (event.reason == "punish" and own[(event.t or 0) .. "|" .. (event.hunter or "")]) then kept[#kept + 1] = event end
+    end
+    if #kept < #store.events then store.events = kept end
+end
+
+-- The website's total counts only from a download made after HH-175 counted our saved joins
+-- again (store.recountedAt): an older one still has each join at +1, and SetTotalOf takes
+-- any total above ours
+local function RestoreMarks(bounty, me, generatedAt)
     ns.Marks:Total() -- the character we play owns marks.total
     local store = ns.db.marks
+    DropDoublePunish(store)
     local seen, added = {}, 0
     for _, event in ipairs(store.events) do
-        seen[table.concat({ event.t or 0, event.reason or "", event.hunter or "" }, "|")] = true
+        seen[table.concat({ event.t or 0, SiteData.MarksKind(event.reason) or "", event.hunter or "" }, "|")] = true
     end
     for _, e in ipairs(type(bounty.events) == "table" and bounty.events or {}) do
         local event = type(e) == "table" and SiteData.MarksEvent(e, me)
@@ -788,7 +815,8 @@ local function RestoreMarks(bounty, me)
         ns.Marks.Trim(store)
     end
     -- Each character keeps its own total
-    if Number(bounty.total) and ns.Marks:SetTotalOf(me, bounty.total) then added = added + 1 end
+    local fresh = (generatedAt or 0) >= (store.recountedAt or 0)
+    if fresh and Number(bounty.total) and ns.Marks:SetTotalOf(me, bounty.total) then added = added + 1 end
     return added
 end
 
@@ -814,7 +842,7 @@ function SiteData:Restore()
                 end
             end
             if type(c.bounty) == "table" then
-                added = added + RestoreMarks(c.bounty, me)
+                added = added + RestoreMarks(c.bounty, me, Number(data.generated_at))
             end
         end
     end

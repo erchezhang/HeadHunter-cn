@@ -2,12 +2,13 @@
 -- Players see them as "bounty" (author, 2026-09-24): the My bounty tab, /hh bounty
 -- (/hh marks still works); the code and the saved data keep the name marks.
 --
---   +1   joining a posse: once per outlaw per WANTED run (author, 2026-09-28; a
---        login on Forever and a new posse every 30 min used to pay again)
+--   +0.1 joining a posse: once per outlaw per WANTED run (author, 2026-09-28; a
+--        login on Forever and a new posse every 30 min used to pay again; +1 before
+--        HH-175, author 2026-12-03)
 --   +N   a catch we saw: we or our group killed a WANTED outlaw (Sync/Justice.lua);
 --        N by the outlaw's rank: Ganker 3, Outlaw 5, Desperado 8, Most Wanted 12,
 --        Dead or Alive 20 (author, 2026-09-23). Once per outlaw per minute.
---   -1   Decline while eligible: at most once per 10 min; never in combat, in an
+--   -0.1 Decline while eligible (-1 before HH-175): at most once per 10 min; never in combat, in an
 --        instance, AFK or outside the level window (HH-047). Letting the popup time
 --        out costs nothing.
 --   +5   a catch of a player's bounty target we saw (HH-118, Sync/Bounties.lua)
@@ -16,6 +17,7 @@
 --        for as long as they are listed
 --   none when the outlaw is 10+ levels below us: hunting down is ganking too.
 -- Ranks: Tracker 0, Bounty Hunter 10, Manhunter 25, Headhunter 50, Reaper 100.
+-- Points have one decimal (HH-175, Marks.Round), as the website's (WEB-141).
 --
 -- Kept in ns.db.marks = { total, owner, totals, events = newest last }, per character
 -- (see Own below). Our rank travels with posse joins (Alerts/Posse.lua), so /hh posse
@@ -38,10 +40,10 @@ Marks.RANKS = {
     { min = 100, id = "reaper" },
 }
 Marks.CATCH = { ganker = 3, outlaw = 5, desperado = 8, mostwanted = 12, deadoralive = 20 }
-Marks.JOIN = 1
+Marks.JOIN = 0.1
 Marks.BULLY = 3
 Marks.BULLY_COOLDOWN = 3600  -- per bully or Deadbeat
-Marks.DECLINE = -1
+Marks.DECLINE = -0.1
 Marks.LEVEL_GAP = 10           -- no marks for hunting 10+ levels down
 Marks.JOIN_COOLDOWN = 1800     -- per outlaw (a posse lasts 30 min)
 Marks.CATCH_COOLDOWN = 60      -- per outlaw
@@ -49,6 +51,18 @@ Marks.DECLINE_COOLDOWN = 600   -- any outlaw
 Marks.MAX_EVENTS = 200
 
 local lastJoin, lastCatch, lastBully = {}, {}, {}   -- outlaw id -> GetTime()
+
+-- HH-175: points to one decimal, so ten joins make exactly 1
+function Marks.Round(points)
+    return math.floor((points or 0) * 10 + 0.5) / 10
+end
+
+-- "57", "57.3", "-0.1": whole points without a decimal
+function Marks.Points(points)
+    points = Marks.Round(points)
+    if points == math.floor(points) then return string.format("%d", points) end
+    return string.format("%.1f", points)
+end
 local lastDecline
 
 -- Each character has its own bounty (author, 2026-09-30). The saved data is shared by
@@ -163,7 +177,7 @@ function Marks:Add(delta, reason, outlaw, rank)
     local store = Store()
     if not store then return nil end
     local before = self:RankIndex()
-    store.total = math.max(0, (store.total or 0) + delta)
+    store.total = Marks.Round(math.max(0, (store.total or 0) + delta))
     -- hunter: whose event it is, as the realm's characters share one list (the sync app splits them)
     local event = { t = ns.Utils.ServerTime(), delta = delta, reason = reason, outlaw = outlaw, rank = rank,
         total = store.total, hunter = ns.Utils.UnitKey("player") }
@@ -191,16 +205,16 @@ end
 
 -- "+5 mark(s): brought down Outlaw Burner (57 marks)"
 function Marks.Change(event)
-    if event.delta > 0 then return "|cff40ff40+" .. event.delta .. "|r" end
-    if event.delta < 0 then return "|cffff4040" .. event.delta .. "|r" end
+    if event.delta > 0 then return "|cff40ff40+" .. Marks.Points(event.delta) .. "|r" end
+    if event.delta < 0 then return "|cffff4040" .. Marks.Points(event.delta) .. "|r" end
     return "0"
 end
 
 function Marks.Describe(event)
     local text = Marks.Reason(event)
     if event.delta == 0 then return text end
-    local sign = event.delta > 0 and ("|cff40ff40+" .. event.delta) or ("|cffff4040" .. event.delta)
-    return string.format(L.MARKS_LINE, sign, text, event.total or 0)
+    local sign = event.delta > 0 and ("|cff40ff40+" .. Marks.Points(event.delta)) or ("|cffff4040" .. Marks.Points(event.delta))
+    return string.format(L.MARKS_LINE, sign, text, Marks.Points(event.total))
 end
 
 local function OutlawName(entry)
@@ -293,9 +307,9 @@ end, OWNER)
 
 -- /hh bounty (players see "bounty"; /hh marks stays as an unlisted alias)
 local function ShowBounty()
-    ns:Print(string.format(L.MARKS_STATUS, Marks.RankNameByIndex(Marks:RankIndex()), Marks:Total()))
+    ns:Print(string.format(L.MARKS_STATUS, Marks.RankNameByIndex(Marks:RankIndex()), Marks.Points(Marks:Total())))
     local nextName, needed = Marks:Next()
-    if nextName then ns:Print(string.format(L.MARKS_NEXT, needed, nextName)) end
+    if nextName then ns:Print(string.format(L.MARKS_NEXT, Marks.Points(needed), nextName)) end
     for i, event in ipairs(Marks:Events()) do
         if i > 5 then break end
         print("  " .. date("%m-%d %H:%M", event.t) .. "  " .. Marks.Describe(event))

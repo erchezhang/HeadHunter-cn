@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Real kills on gold bounty rows.** A player with a gold bounty who is not WANTED showed 0 kills on the WANTED tab. The row now shows the kills and level the website knows, or "-" when it does not know them.
+
+- **A posse join is worth 0.1 bounty.** Joining a posse now adds 0.1 to your bounty instead of 1, and declining one takes 0.1 instead of 1. Catches, bounty kills and punished Bullies are worth what they were. Your saved joins and declines count at the new worth too, the same as on the website, so your total and rank may drop a little.
+
+- **Sort by the newest kill.** On WANTED, click a column header to sort by it (Last kill puts who is killing right now on top), and click it again to turn the order around. Every header that sorts has an arrow, bright on the column the list is sorted by, pointing down or up. Bullies has a new Last bully kill column, and it and Bully kills sort the same way. Each tab remembers its order. Bullies, My deaths and Gang now show just the level: the race and class are the icons next to the name.
+
+- **No more "HeadHunter tried to call a protected function" when opening the map in a fight.** The PvP and DUELS marks on the map changed how they take clicks while you were in combat, which the game blocks. Now they wait until the fight ends.
+
+- **The right crest for Skyborne.** Skyborne play on both sides, so a Skyborne outlaw could show the crest of the faction you fight against instead of their own, and sit in the wrong faction's WANTED list. The side the website knows now comes first, also on Busted and Punished.
+
 - **No more catches of your own faction.** On WoW Forever, a WANTED player of your own faction who died near you, while you earned honor for another kill, could count as your catch and show on Busted. Only the other faction's players count now.
 
 - **No fight alerts about your own group.** A fight a group member was in could still pop up as "Fight nearby" (naming them under Fighting) a minute after their last fight message, while someone else fought on there. Now it stays quiet as long as they are named in that fight, and also for group members without HeadHunter that other HeadHunters see fighting with them.

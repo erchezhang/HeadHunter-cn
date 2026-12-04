@@ -443,6 +443,58 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("HH-174: WANTED keeps the bounties on top by rank; by last kill or kills every row takes its place", function()
+        local function Outlaw(name, kills, ago)
+            return { name = name, realm = "Firemaw", faction = "horde", class = "rogue", race = "orc", level = 60,
+                rank = "outlaw", kills = kills, wanted_since = H.serverTime - 86400, wanted_until = H.serverTime + 86400,
+                last_kill_at = H.serverTime - ago, last_map_id = 1436, times_wanted = 1, times_caught = 0, kill_count = kills }
+        end
+        local data = { format_version = 1, generated_at = H.serverTime - 600, characters = {}, worlds = {
+            ["era|eu|Firemaw"] = { generated_at = H.serverTime - 600, duels = { alliance = {}, horde = {} },
+                wanted = { Outlaw("Gravelgrin", 12, 7200), Outlaw("Fresh", 10, 60) },
+                bounties = {
+                    { t = H.serverTime - 3600, owner = { name = "Tallon", realm = "Firemaw", faction = "alliance" },
+                        target = { name = "Gravelgrin", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc" },
+                        reason = 1, gold = 20000, ["until"] = H.serverTime + 86400 },
+                    { t = H.serverTime - 600, owner = { name = "Rowena", realm = "Firemaw", faction = "alliance" },
+                        target = { name = "Fresh", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc" },
+                        reason = 1, gold = 10000, ["until"] = H.serverTime + 86400 },
+                } },
+        } }
+        local ns = H.Boot({ client = "era", siteData = data })
+        Settle()
+        local function Order(sortKey, ascending)
+            local ids = {}
+            for i, row in ipairs(ns.MainWindow.Rows("wanted", sortKey, nil, "Horde", nil, ascending)) do
+                ids[i] = row.plain .. ((row.rank:find("2g", 1, true) or row.rank:find("1g", 1, true)) and "$" or "")
+            end
+            return table.concat(ids, ",")
+        end
+        T.eq(Order("rank"), "Gravelgrin$,Fresh$,Gravelgrin,Fresh", "by rank: the bounties on top, the most gold first, though the newer is Fresh's")
+        T.eq(Order("rank", true), "Fresh$,Gravelgrin$,Fresh,Gravelgrin", "turned around: the least gold first, then the WANTED turned around")
+        T.eq(Order("last"), "Fresh$,Fresh,Gravelgrin$,Gravelgrin", "by last kill: the newest killer on top, the bounties in their place")
+        T.eq(Order("last", true), "Gravelgrin$,Gravelgrin,Fresh$,Fresh", "turned around: the oldest first")
+        T.eq(Order("kills", true), "Fresh$,Fresh,Gravelgrin$,Gravelgrin", "by kills, fewest first")
+        T.noErrors()
+    end)
+
+    T.case("HH-176: a bounty target we never saw shows the kills and level the website knows", function()
+        local data = { format_version = 1, generated_at = H.serverTime - 600, characters = {}, worlds = {
+            ["era|eu|Firemaw"] = { generated_at = H.serverTime - 600, wanted = {}, duels = { alliance = {}, horde = {} },
+                bounties = { { t = H.serverTime - 3600, owner = { name = "Tallon", realm = "Firemaw", faction = "alliance" },
+                    target = { name = "Gravelgrin", realm = "Firemaw", faction = "horde", class = "rogue", race = "orc",
+                        level = 42, kill_count = 7 },
+                    reason = 1, gold = 20000, ["until"] = H.serverTime + 86400 } } },
+        } }
+        local ns = H.Boot({ client = "era", siteData = data })
+        Settle()
+        local row = ns.MainWindow.Rows("wanted", "rank", nil, "Horde")[1]
+        T.eq(row.id, "Gravelgrin-Firemaw", "the bounty row")
+        T.eq(row.kills, "7", "the website's kills")
+        T.eq(ns.Wanted:Get("Gravelgrin-Firemaw").level, 42, "and level")
+        T.noErrors()
+    end)
+
     T.case("the website's bounties we never heard in game: shown, claimable, never passed on", function()
         local function Bounty(owner, gold, t, untilT)
             return { t = t, owner = { name = owner, realm = "Firemaw", faction = "alliance" },
@@ -463,6 +515,7 @@ return function(T, H)
         T.eq(summary.gold, 20000, "its gold")
         local rows = ns.MainWindow.Rows("wanted", "rank", nil, "Horde")
         T.eq(rows[1].id, "Gravelgrin-Firemaw", "on top of the WANTED tab, though we never saw them")
+        T.eq(rows[1].kills, "-", "HH-176: an older website sends no kills: unknown, not 0")
         T.ok(rows[1].rank:find("2g", 1, true) ~= nil, "with the reward")
         T.ok(ns.Poster.Content("Gravelgrin-Firemaw").bounty:find("2g", 1, true) ~= nil, "and on the poster")
         T.eq(#ns.Bounties:Records(0), 0, "not passed on at catch-up")
