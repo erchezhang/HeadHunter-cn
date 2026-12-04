@@ -53,6 +53,8 @@ Transport.CHANNEL_SUFFIX = { pvp = "", pve = "PvE", roleplay = "RP", rppvp = "RP
 -- player of another ruleset joins it too, only to listen there: the other-world filter
 -- applies, and we send on our own channel only. Remove once most players have updated.
 Transport.LISTEN_TO_LEGACY_CHANNEL = true
+Transport.LEGACY_CHECK = 5
+Transport.LEGACY_TRIES = 3
 -- HH-177: the game rules may not answer right after login: asked again RULESET_RETRY
 -- seconds apart, at most RULESET_TRIES times, then the channel follows them
 Transport.RULESET_RETRY = 5
@@ -172,11 +174,21 @@ function Transport:LegacyChannel()
     return self.CHANNEL_BASE
 end
 
-function Transport:JoinLegacy()
+-- Looked at again LEGACY_CHECK seconds later, LEGACY_TRIES times: a leave just asked (our
+-- channels joined again at the end, Misplaced) still shows it joined right after, so the
+-- join was skipped and the plain channel stayed left (seen in game 2026-12-04)
+function Transport:JoinLegacy(try)
+    try = try or 1
     local legacy = self:LegacyChannel()
-    if not legacy or (tonumber((ns.Utils.SafeCall(GetChannelName, legacy))) or 0) > 0 then return end
-    local join = securecall or function(fn, ...) return fn(...) end
-    pcall(join, JoinChannelByName, legacy, nil, 0, 0)
+    if not legacy then return end
+    if (tonumber((ns.Utils.SafeCall(GetChannelName, legacy))) or 0) <= 0 then
+        local join = securecall or function(fn, ...) return fn(...) end
+        pcall(join, JoinChannelByName, legacy, nil, 0, 0)
+        if try > 1 then ns.Log:Add("info", "Joined the plain sync channel again: " .. legacy) end
+    end
+    if try < self.LEGACY_TRIES then
+        C_Timer.After(self.LEGACY_CHECK, function() self:JoinLegacy(try + 1) end)
+    end
 end
 
 -- HH-177: the new channels of other rulesets (another character's); the plain ones stay

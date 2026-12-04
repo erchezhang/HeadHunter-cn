@@ -556,4 +556,27 @@ return function(T, H)
         NoRules()
         T.noErrors()
     end)
+
+    T.case("the plain channel left while it still showed joined is joined again a few seconds later", function()
+        local ns = Boot({}, false, true, true)
+        Settle()
+        T.ok(H.channels["HeadHunterSync"] ~= nil, "joined at login")
+        H.channels["HeadHunterSync"] = nil
+        local realName = _G.GetChannelName
+        local lies = 1
+        _G.GetChannelName = function(id)
+            if id == "HeadHunterSync" and lies > 0 then
+                lies = lies - 1
+                return 5
+            end
+            return realName(id)
+        end
+        ns.Transport:JoinLegacy()
+        T.eq(H.channels["HeadHunterSync"], nil, "the leave not done yet: no join asked")
+        H.Advance(ns.Transport.LEGACY_CHECK)
+        T.ok(H.channels["HeadHunterSync"] ~= nil, "looked at again: joined")
+        _G.GetChannelName = realName
+        NoRules()
+        T.noErrors()
+    end)
 end
