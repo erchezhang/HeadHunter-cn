@@ -245,8 +245,8 @@ Type `/hh online` to see how many HeadHunters are online right now, how many are
 ### Duels
 - Duels count when one of the duelists uses HeadHunter. Running away counts as a loss.
   - 决斗一方使用 HeadHunter 时计入；逃跑判负。
-- Only duels between players of level 10 or higher, at most 5 levels apart, count. Beating lowbies does not help.
-  - 只有 10 级及以上、等级差不超过 5 级的玩家之间的决斗计入；打赢低级玩家没有帮助。
+- Only duels between players of level 10 or higher, at most 5 levels apart, count. Beating lowbies does not help. Levels 51 to 60 are one bracket: any gap counts there.
+  - 只有 10 级及以上、等级差不超过 5 级的玩家之间的决斗计入；打赢低级玩家没有帮助。51 到 60 级为同一档：该档内任意等级差都计入。
 - Duels are shared like death reports, and never make anyone WANTED.
   - 决斗记录与死亡报告一样会被共享，且永远不会让人被通缉。
 - Click a player of your own faction in the Duels list to whisper them.

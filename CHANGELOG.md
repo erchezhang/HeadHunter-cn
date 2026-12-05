@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Each realm type keeps to itself.** On WoW Forever, HeadHunter now asks the game which kind of realm you play on (PvP, Normal, RP, RP-PvP or Hardcore) instead of guessing, so an RP-PvP character no longer gets the PvP realms' WANTED, Bullies and other website lists, and no longer hears PvP players' records on the sync channel. Each realm type has its own hidden sync channel; for now non-PvP characters also listen on the old one, so players of your realm type who have not updated yet are still heard; players there whose realm type is another, or cannot be told, are not. If the game is slow to say the realm type at login, HeadHunter asks again for half a minute and then moves to the right channel. When the website does not know your realm type yet, you see "Website lists are not available for this realm yet" instead of another realm's lists. What the addon saved from the website is loaded again once, from your realm type's lists only; what you recorded in game stays. Website records from another realm type are cleared even while the website has no lists for yours yet. `/hh probe` tells the realm type the game gives.
+
+- **No more error on a whisper during a tournament.** A whisper the game keeps hidden from addons could stop the "ready" check of a tournament match with an error.
+
+- **Levels 51 to 60 duel as one bracket.** A duel counts on the Duels list when both players are level 51 or higher, however many levels apart they are, so a 51 who beats a 60 gets the win. Below 51 the players still have to be at most 5 levels apart.
+
 - **Real kills on gold bounty rows.** A player with a gold bounty who is not WANTED showed 0 kills on the WANTED tab. The row now shows the kills and level the website knows, or "-" when it does not know them.
 
 - **A posse join is worth 0.1 bounty.** Joining a posse now adds 0.1 to your bounty instead of 1, and declining one takes 0.1 instead of 1. Catches, bounty kills and punished Bullies are worth what they were. Your saved joins and declines count at the new worth too, the same as on the website, so your total and rank may drop a little.

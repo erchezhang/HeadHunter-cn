@@ -217,6 +217,54 @@ function Utils.Region()
     return REGIONS[tonumber(Accessible(SafeCall(_G.GetCurrentRegion)))]
 end
 
+-- HH-177: the game rules that tell our world's ruleset, by their Enum.GameRule names
+Utils.RULE_HARDCORE = "HardcoreRuleset"
+Utils.RULE_RP = "RPRuleset"
+Utils.RULE_PVP = "PvPRuleset"
+Utils.RULESET_RULES = { Utils.RULE_HARDCORE, Utils.RULE_RP, Utils.RULE_PVP }
+
+-- One game rule by its Enum.GameRule name: its number and the game's answer (true or
+-- false), or nil for the answer when the game cannot tell
+function Utils.GameRule(name)
+    local rules = type(_G.Enum) == "table" and _G.Enum.GameRule
+    local rule = type(rules) == "table" and rules[name] or nil
+    local api = _G.C_GameRules
+    if rule == nil or type(api) ~= "table" or type(api.IsGameRuleActive) ~= "function" then return rule, nil end
+    local ok, active = pcall(api.IsGameRuleActive, rule)
+    if not ok or type(Accessible(active)) ~= "boolean" then return rule, nil end
+    return rule, active
+end
+
+-- Only when the game rules do not tell: words of the realm's name (WoW Forever has none)
+local function RulesetFromRealmName()
+    local name = AccessibleString(SafeCall(_G.GetRealmName))
+    if not name then return nil end
+    name = " " .. name:lower() .. " "
+    if name:find("hardcore", 1, true) then return "hardcore" end
+    local roleplay = name:find("roleplay", 1, true) or name:find("[%s%-]rp[%s%-%d]")
+    local pvp = name:find("pvp", 1, true)
+    if roleplay then return pvp and "rppvp" or "roleplay" end
+    if pvp then return "pvp" end
+    if name:find("pve", 1, true) or name:find("normal", 1, true) then return "pve" end
+    return nil
+end
+
+-- HH-177: our world's ruleset in the website's words, from the game rules: hardcore,
+-- rppvp, roleplay, pvp or pve; nil when a rule does not answer (seen in game 2026-12-04 on
+-- an EU RP-PvP realm: Hardcore false, RP true, PvP true; GetRealmName() nil). The realm's
+-- name is asked only when the rules do not tell.
+function Utils.Ruleset()
+    local _, hardcore = Utils.GameRule(Utils.RULE_HARDCORE)
+    local _, roleplay = Utils.GameRule(Utils.RULE_RP)
+    local _, pvp = Utils.GameRule(Utils.RULE_PVP)
+    if hardcore then return "hardcore" end
+    if hardcore == nil or roleplay == nil or pvp == nil then return RulesetFromRealmName() end
+    if roleplay and pvp then return "rppvp" end
+    if roleplay then return "roleplay" end
+    if pvp then return "pvp" end
+    return "pve"
+end
+
 function Utils.PlayerRealm()
     local realm = AccessibleString(SafeCall(_G.GetNormalizedRealmName))
     if not realm then

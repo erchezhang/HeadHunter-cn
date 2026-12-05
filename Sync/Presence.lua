@@ -50,6 +50,9 @@ local lastTotal
 -- 1.0.4: compact name -> home server (or true) of the channel's members, from Sync/Gossip.lua
 local roster
 local rosterCount = 0
+-- HH-177: compact name -> home server of the plain channel's members we listen to
+-- (Transport.LISTEN_TO_LEGACY_CHANNEL), from Sync/Gossip.lua; not counted as online
+local legacyServers = {}
 -- 1.0.4: newer version -> { compact name -> true }, and the version we last said
 local newer = {}
 local told
@@ -104,6 +107,16 @@ function Presence:Servers()
     return ours, others
 end
 
+-- HH-177: a player's home server as far as we know it (a compact name): from the channel's
+-- member list (their GUID), else from what a route told when we heard them; nil if unknown
+function Presence:KnownServer(name)
+    local listed = roster and name and roster[name]
+    if type(listed) == "number" then return listed end
+    if name and legacyServers[name] then return legacyServers[name] end
+    local peer = name and seen[name]
+    return peer and peer.server or nil
+end
+
 function Presence:Count()
     local now = ns.Utils.Now()
     if now - lastPrune >= self.PRUNE_EVERY then Prune(now) end
@@ -136,6 +149,14 @@ local function Changed()
     if total ~= lastTotal then
         lastTotal = total
         ns.Events:Fire("HH_PRESENCE_UPDATED")
+    end
+end
+
+-- HH-177: the home servers of the plain channel's members (Sync/Gossip.lua), by compact name
+function Presence:SetLegacyRoster(members)
+    legacyServers = {}
+    for name, member in pairs(members or {}) do
+        if type(member.server) == "number" then legacyServers[name] = member.server end
     end
 end
 

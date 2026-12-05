@@ -268,9 +268,24 @@ function DB:BindHome(key)
     self.homeKey = key
     self.homeConfirmed = ns.Utils.HomeKey() == key
     if self.homeConfirmed then home.region = ns.Utils.Region() or home.region end
+    self:NoteRuleset()
     root.meta.home = key
     ns:Debug("Database home:", key)
     return true
+end
+
+-- HH-177: a confirmed WoW Forever home keeps the ruleset the game rules gave on it, in the
+-- website's words (Utils.Ruleset), for the sync app: homes["forever|6951"].ruleset
+function DB:NoteRuleset()
+    if not (home and self.homeConfirmed and ns.Features.RealmlessNames) then return end
+    home.ruleset = ns.Utils.Ruleset() or home.ruleset
+end
+
+-- HH-177: our ruleset on WoW Forever: what the game rules give now, else what the home kept
+-- from an earlier login (the rules may not answer yet right after login); nil elsewhere
+function DB:Ruleset()
+    if not ns.Features.RealmlessNames then return nil end
+    return ns.Utils.Ruleset() or (home and self.homeConfirmed and home.ruleset) or nil
 end
 
 -- Bound from meta.home while the game did not tell our server or realm: the first data
@@ -410,7 +425,8 @@ end
 
 -- For the desktop sync app: the saved data is written at logout, so meta.player names
 -- the character played last and each home's player the last one of that realm (their
--- own deaths, catches and bounty).
+-- own deaths, catches and bounty). HH-177: on WoW Forever with the ruleset the game rules
+-- gave (nil when they did not tell).
 function DB:RememberPlayer()
     local U = ns.Utils
     local key = U.UnitKey("player")
@@ -426,8 +442,10 @@ function DB:RememberPlayer()
         level = U.UnitLevel("player"),
         faction = U.UnitFaction("player") or U.RaceFaction(race),
         guild = U.UnitGuild("player"),
+        ruleset = ns.Features.RealmlessNames and U.Ruleset() or nil,
     }
     ns.db.meta.player = player
+    self:NoteRuleset()
     ns.db.player = U.CopyTable(player)
 end
 
