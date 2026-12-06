@@ -459,6 +459,85 @@ return function(T, H)
         T.noErrors()
     end)
 
+    -- Our pet goes for Grim Reaper (no nameplate, not our target); `inCombat`: the pet's
+    local GRIM_GUID = "Player-4613-00ABCDEF"
+    local function PetOn(inCombat)
+        H.units.pet = { name = "Imp", guid = "Pet-0-0000IMP", inCombat = inCombat ~= false }
+        H.units.pettarget = { name = "Grim", realm = "Reaper", fullName = "Grim Reaper", level = 60, class = "ROGUE",
+            race = "Orc", faction = "Horde", isPlayer = true, guid = GRIM_GUID, dead = false }
+        H.Fire("UNIT_TARGET", "pet")
+    end
+
+    -- The pet's target dies: the pet drops it, and the game says who died
+    local function PetKills()
+        H.units.pettarget = nil
+        H.Fire("UNIT_TARGET", "pet")
+        H.Fire("UNIT_DIED", GRIM_GUID)
+    end
+
+    T.case("forever: our pet kills a Bully out of sight and the game gives us honor: punished", function()
+        local ns = ForeverBully()
+        PetOn()
+        H.Advance(20)
+        PetKills()
+        H.Advance(1)
+        Honor()
+        Settle()
+        local punished = Punished(ns)
+        T.eq(#punished, 1, "punished")
+        T.eq(punished[1].outlaw, "Grim Reaper", "the Bully")
+        T.noErrors()
+    end)
+
+    T.case("forever: our pet's catch of a WANTED player out of sight, with our honor", function()
+        local ns = ForeverWanted()
+        PetOn()
+        H.Fire("UNIT_DIED", GRIM_GUID)
+        H.Advance(1)
+        Honor()
+        Settle()
+        T.eq(#ns.Wanted:List(), 0, "caught")
+        T.noErrors()
+    end)
+
+    T.case("forever: a Bully's death out of sight is not ours unless our pet fought them lately", function()
+        local ns = ForeverBully()
+        H.Fire("UNIT_DIED", GRIM_GUID)
+        H.Advance(1)
+        Honor()
+        Settle()
+        T.eq(#Punished(ns), 0, "our pet never went for them")
+
+        PetOn(false)
+        H.Fire("UNIT_DIED", GRIM_GUID)
+        H.Advance(1)
+        Honor()
+        Settle()
+        T.eq(#Punished(ns), 0, "our pet had them as target but was not fighting")
+
+        PetOn()
+        H.units.pettarget = nil
+        H.Fire("UNIT_TARGET", "pet")
+        H.Advance(ns.Witness.PET_WINDOW + 1)
+        H.Fire("UNIT_DIED", GRIM_GUID)
+        H.Advance(1)
+        Honor()
+        Settle()
+        T.eq(#Punished(ns), 0, "our pet left them too long ago")
+        T.noErrors()
+    end)
+
+    T.case("forever: a death our pet fought and we also saw on a nameplate is told once", function()
+        local ns = ForeverBully()
+        local died = 0
+        ns.Events:Register("HH_HUNTED_DIED", function() died = died + 1 end, "test")
+        PetOn()
+        SeeDie("nameplate1")
+        PetKills()
+        T.eq(died, 1, "one death")
+        T.noErrors()
+    end)
+
     T.case("forever: a Bully's death without honor for us is no punishment", function()
         local ns = ForeverBully()
         SeeDie("nameplate1")

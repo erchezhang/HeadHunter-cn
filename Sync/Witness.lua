@@ -26,6 +26,11 @@
 -- Forever has no combat log, so an enemy Bully or Deadbeat we see die is
 -- watched the same way and fires HH_HUNTED_DIED too (Justice makes it a punishment
 -- with our honor), but gets no witness record: those back bounty claims only.
+-- Our pet's kill (author, 2026-12-06): on Forever a pet's killing blow fires no
+-- PARTY_KILL, and the pet drops its target as it dies, but the game's UNIT_DIED names
+-- every death around, nameplate or not (probes 2026-12-06). So a watched player our
+-- pet fought (its target while in combat, now or less than PET_WINDOW seconds ago)
+-- who dies counts as seen dying, out of sight too; the honor award still decides.
 
 local addonName, ns = ...
 
@@ -39,11 +44,15 @@ Witness.SEND_DELAY = 10        -- others wait up to this long before telling
 Witness.MAX_SKEW = 300
 Witness.SENDER_LIMIT = 10      -- records accepted per sender per window
 Witness.SENDER_WINDOW = 600
+Witness.PET_WINDOW = 15        -- seconds: our pet fought them this recently, their death is ours to see
 
 -- watched: GUID -> outlaw id of a hunted player in sight, or on Forever a Bully or
 -- Deadbeat
 local watched = {}
 local alive = {}               -- GUID -> Now() we last saw them alive
+local died = {}                -- GUID -> Now() we last saw them die
+local petTarget                -- GUID of the watched player our pet is on
+local petLeft = {}             -- GUID -> Now() our pet, in combat, left them
 local senderLog = {}
 
 local function Store()
@@ -193,10 +202,54 @@ function Witness:Check(unit, discover)
     elseif dead == true then
         local seen = alive[guid]
         alive[guid] = nil
-        if seen and U.Now() - seen <= self.ALIVE_WINDOW then
-            if Hunted(ns.Wanted:Get(outlaw)) then self:Saw(outlaw, U.ServerTime()) end
-            ns.Events:Fire("HH_HUNTED_DIED", outlaw, guid)
-        end
+        if seen and U.Now() - seen <= self.ALIVE_WINDOW then self:Died(outlaw, guid) end
+    end
+end
+
+-- A watched player died before our eyes, or our pet's: told once per death
+function Witness:Died(outlaw, guid)
+    local U = ns.Utils
+    local now = U.Now()
+    if died[guid] and now - died[guid] <= self.SAME_DEATH then return end
+    died[guid], petLeft[guid] = now, nil
+    if petTarget == guid then petTarget = nil end
+    if Hunted(ns.Wanted:Get(outlaw)) then self:Saw(outlaw, U.ServerTime()) end
+    ns.Events:Fire("HH_HUNTED_DIED", outlaw, guid)
+end
+
+local function PetInCombat()
+    return ns.Utils.Accessible(ns.Utils.SafeCall(UnitAffectingCombat, "pet")) == true
+end
+
+-- Forever: our pet's target changed. A hunted player, a Bully or a Deadbeat it is on
+-- is watched; one it left while in combat stays ours to see die for PET_WINDOW.
+function Witness:CheckPet()
+    local U = ns.Utils
+    local guid = U.UnitGUID("pettarget")
+    if petTarget and petTarget ~= guid and PetInCombat() then petLeft[petTarget] = U.Now() end
+    petTarget = nil
+    if not guid then return end
+    if not watched[guid] then
+        if not U.UnitIsEnemyPlayer("pettarget") then return end
+        local key = U.UnitKey("pettarget")
+        if not key then return end
+        local entry = ns.Wanted:ByKey(key)
+        if not (Hunted(entry) or BullyOrDeadbeat(key, entry)) then return end
+        watched[guid] = entry and entry.id or key
+    end
+    petTarget = guid
+end
+
+-- Forever: someone died somewhere around us (UNIT_DIED). Ours to see only when our
+-- pet fought them.
+function Witness:OnUnitDied(guid)
+    local U = ns.Utils
+    guid = U.Accessible(guid)
+    local outlaw = type(guid) == "string" and watched[guid]
+    if not outlaw then return end
+    local left = petLeft[guid]
+    if (guid == petTarget and PetInCombat()) or (left and U.Now() - left <= self.PET_WINDOW) then
+        self:Died(outlaw, guid)
     end
 end
 
@@ -269,7 +322,8 @@ end
 
 -- Forget what is in sight (tests, leaving the world)
 function Witness:Reset()
-    watched, alive, senderLog = {}, {}, {}
+    watched, alive, died, senderLog = {}, {}, {}, {}
+    petTarget, petLeft = nil, {}
 end
 
 ns.Events:Register("HH_INITIALIZED", function()
@@ -280,4 +334,9 @@ ns.Events:Register("HH_INITIALIZED", function()
     Events:Register("UNIT_HEALTH", function(_, unit) Witness:Check(unit) end, OWNER)
     Events:Register("PLAYER_TARGET_CHANGED", function() Witness:Check("target", true) end, OWNER)
     Events:Register("HH_JUSTICE_ADDED", function(_, record) Witness:OnCatch(record) end, OWNER)
+    if not ns.Features.HasCLEU then
+        Events:Register("UNIT_TARGET", function(_, unit) if unit == "pet" then Witness:CheckPet() end end, OWNER)
+        Events:Register("UNIT_PET", function(_, unit) if unit == "player" then Witness:CheckPet() end end, OWNER)
+        Events:Register("UNIT_DIED", function(_, guid) Witness:OnUnitDied(guid) end, OWNER)
+    end
 end, OWNER)
