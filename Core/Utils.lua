@@ -167,14 +167,24 @@ function Utils.ClassColored(text, class)
     return string.format("|cff%02x%02x%02x%s|r", color.r * 255, color.g * 255, color.b * 255, text)
 end
 
+-- The faction of a player GUID by its race, and ours; nil for what is unknown
+local function Factions(guid)
+    if not guid then return nil, nil end
+    local _, _, _, raceFile = SafeCall(_G.GetPlayerInfoByGUID, guid)
+    return Utils.RaceFaction(AccessibleString(raceFile)), Utils.UnitFaction("player")
+end
+
 -- True only when the GUID is known to be a player of our own faction.
 -- Unknown race or faction -> false (trust the hostility flags).
 function Utils.IsSameFactionGUID(guid)
-    if not guid then return false end
-    local _, _, _, raceFile = SafeCall(_G.GetPlayerInfoByGUID, guid)
-    local theirs = Utils.RaceFaction(AccessibleString(raceFile))
-    local mine = Utils.UnitFaction("player")
+    local theirs, mine = Factions(guid)
     return theirs ~= nil and theirs == mine
+end
+
+-- True only when the GUID is known to be a player of the other faction.
+function Utils.IsOtherFactionGUID(guid)
+    local theirs, mine = Factions(guid)
+    return theirs ~= nil and mine ~= nil and theirs ~= mine
 end
 
 -------------------------------------------------

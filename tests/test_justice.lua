@@ -459,7 +459,8 @@ return function(T, H)
         T.noErrors()
     end)
 
-    -- Our pet goes for Grim Reaper (no nameplate, not our target); `inCombat`: the pet's
+    -- Our pet goes for Grim Reaper (no nameplate, not our target); `inCombat`: whether the
+    -- pet is in combat (default true)
     local GRIM_GUID = "Player-4613-00ABCDEF"
     local function PetOn(inCombat)
         H.units.pet = { name = "Imp", guid = "Pet-0-0000IMP", inCombat = inCombat ~= false }
@@ -524,6 +525,21 @@ return function(T, H)
         Honor()
         Settle()
         T.eq(#Punished(ns), 0, "our pet left them too long ago")
+        T.noErrors()
+    end)
+
+    T.case("forever: our pet's last kill counts when the pet leaves combat before it drops the target", function()
+        local ns = ForeverBully()
+        PetOn(false)
+        H.Advance(1)
+        H.units.pet.inCombat = true
+        H.Advance(1)
+        H.units.pet.inCombat = false
+        PetKills()
+        H.Advance(1)
+        Honor()
+        Settle()
+        T.eq(#Punished(ns), 1, "punished")
         T.noErrors()
     end)
 
