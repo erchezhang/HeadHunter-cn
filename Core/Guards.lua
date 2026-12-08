@@ -26,6 +26,8 @@ function Guards:UpdateInstance()
     ns.Events:SetSuspended(suspended)
     if changed then
         ns:Debug("Instance guard:", suspended and ("suspended (" .. instanceType .. ")") or "active")
+        ns.Log:Add("info", suspended and ("Paused in an instance (" .. instanceType .. "): deaths and kills here are not recorded")
+            or "Out of the instance: recording again")
         ns.Events:Fire("HH_SUSPEND_CHANGED", suspended, instanceType)
     end
 end

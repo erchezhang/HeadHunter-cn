@@ -32,12 +32,34 @@ local RECAP_RETRY_DELAYS = { 0.3, 1, 2 }
 
 local deathSerial = 0
 
--- "player" | "pet" (hostile, player-controlled) | nil
+-- Why a death went unrecorded, in /hh log, so a player who misses one can show us
+local function NotRecorded(why)
+    ns.Log:Add("info", "Death not recorded: " .. why)
+end
+
+-- The newest recap hit, for the log: "Name (flags 66888)" or "?" for what is hidden
+local function DescribeHit(entry)
+    local U = ns.Utils
+    if not entry then return "none" end
+    local name = U.AccessibleString(entry.sourceName) or "?"
+    local guid = U.AccessibleString(entry.sourceGUID)
+    local flags = tonumber(U.Accessible(entry.sourceFlags))
+    return string.format("%s, %s, flags %s", name, guid and guid:match("^(%a+)%-") or "GUID hidden",
+        flags and tostring(flags) or "hidden")
+end
+
+-- "player" | "pet" (hostile, player-controlled) | nil. With the flags hidden, a player of
+-- the other faction by GUID still counts (author, 2026-12-07: a one-shot from stealth went
+-- unrecorded); duels never kill, so this never counts a duel.
 local function HostileKind(entry)
     local U = ns.Utils
     local flags = tonumber(U.Accessible(entry.sourceFlags))
     local guid = U.AccessibleString(entry.sourceGUID)
-    if not flags or not guid or bit.band(flags, REACTION_HOSTILE) == 0 then return nil end
+    if not guid then return nil end
+    if not flags then
+        return guid:find("^Player%-") and U.IsOtherFactionGUID(guid) and "player" or nil
+    end
+    if bit.band(flags, REACTION_HOSTILE) == 0 then return nil end
     if bit.band(flags, TYPE_PLAYER) ~= 0 then
         -- Duel opponents are flagged hostile too
         return not U.IsSameFactionGUID(guid) and "player" or nil
@@ -204,7 +226,8 @@ function ForeverDeaths:OnPlayerDead()
         if events then
             report = self:ReportFromRecap(events)
             if not report then
-                ns:Debug("Death recap has no hostile player: PvE death")
+                NotRecorded(string.format("the death recap shows no enemy player (%d hit(s), newest: %s)",
+                    #events, DescribeHit(events[1])))
                 return
             end
         elseif attempt < #RECAP_RETRY_DELAYS then
@@ -213,7 +236,7 @@ function ForeverDeaths:OnPlayerDead()
         else
             report = self:ReportFromFallback()
             if not report then
-                ns:Debug("Death with no recap and no likely attacker: not reported")
+                NotRecorded("no death recap, and no enemy player seen in the last 10 s")
                 return
             end
         end

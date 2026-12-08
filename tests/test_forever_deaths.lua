@@ -23,6 +23,10 @@ return function(T, H)
         return ns
     end
 
+    local function Logged(ns, text)
+        return table.concat(ns.Log:Lines(), "\n"):find(text, 1, true) ~= nil
+    end
+
     T.case("recap killing blow is the exact killer; name and level come from the cache", function()
         local ns = Setup()
         H.recap = {
@@ -111,6 +115,7 @@ return function(T, H)
         H.Fire("PLAYER_DEAD")
         H.Advance(0.3); H.Advance(0.7); H.Advance(1)
         T.eq(#ns.db.deaths, 0, "no report")
+        T.ok(Logged(ns, "Death not recorded: no death recap, and no enemy player seen in the last 10 s"), "the log says why")
         T.noErrors()
     end)
 
@@ -120,6 +125,7 @@ return function(T, H)
         H.Fire("PLAYER_DEAD")
         H.Advance(0.3)
         T.eq(#ns.db.deaths, 0, "no report")
+        T.ok(Logged(ns, "newest: Plainstrider, Creature, flags 2632"), "the log names the newest hit")
     end)
 
     T.case("hostile player in the recap but an NPC killing blow: the player gets a full kill", function()
@@ -134,14 +140,32 @@ return function(T, H)
         T.eq(ns.db.deaths[1].confidence, "exact", "full kill (author rule)")
     end)
 
-    T.case("secret recap fields are treated as missing", function()
+    T.case("a hit with hidden flags counts when its GUID is a player of the other faction", function()
         local ns = Setup()
-        H.recap = { Hit(KUH, "Kuh-ClassicBetaPvP2", 40) }
+        H.recap = { Hit(LOKI, "Lokiju-ClassicBetaPvP2", 40) }
         _G.canaccessvalue = function(v) return v ~= HOSTILE_PLAYER end
         H.Fire("PLAYER_DEAD")
         H.Advance(0.3)
-        T.eq(#ns.db.deaths, 0, "hostility unreadable: not reported")
         _G.canaccessvalue = nil
+        T.eq(#ns.db.deaths, 1, "the one-shot is recorded")
+        T.eq(ns.db.deaths[1].killer.name, "Lokiju", "the killer")
+        T.eq(ns.db.deaths[1].confidence, "exact", "from the recap")
+        T.noErrors()
+    end)
+
+    T.case("a hit with hidden flags does not count from our own faction or an unknown race", function()
+        for _, guid in ipairs({ "Player-6-DUEL", "Player-9-UNKNOWN" }) do
+            local ns = Setup()
+            H.guidInfo["Player-6-DUEL"] = { class = "WARRIOR", race = "Human", sex = 2, name = "Duelist" }
+            H.recap = { Hit(guid, "Someone", 40) }
+            _G.canaccessvalue = function(v) return v ~= HOSTILE_PLAYER end
+            H.Fire("PLAYER_DEAD")
+            H.Advance(0.3)
+            _G.canaccessvalue = nil
+            T.eq(#ns.db.deaths, 0, guid .. ": not reported")
+            T.ok(Logged(ns, "Death not recorded: the death recap shows no enemy player (1 hit(s), newest: Someone, Player, flags hidden)"),
+                guid .. ": the log says why")
+        end
         T.noErrors()
     end)
 
@@ -163,6 +187,7 @@ return function(T, H)
         H.Fire("PLAYER_DEAD")
         H.Advance(0.3)
         T.eq(#ns.db.deaths, 0, "no report")
+        T.ok(Logged(ns, "Paused in an instance (arena): deaths and kills here are not recorded"), "the log says it is paused")
     end)
 
     T.case("a newer death supersedes a pending one", function()
