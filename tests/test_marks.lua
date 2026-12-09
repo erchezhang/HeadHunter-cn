@@ -124,6 +124,60 @@ return function(T, H)
         T.ok(H.Printed("No bounty: Lowbie%-Stonespine is 10%+ levels below you"), "said why")
     end)
 
+    local function Grown(level)
+        return { name = "Grown", realm = "Stonespine", level = level, class = "ROGUE", race = "Orc", sex = 2,
+            faction = "Horde", isPlayer = true, guid = "Player-2-GROWN" }
+    end
+
+    T.case("a bully stored at an old level pays once we see them at their level now", function()
+        local ns = H.Boot({ client = "era" })
+        Spree(ns, "Grown-Stonespine", 1, 30)
+        Settle()
+        H.units.player.level = 45
+        T.eq(ns.Marks.HuntingDown(Entry(ns, "Grown-Stonespine")), true, "the old report: 15 below")
+        H.units.target = Grown(40)
+        H.Fire("PLAYER_TARGET_CHANGED")
+        ns.Justice:OnEnemyKilled("Grown-Stonespine", nil, "honor")
+        T.eq(ns.Marks:Total(), 3, "seen at 40 before the kill: +3")
+    end)
+
+    T.case("a bully seen as a skull is never 10+ below us, whatever an old report says", function()
+        local ns = H.Boot({ client = "era" })
+        Spree(ns, "Grown-Stonespine", 1, 30)
+        Settle()
+        H.units.player.level = 45
+        H.units.target = Grown(-1)
+        H.Fire("PLAYER_TARGET_CHANGED")
+        T.eq(Entry(ns, "Grown-Stonespine").levelMin, 55, "at least our level + 10")
+        ns.Justice:OnEnemyKilled("Grown-Stonespine", nil, "honor")
+        T.eq(ns.Marks:Total(), 3, "+3")
+    end)
+
+    T.case("a skull seen once no longer counts once we see their level", function()
+        local ns = H.Boot({ client = "era" })
+        Spree(ns, "Grown-Stonespine", 1, 30)
+        Settle()
+        H.units.player.level = 45
+        H.units.target = Grown(-1)
+        H.Fire("PLAYER_TARGET_CHANGED")
+        H.clock = H.clock + 5
+        H.units.player.level = 60
+        H.units.target = Grown(40)
+        H.Fire("PLAYER_TARGET_CHANGED")
+        local entry = Entry(ns, "Grown-Stonespine")
+        T.eq(entry.level, 40, "the level we saw")
+        T.eq(entry.levelMin, nil, "the skull's bound gone")
+        T.eq(ns.Marks.HuntingDown(entry), true, "20 below us")
+    end)
+
+    T.case("the simulator's enemies leave a real entry's level alone", function()
+        local ns = H.Boot({ client = "era" })
+        Spree(ns, "Grown-Stonespine", 1, 30)
+        Settle()
+        ns.Events:Fire("HH_ENEMY_SEEN", { key = "Grown-Stonespine", level = 60 }, "sim")
+        T.eq(Entry(ns, "Grown-Stonespine").level, 30, "unchanged")
+    end)
+
     T.case("decline: -1 while eligible, at most every 10 min, never in combat", function()
         local ns = H.Boot({ client = "era" })
         ns.db.marks.total = 5
