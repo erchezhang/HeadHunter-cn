@@ -375,6 +375,46 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("MergeBullies keeps the higher of our level and the website's", function()
+        local ns = H.Boot({ client = "era" })
+        local entries = {
+            A = { id = "A", level = 45 },
+            B = { id = "B", level = 58 },
+            C = { id = "C", level = -1, levelMin = 40 },
+        }
+        local site = {
+            A = { id = "A", level = 59 },
+            B = { id = "B", level = 50 },
+            C = { id = "C", level = 52 },
+        }
+        ns.Wanted.MergeBullies(entries, site, H.serverTime)
+        T.eq(entries.A.level, 59, "the website saw them later: theirs")
+        T.eq(entries.B.level, 58, "ours higher: ours")
+        T.eq(entries.C.level, 52, "a skull gives way to a known level")
+        T.noErrors()
+    end)
+
+    T.case("a sighting never lowers a level, and a skull gives way to a known level", function()
+        local ns = H.Boot({ client = "era" })
+        local entries = {
+            Grown = { id = "Grown", key = "Grown", level = 59, lastKill = { t = 1000 } },
+            Masked = { id = "Masked", key = "Masked", level = -1, levelMin = 55, lastKill = { t = 1000 } },
+            Hidden = { id = "Hidden", key = "Hidden", level = 40, lastKill = { t = 1000 } },
+        }
+        local seen = {
+            Grown = { level = 45, lastSeen = 2000 },
+            Masked = { level = 40, levelMin = 55, lastSeen = 2000 },
+            Hidden = { level = -1, levelMin = 50, lastSeen = 2000 },
+        }
+        ns.Wanted.FromSightings(entries, function(key) return seen[key] end)
+        T.eq(entries.Grown.level, 59, "the website's higher level kept")
+        T.eq(entries.Masked.level, 40, "a known level over a skull")
+        T.eq(entries.Masked.levelMin, nil, "a stale skull bound not copied")
+        T.eq(entries.Hidden.level, -1, "a skull seen after their last kill")
+        T.eq(entries.Hidden.levelMin, 50, "with its bound")
+        T.noErrors()
+    end)
+
     T.case("MergeSite keeps whichever side saw the newer kill", function()
         local ns = H.Boot({ client = "era" })
         local now = H.serverTime

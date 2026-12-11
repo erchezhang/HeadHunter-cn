@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Bounty by their level now.** Bringing down a Bully, a WANTED player or a bounty target is judged on the highest level you saw them at (target, mouseover, nameplate or your group's target), not the level of an old kill. A Bully killed at 59 by a 60 no longer counts as 10+ levels below you, and a player shown as ?? never does. A WANTED player you see as ?? is too high for you to join a posse against, as when a death report shows them as ??.
+
 - **A one-shot from stealth is recorded.** On WoW Forever, when the game hides who hit you in the death recap but still names the player, HeadHunter now counts your death when that player is of the other faction. A death HeadHunter does not record now says why in `/hh log`: no enemy player in the death recap (with the last hit), or no recap and no enemy seen; the log also says when HeadHunter pauses in a dungeon, raid, battleground or arena, where nothing is recorded. Send us a screenshot of it if a death goes missing.
 
 - **Your pet's kills count.** On WoW Forever, a Bully or WANTED player your pet was fighting now counts as yours when they die, even with no nameplate and not your target, as long as the game gives you honor for the kill. Before, a pet's kill counted only when you could see the enemy's nameplate or had them targeted. Your pet must have been on them in the last 15 seconds.

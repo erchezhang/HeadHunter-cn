@@ -221,11 +221,12 @@ local function OutlawName(entry)
     return entry.key and ns.Utils.DisplayName(entry.key) or entry.name or "?"
 end
 
--- True when the outlaw is 10+ levels below us (a skull outlaw never is)
+-- True when the outlaw is 10+ levels below us (a skull outlaw never is: levelMin is at
+-- least our level + 10 when we saw them)
 function Marks.HuntingDown(entry)
     local mine = ns.Utils.UnitLevel("player")
-    local theirs = entry.level
-    if not mine or mine < 1 or not theirs or theirs < 1 then return false end
+    local theirs = math.max(entry.level or 0, entry.levelMin or 0)
+    if not mine or mine < 1 or theirs < 1 then return false end
     return mine - theirs >= Marks.LEVEL_GAP
 end
 

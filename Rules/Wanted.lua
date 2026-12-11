@@ -64,6 +64,12 @@ function Wanted:ByKey(key)
     return key and entries[key]
 end
 
+-- The entry for an enemy cache record: by key, or by GUID for Forever players still
+-- known only by their given name
+function Wanted:ForRecord(record)
+    return (record.key and self:ByKey(record.key)) or (record.guid and self:Get("guid:" .. record.guid))
+end
+
 function Wanted:All()
     return entries
 end
@@ -239,6 +245,13 @@ local function LastKillAt(entry)
     return entry.lastKill and entry.lastKill.t or 0
 end
 
+-- The higher of two known levels; a skull (-1) or unknown level gives way to a known one
+local function HigherLevel(a, b)
+    if not a or a < 1 then return b or a end
+    if not b or b < 1 then return a end
+    return math.max(a, b)
+end
+
 local function Newest(a, b)
     if a and b then return math.max(a, b) end
     return a or b
@@ -296,7 +309,7 @@ function Wanted.MergeBullies(entries, site, now, yield)
             ours.badges = badges
             ours.cowardKills = math.max(ours.cowardKills or 0, theirs.cowardKills or 0)
             ours.lastCowardKill = Newest(ours.lastCowardKill, theirs.lastCowardKill)
-            ours.level = ours.level or theirs.level
+            ours.level = HigherLevel(ours.level, theirs.level)
         elseif counts then
             local copy = {}
             for k, v in pairs(theirs) do copy[k] = v end
@@ -440,26 +453,46 @@ function Wanted:ComputeSome(ids)
     return result
 end
 
+-- One sighting onto one entry. A known level only ever raises theirs, as levels never
+-- go down. A skull seen after their last kill stands for at least our level + 10 then
+-- (levelMin), so a level from an old report cannot count them as 10+ below us
+-- (Rules/Marks.lua HuntingDown); a later known level clears it.
+local function TakeSighting(entry, seen)
+    entry.race = seen.race or entry.race
+    entry.class = seen.class or entry.class
+    entry.sex = seen.sex or entry.sex
+    if seen.level == -1 then
+        if not entry.level or (seen.lastSeen or 0) >= LastKillAt(entry) then
+            entry.level, entry.levelMin = -1, seen.levelMin
+        end
+    elseif seen.level then
+        local level = HigherLevel(entry.level, seen.level)
+        if level ~= entry.level then entry.level, entry.levelMin = level, nil end
+    end
+end
+
 -- What we saw on the player themselves beats what death reports say (author,
 -- 2026-10-04: another player's report made a level 30 female hunter "level 20, male"):
--- race, class and sex from our sighting, the level when we saw them after their last kill.
+-- race, class and sex from our sighting, and the higher level.
 -- sighting: key -> the enemy cache record, or nil
 function Wanted.FromSightings(entries, sighting, yield)
     local step = Pacer(yield)
     for _, entry in pairs(entries) do
         step()
         local seen = entry.key and sighting(entry.key)
-        if type(seen) == "table" then
-            entry.race = seen.race or entry.race
-            entry.class = seen.class or entry.class
-            entry.sex = seen.sex or entry.sex
-            local lastKill = entry.lastKill and entry.lastKill.t or 0
-            if seen.level and (not entry.level or (seen.lastSeen or 0) >= lastKill) then
-                entry.level, entry.levelMin = seen.level, nil
-            end
-        end
+        if type(seen) == "table" then TakeSighting(entry, seen) end
     end
     return entries
+end
+
+-- A player on our lists seen on a unit takes that level at once, not at the next
+-- recount: the bounty for bringing them down is judged on it (a bully stored at the
+-- level of an old kill read as 10+ below a 60 who killed them at 59). The simulator's
+-- made-up enemies leave real entries alone.
+function Wanted:OnEnemySeen(record, source)
+    if source == "sim" then return end
+    local entry = self:ForRecord(record)
+    if entry then TakeSighting(entry, record) end
 end
 
 -- Spread one recompute over frames
@@ -567,6 +600,7 @@ ns.Events:Register("HH_INITIALIZED", function()
     local onReport = function(_, report) Wanted:OnReport(report) end
     ns.Events:Register("HH_REPORT_ADDED", onReport, OWNER)
     ns.Events:Register("HH_REPORT_UPDATED", onReport, OWNER)
+    ns.Events:Register("HH_ENEMY_SEEN", function(_, record, source) Wanted:OnEnemySeen(record, source) end, OWNER)
     local onCatch = function(_, record)
         if record and record.outlaw then Wanted:RequestSome({ [record.outlaw] = true }) else request() end
     end
