@@ -209,7 +209,8 @@ end
 -- An enemy player died by our hand or our group's: a catch if WANTED right now, at
 -- large, or with another player's bounty on them (HH-118). HH-173: never one of our own
 -- faction (the WANTED list holds both; a first-name honor line or a seen death could
--- still point at one of ours)
+-- still point at one of ours). A player who is only on a bounty and whom this killer
+-- already brought down for it is no catch (Justice:CaughtBefore)
 function Justice:OnEnemyKilled(key, guid, how, killer)
     if not ns.Guards:IsActive() then return nil end
     local Wanted = ns.Wanted
@@ -232,8 +233,6 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
         return nil
     end
     if not Wanted.Hunted(entry) and self:CaughtBefore(entry.id, killer or me) then
-        -- Only a player's bounty on them, and this killer brought them down for it already
-        -- (author, 2026-12-12: six catches of one bounty target in 22 minutes)
         ns.Log:Add("info", "Kill of " .. tostring(entry.key or entry.id) .. " skipped: their bounty was caught already")
         if not killer or ns.Utils.SameCharacter(killer, me) then
             ns:Print(string.format(L.BOUNTY_NO_CLAIM_REPEAT, ns.Bounties.TargetName(entry.id)))
@@ -264,7 +263,8 @@ end
 
 -- This killer's catch of this outlaw within Bounties.PAIR_COOLDOWN, older than DEDUPE (a
 -- newer one is the same kill, Justice:Record): a target who is not WANTED is caught for
--- their bounty once a week per killer, as a bounty is claimed (HH-122)
+-- their bounty once a week per killer, as a bounty is claimed (HH-122; author, 2026-12-12:
+-- six catches of one bounty target in 22 minutes)
 function Justice:CaughtBefore(outlawId, killer)
     local now = ns.Utils.ServerTime()
     for _, record in self:All() do

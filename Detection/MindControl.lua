@@ -21,7 +21,8 @@ MindControl.SPELLS = { [605] = true, [10911] = true, [10912] = true }
 MindControl.GRACE = 5
 MindControl.GUESS_WINDOW = 10
 
-local charm -- { caster = { guid?, key?, name }?, endedAt? }
+-- The charm on us: { caster = { guid?, key?, name }?, endedAt? }
+local charm
 
 function MindControl:Began(caster)
     charm = { caster = caster }
