@@ -766,6 +766,7 @@ local DE = {
     BOUNTY_OWNER_CHAT = "|cffffd100Dein Kopfgeld wurde kassiert:|r %s hat |cffff4040%s|r zur Strecke gebracht (%s, %s). Zahle am nächsten Briefkasten.",
     BOUNTY_NO_CLAIM_LEVEL = "Kein Kopfgeld: %s ist 10+ Stufen unter dir (Jagd auf Schwache ist auch Ganken)",
     BOUNTY_NO_CLAIM_REPEAT = "Kein Kopfgeld: Du hast vor weniger als 7 Tagen schon eins auf %s kassiert.",
+    BOUNTY_NO_CATCH_REPEAT = "Kein Fang: Du hast %s in den letzten 7 Tagen schon für ihr Kopfgeld erledigt.",
     BOUNTY_PAID = "|cffffd100%s hat das Kopfgeld von %s bezahlt.|r",
     BOUNTY_MAIL_SUBJECT = "HeadHunter-Kopfgeld: %s",
     BOUNTY_MAIL_BODY = "Du hast %s zur Strecke gebracht. Grund für das Kopfgeld: %s. Danke, Jäger!",

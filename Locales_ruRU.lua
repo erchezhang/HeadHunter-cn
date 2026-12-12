@@ -766,6 +766,7 @@ local RU = {
     BOUNTY_OWNER_CHAT = "|cffffd100Ваша награда получена:|r %s поверг |cffff4040%s|r (%s, %s). Заплатите у ближайшего почтового ящика.",
     BOUNTY_NO_CLAIM_LEVEL = "Без награды: %s на 10+ уровней ниже вас (охота на слабых тоже ганк)",
     BOUNTY_NO_CLAIM_REPEAT = "Без награды: вы получали награду за %s меньше 7 дней назад.",
+    BOUNTY_NO_CATCH_REPEAT = "Не поимка: вы уже убили %s за награду меньше 7 дней назад.",
     BOUNTY_PAID = "|cffffd100%s выплатил награду %s.|r",
     BOUNTY_MAIL_SUBJECT = "Награда HeadHunter: %s",
     BOUNTY_MAIL_BODY = "Вы повергли %s. Причина награды: %s. Спасибо, охотник!",

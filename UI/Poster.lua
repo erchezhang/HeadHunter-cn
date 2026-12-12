@@ -294,7 +294,7 @@ local function CreatePosterFrame()
     if f.postButton.SetMotionScriptsWhileDisabled then f.postButton:SetMotionScriptsWhileDisabled(true) end
     f.postButton:HookScript("OnEnter", function(self)
         if not GameTooltip then return end
-        local c = Poster.Content(shownId)
+        local c = Poster.shown
         local text = c and c.canRemove and L.BOUNTY_REMOVE_TIP or (not self:IsEnabled() and (c and c.postWhy or L.BOUNTY_ERR_LEVEL))
         if not text then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")

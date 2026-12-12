@@ -766,6 +766,7 @@ local BR = {
     BOUNTY_OWNER_CHAT = "|cffffd100Sua recompensa foi conquistada:|r %s derrubou |cffff4040%s|r (%s, %s). Pague na próxima caixa de correio.",
     BOUNTY_NO_CLAIM_LEVEL = "Sem recompensa: %s está 10+ níveis abaixo de você (caçar os fracos também é gank)",
     BOUNTY_NO_CLAIM_REPEAT = "Sem recompensa: você já conquistou uma por %s há menos de 7 dias.",
+    BOUNTY_NO_CATCH_REPEAT = "Sem captura: você já derrubou %s pela recompensa há menos de 7 dias.",
     BOUNTY_PAID = "|cffffd100%s pagou a recompensa de %s.|r",
     BOUNTY_MAIL_SUBJECT = "Recompensa HeadHunter: %s",
     BOUNTY_MAIL_BODY = "Você derrubou %s. Motivo da recompensa: %s. Valeu, caçador!",

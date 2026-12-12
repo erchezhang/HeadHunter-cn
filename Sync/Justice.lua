@@ -220,7 +220,8 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
         return nil
     end
     local me = ns.Utils.UnitKey("player")
-    if not (Wanted.Hunted(entry) or Justice.BountyAgainst(entry, killer or me)) then
+    local hunted = Wanted.Hunted(entry)
+    if not (hunted or ns.Bounties:ActiveAgainst(entry, killer or me)) then
         -- Hall of Shame: a bully, or the other faction's Deadbeat (HH-118). Bounty points
         -- only, no catch: they stay listed and their WANTED count goes on (author, 2026-09-28);
         -- the kill is kept as a punishment (Sync/Punishments.lua)
@@ -232,10 +233,10 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
         end
         return nil
     end
-    if not Wanted.Hunted(entry) and self:CaughtBefore(entry.id, killer or me) then
+    if not hunted and self:CaughtBefore(entry.id, killer or me) then
         ns.Log:Add("info", "Kill of " .. tostring(entry.key or entry.id) .. " skipped: their bounty was caught already")
         if not killer or ns.Utils.SameCharacter(killer, me) then
-            ns:Print(string.format(L.BOUNTY_NO_CLAIM_REPEAT, ns.Bounties.TargetName(entry.id)))
+            ns:Print(string.format(L.BOUNTY_NO_CATCH_REPEAT, ns.Bounties.TargetName(entry.id)))
         end
         return nil
     end
@@ -245,32 +246,17 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
     return self:Record(entry, how, killer)
 end
 
--- A running poster on this enemy that `killer` did not post: an owner who brings down
--- their own bounty target makes no catch and earns nothing (author, 2026-12-12), and the
--- poster keeps running
-function Justice.BountyAgainst(entry, killer)
-    local Bounties, U = ns.Bounties, ns.Utils
-    if not Bounties:ActiveOn(entry) then return false end
-    local compact = U.CompactName(entry.id)
-    for _, poster in Bounties:Listed() do
-        if (poster.target == entry.id or (compact and U.CompactName(poster.target) == compact))
-                and Bounties:IsActive(poster) and not U.SameCharacter(poster.owner, killer) then
-            return true
-        end
-    end
-    return false
-end
-
--- This killer's catch of this outlaw within Bounties.PAIR_COOLDOWN, older than DEDUPE (a
--- newer one is the same kill, Justice:Record): a target who is not WANTED is caught for
--- their bounty once a week per killer, as a bounty is claimed (HH-122; author, 2026-12-12:
--- six catches of one bounty target in 22 minutes)
+-- This killer's bounty kill of this outlaw (a catch when they were not hunted, HH-169)
+-- within Bounties.PAIR_COOLDOWN, older than DEDUPE (a newer one is the same kill,
+-- Justice:Record): a target who is not WANTED is caught for their bounty once a week per
+-- killer, as a bounty is claimed (HH-122; author, 2026-12-12: six catches of one bounty
+-- target in 22 minutes). A catch while they were WANTED does not count
 function Justice:CaughtBefore(outlawId, killer)
     local now = ns.Utils.ServerTime()
     for _, record in self:All() do
         local age = now - (tonumber(record.t) or 0)
-        if record.outlaw == outlawId and age >= self.DEDUPE and age < ns.Bounties.PAIR_COOLDOWN
-                and ns.Utils.SameCharacter(record.killer, killer) then
+        if record.outlaw == outlawId and record.hunted == false and age >= self.DEDUPE
+                and age < ns.Bounties.PAIR_COOLDOWN and ns.Utils.SameCharacter(record.killer, killer) then
             return true
         end
     end

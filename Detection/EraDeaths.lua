@@ -52,8 +52,8 @@ local AMOUNT_INDEX = {
 local AURA_EVENTS = { SPELL_AURA_APPLIED = true, SPELL_AURA_REFRESH = true, SPELL_AURA_APPLIED_DOSE = true }
 local AURA_TYPE_INDEX = 15
 local SPELL_ID_INDEX = 12
--- Mind Control on us: the priest gets a death with no enemy hit (Detection/MindControl.lua)
-local CHARM_EVENTS = { SPELL_AURA_APPLIED = true, SPELL_AURA_REFRESH = true }
+-- Mind Control on us or gone: the priest gets a death with no enemy hit (Detection/MindControl.lua)
+local CHARM_EVENTS = { SPELL_AURA_APPLIED = true, SPELL_AURA_REFRESH = true, SPELL_AURA_REMOVED = true }
 local HEAL_EVENTS = { SPELL_HEAL = true, SPELL_PERIODIC_HEAL = true }
 
 -- A hostile hunter/warlock doing any of these to his own pet reveals the owner
@@ -102,7 +102,6 @@ function EraDeaths:Reset()
     wipe(accomplices)
     engage = nil
     killingBlow = nil
-    ns.MindControl:Reset()
 end
 
 local function OwnerId(owner)
@@ -203,6 +202,18 @@ local function IsFriendlyPlayer(guid)
     return friendly
 end
 
+-- Mind Control on us, or gone. The charm puts us on the priest's side, so the log may no
+-- longer flag him hostile: a player of the other faction by GUID is enough
+local function NoteCharm(subevent, sourceGUID, sourceName, sourceFlags)
+    if not ns.MindControl:IsSpell((select(SPELL_ID_INDEX, CombatLogGetCurrentEventInfo()))) then return end
+    if subevent == "SPELL_AURA_REMOVED" then
+        ns.MindControl:Ended(ns.Utils.Now())
+    elseif IsPlayer(sourceFlags) and not IsFriendlyPlayer(sourceGUID) then
+        ns.EnemyCache:ObserveGUID(sourceGUID, sourceName, "combatlog")
+        ns.MindControl:Began({ guid = sourceGUID, name = sourceName })
+    end
+end
+
 function EraDeaths:OnCombatLog()
     local _, subevent, _, sourceGUID, sourceName, sourceFlags, _, destGUID, _, destFlags =
         CombatLogGetCurrentEventInfo()
@@ -218,10 +229,7 @@ function EraDeaths:OnCombatLog()
         if kind == "npc" then NoteMobHit(lastHit.at) end
     end
 
-    if destGUID == playerGUID and subevent == "SPELL_AURA_REMOVED"
-        and ns.MindControl:IsSpell((select(SPELL_ID_INDEX, CombatLogGetCurrentEventInfo()))) then
-        ns.MindControl:Ended(ns.Utils.Now())
-    end
+    if destGUID == playerGUID and CHARM_EVENTS[subevent] then NoteCharm(subevent, sourceGUID, sourceName, sourceFlags) end
 
     if not IsHostile(sourceFlags) then return end
 
@@ -239,10 +247,6 @@ function EraDeaths:OnCombatLog()
         end
         if AURA_EVENTS[subevent] or HEAL_EVENTS[subevent] then
             NoteAccomplice(subevent, sourceGUID, sourceName, destGUID, destFlags)
-        end
-        if destGUID == playerGUID and CHARM_EVENTS[subevent]
-            and ns.MindControl:IsSpell((select(SPELL_ID_INDEX, CombatLogGetCurrentEventInfo()))) then
-            ns.MindControl:Began({ guid = sourceGUID, name = sourceName })
         end
     end
 
@@ -332,14 +336,6 @@ function EraDeaths:AddAccomplices(list, now)
     end
 end
 
-local function EnemyOf(entry)
-    local DR = ns.DeathReports
-    if entry.guid then return DR.EnemyFromCache(entry.guid, entry.name) end
-    local record = ns.EnemyCache:ByKey(entry.key)
-    if record then return DR.EnemyFromRecord(record) end
-    return { key = entry.key, name = entry.key }
-end
-
 function EraDeaths:OnPlayerDead()
     if not ns.Guards:IsActive() then
         self:Reset()
@@ -348,6 +344,7 @@ function EraDeaths:OnPlayerDead()
     local now = ns.Utils.Now()
     local petUnresolved = ResolvePetHits(now)
     local list = self:RecentAttackers(now)
+    local charmReport = ns.MindControl:Report(now)
 
     -- Death log: what landed the last hit, and which enemy players were on us
     if lastHit then
@@ -373,11 +370,10 @@ function EraDeaths:OnPlayerDead()
     end
 
     if #list == 0 then
-        local charmer, charmConfidence = ns.MindControl:Charmer(now)
         self:Reset()
-        if charmer then
-            ns:Debug("Death: Mind Controlled by", tostring(charmer.key or charmer.name))
-            ns.Events:Fire("HH_DEATH_REPORT", { killer = charmer, assists = {}, confidence = charmConfidence }, "combatlog")
+        if charmReport then
+            ns:Debug("Death: Mind Controlled by", tostring(charmReport.killer.key or charmReport.killer.name))
+            ns.Events:Fire("HH_DEATH_REPORT", charmReport, "combatlog")
         end
         return
     end
@@ -393,11 +389,11 @@ function EraDeaths:OnPlayerDead()
     end
 
     self:AddAccomplices(list, now)
-    local report = { killer = EnemyOf(killerEntry), assists = {}, confidence = confidence,
+    local report = { killer = ns.DeathReports.EnemyOf(killerEntry), assists = {}, confidence = confidence,
         pressed = engage and ns.Classify.Pressed(engage.hp, engage.mobs) or nil }
     for _, entry in ipairs(list) do
         if entry ~= killerEntry then
-            report.assists[#report.assists + 1] = EnemyOf(entry)
+            report.assists[#report.assists + 1] = ns.DeathReports.EnemyOf(entry)
         end
     end
     self:Reset()

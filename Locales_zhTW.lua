@@ -770,6 +770,7 @@ local TW = {
     BOUNTY_OWNER_CHAT = "|cffffd100你的懸賞被領取了：|r%s 擊倒了 |cffff4040%s|r（%s，%s）。請到下一個信箱付款。",
     BOUNTY_NO_CLAIM_LEVEL = "無賞金：%s 比你低 10 級以上（追殺低階也是偷襲）",
     BOUNTY_NO_CLAIM_REPEAT = "無賞金：你在 7 天內已對 %s 領取過懸賞。",
+    BOUNTY_NO_CATCH_REPEAT = "不算抓捕：你在 7 天內已經為懸賞擊倒過 %s。",
     BOUNTY_PAID = "|cffffd100%s 支付了 %s 的懸賞。|r",
     BOUNTY_PAY_SENT = "已把 %s 寄給 %s。謝謝付清！",
     BOUNTY_PAY_NO_GOLD = "金幣不足，無法支付 %s 的懸賞。下一個信箱會再次詢問。",

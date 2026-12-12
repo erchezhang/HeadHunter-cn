@@ -91,14 +91,6 @@ local function SourceOf(entry)
     return nil
 end
 
-local function EnemyOf(source)
-    local DR = ns.DeathReports
-    if source.guid then return DR.EnemyFromCache(source.guid, source.name) end
-    local record = ns.EnemyCache:ByKey(source.key)
-    if record then return DR.EnemyFromRecord(record) end
-    return { key = source.key, name = source.key }
-end
-
 -- report.pressed from the recap (HH-166), nil when neither part is known
 local function PressedFromRecap(events)
     local U = ns.Utils
@@ -178,12 +170,12 @@ function ForeverDeaths:ReportFromRecap(events)
     killerId = killerId or order[1]
     -- A hunter and their pet are two sources (GUID, and the owner's name) but one
     -- attacker: each player once
-    local killer = EnemyOf(sources[killerId])
+    local killer = ns.DeathReports.EnemyOf(sources[killerId])
     local named = { [ns.RulesEngine.EnemyId(killer) or killerId] = true }
     local assists = {}
     for _, id in ipairs(order) do
         if id ~= killerId then
-            local enemy = EnemyOf(sources[id])
+            local enemy = ns.DeathReports.EnemyOf(sources[id])
             local enemyId = ns.RulesEngine.EnemyId(enemy) or id
             if not named[enemyId] then
                 named[enemyId] = true
@@ -219,9 +211,7 @@ function ForeverDeaths:OnPlayerDead()
     local mapID = U.PlayerMapID()
     local x, y = U.PlayerPosition(mapID)
     local deathTime = U.ServerTime()
-    local charmer, charmConfidence = ns.MindControl:Charmer(U.Now())
-    ns.MindControl:Reset()
-    local charmReport = charmer and { killer = charmer, assists = {}, confidence = charmConfidence }
+    local charmReport = ns.MindControl:Report(U.Now())
 
     local attempt = 0
     local function Try()

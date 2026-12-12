@@ -3,13 +3,14 @@
 -- recap and the attacker list show no enemy player. A death during the charm, or within
 -- GRACE seconds after it ends, with no enemy player's hit is the priest's kill.
 --   - Era: the combat log names the caster (EraDeaths feeds Began/Ended): exact
---   - Forever: UNIT_AURA on the player (spell IDs and names readable, probe
+--   - Forever: UNIT_AURA on the player alone (spell IDs and names readable, probe
 --     2026-12-12). The caster is known only when he has a unit token (target,
 --     nameplate...): exact. Otherwise the one enemy priest seen within GUESS_WINDOW:
 --     inferred. Two or more priests nearby: no guess
 -- Only Mind Control: any other debuff alone still never makes a PvP death.
 --
---   MindControl:Charmer(now) -> enemy (DeathReports shape), confidence  or nil
+--   MindControl:Report(now) -> the death report for the priest, or nil; the charm is
+--   forgotten either way, so it never counts for a later death
 
 local addonName, ns = ...
 
@@ -20,6 +21,7 @@ local OWNER = "MindControl"
 MindControl.SPELLS = { [605] = true, [10911] = true, [10912] = true }
 MindControl.GRACE = 5
 MindControl.GUESS_WINDOW = 10
+MindControl.MAX_AURAS = 40
 
 -- The charm on us: { caster = { guid?, key?, name }?, endedAt? }
 local charm
@@ -53,18 +55,21 @@ local function LonePriest()
     return candidate
 end
 
-function MindControl:Charmer(now)
-    if not charm or (charm.endedAt and now - charm.endedAt > self.GRACE) then return nil end
-    local DR = ns.DeathReports
+-- The priest of a charm still running or ended within GRACE: enemy, confidence, or nil
+local function Charmer(now)
+    if not charm or (charm.endedAt and now - charm.endedAt > MindControl.GRACE) then return nil end
     local caster = charm.caster
-    if caster and caster.guid then return DR.EnemyFromCache(caster.guid, caster.name), "exact" end
-    if caster and caster.key then
-        local record = ns.EnemyCache:ByKey(caster.key)
-        return record and DR.EnemyFromRecord(record) or { key = caster.key, name = caster.key }, "exact"
-    end
+    if caster then return ns.DeathReports.EnemyOf(caster), "exact" end
     local priest = LonePriest()
-    if priest then return DR.EnemyFromRecord(priest), "inferred" end
+    if priest then return ns.DeathReports.EnemyFromRecord(priest), "inferred" end
     return nil
+end
+
+function MindControl:Report(now)
+    local killer, confidence = Charmer(now)
+    charm = nil
+    if not killer then return nil end
+    return { killer = killer, assists = {}, confidence = confidence }
 end
 
 -- The caster of a Mind Control aura on us, when he has a unit token
@@ -75,11 +80,10 @@ local function CasterOf(aura)
     return { guid = record.guid, key = record.key, name = record.key }
 end
 
--- Forever: Mind Control appearing on us, or gone
-function MindControl:OnPlayerAura()
+-- Forever: walks our harmful auras for Mind Control, a charm begins or ends
+function MindControl:ScanPlayer()
     local U = ns.Utils
-    local now = U.Now()
-    for i = 1, 40 do
+    for i = 1, self.MAX_AURAS do
         local aura = U.SafeCall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
         if type(aura) ~= "table" then break end
         if self:IsSpell(aura.spellId) then
@@ -91,13 +95,30 @@ function MindControl:OnPlayerAura()
             return
         end
     end
-    self:Ended(now)
+    self:Ended(U.Now())
+end
+
+-- Whether a UNIT_AURA update can start or end a charm: a full update, a Mind Control
+-- added, or anything removed while charmed. Most updates are none of these
+function MindControl:Matters(info)
+    if type(info) ~= "table" or info.isFullUpdate then return true end
+    if charm and not charm.endedAt and type(info.removedAuraInstanceIDs) == "table" then return true end
+    if type(info.addedAuras) == "table" then
+        for _, aura in ipairs(info.addedAuras) do
+            if type(aura) == "table" and self:IsSpell(aura.spellId) then return true end
+        end
+    end
+    return false
+end
+
+function MindControl:OnPlayerAura(info)
+    if ns.Guards:IsActive() and self:Matters(info) then self:ScanPlayer() end
 end
 
 ns.Events:Register("HH_INITIALIZED", function()
     ns.Events:Register("HH_SUSPEND_CHANGED", function() MindControl:Reset() end, OWNER)
     if ns.Features.HasCLEU or not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return end
-    ns.Events:Register("UNIT_AURA", function(_, unit)
-        if unit == "player" and ns.Guards:IsActive() then MindControl:OnPlayerAura() end
-    end, OWNER)
+    MindControl.frame = MindControl.frame or CreateFrame("Frame")
+    MindControl.frame:RegisterUnitEvent("UNIT_AURA", "player")
+    MindControl.frame:SetScript("OnEvent", function(_, _, _, info) MindControl:OnPlayerAura(info) end)
 end, OWNER)

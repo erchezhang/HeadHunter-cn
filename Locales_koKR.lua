@@ -766,6 +766,7 @@ local KR = {
     BOUNTY_OWNER_CHAT = "|cffffd100내 현상금이 획득됨:|r %s 님이 |cffff4040%s|r 처단 (%s, %s). 다음 우체통에서 지불하세요.",
     BOUNTY_NO_CLAIM_LEVEL = "현상금 없음: %s 님은 나보다 10레벨 이상 낮습니다 (사냥도 양학입니다)",
     BOUNTY_NO_CLAIM_REPEAT = "현상금 없음: 7일 안에 이미 %s 현상금을 받았습니다.",
+    BOUNTY_NO_CATCH_REPEAT = "포획 아님: 7일 이내에 이미 현상금으로 %s 님을 쓰러뜨렸습니다.",
     BOUNTY_PAID = "|cffffd100%s 님이 현상금 %s 지불.|r",
     BOUNTY_MAIL_SUBJECT = "HeadHunter 현상금: %s",
     BOUNTY_MAIL_BODY = "%s 처단 완료. 현상금 이유: %s. 고마워요, 사냥꾼!",

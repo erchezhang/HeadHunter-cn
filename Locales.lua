@@ -780,6 +780,7 @@ L.BOUNTY_OWNER_CENTER = "|cffffd100Your bounty is claimed:|r %s brought down |cf
 L.BOUNTY_OWNER_CHAT = "|cffffd100Your bounty is claimed:|r %s brought down |cffff4040%s|r (%s, %s). Pay at the next mailbox."
 L.BOUNTY_NO_CLAIM_LEVEL = "No bounty: %s is 10+ levels below you (hunting down is ganking too)"
 L.BOUNTY_NO_CLAIM_REPEAT = "No bounty: you claimed one on %s less than 7 days ago."
+L.BOUNTY_NO_CATCH_REPEAT = "No catch: you brought %s down for their bounty less than 7 days ago."
 L.BOUNTY_PAID = "|cffffd100%s paid the %s bounty.|r"
 L.BOUNTY_MAIL_SUBJECT = "HeadHunter bounty: %s"
 L.BOUNTY_MAIL_BODY = "You brought down %s. Reason for the bounty: %s. Thanks, hunter!"

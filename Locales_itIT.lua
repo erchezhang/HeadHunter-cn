@@ -767,6 +767,7 @@ local IT = {
     BOUNTY_OWNER_CHAT = "|cffffd100La tua taglia è stata incassata:|r %s ha abbattuto |cffff4040%s|r (%s, %s). Paga alla prossima cassetta delle lettere.",
     BOUNTY_NO_CLAIM_LEVEL = "Niente taglia: %s è 10+ livelli sotto di te (anche cacciare i deboli è gank)",
     BOUNTY_NO_CLAIM_REPEAT = "Niente taglia: ne hai già incassata una su %s meno di 7 giorni fa.",
+    BOUNTY_NO_CATCH_REPEAT = "Nessuna cattura: hai già abbattuto %s per la sua taglia meno di 7 giorni fa.",
     BOUNTY_PAID = "|cffffd100%s ha pagato la taglia di %s.|r",
     BOUNTY_MAIL_SUBJECT = "Taglia HeadHunter: %s",
     BOUNTY_MAIL_BODY = "Hai abbattuto %s. Motivo della taglia: %s. Grazie, cacciatore!",

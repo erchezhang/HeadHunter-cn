@@ -48,7 +48,6 @@ Events.WORLD_EVENTS = {
     COMBAT_LOG_EVENT_UNFILTERED = true,
     CHAT_MSG_COMBAT_HONOR_GAIN = true,
     UNIT_HEALTH = true,
-    UNIT_AURA = true,
     UNIT_TARGET = true,
     UNIT_DIED = true,
     UNIT_PET = true,

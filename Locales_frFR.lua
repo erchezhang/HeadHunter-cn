@@ -766,6 +766,7 @@ local FR = {
     BOUNTY_OWNER_CHAT = "|cffffd100Votre prime est touchée :|r %s a abattu |cffff4040%s|r (%s, %s). Payez à la prochaine boîte aux lettres.",
     BOUNTY_NO_CLAIM_LEVEL = "Pas de prime : %s a 10 niveaux ou plus de moins que vous (traquer les faibles, c'est aussi du gank)",
     BOUNTY_NO_CLAIM_REPEAT = "Pas de prime : vous en avez déjà touché une sur %s il y a moins de 7 jours.",
+    BOUNTY_NO_CATCH_REPEAT = "Pas de capture : vous avez déjà abattu %s pour sa prime il y a moins de 7 jours.",
     BOUNTY_PAID = "|cffffd100%s a payé la prime de %s.|r",
     BOUNTY_MAIL_SUBJECT = "Prime HeadHunter : %s",
     BOUNTY_MAIL_BODY = "Vous avez abattu %s. Raison de la prime : %s. Merci, chasseur !",

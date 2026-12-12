@@ -769,6 +769,7 @@ local CN = {
     BOUNTY_OWNER_CHAT = "|cffffd100你的悬赏被领取了：|r%s 击倒了 |cffff4040%s|r（%s，%s）。请到下一个邮箱付款。",
     BOUNTY_NO_CLAIM_LEVEL = "无赏金：%s 比你低 10 级以上（追杀低级也是偷袭）",
     BOUNTY_NO_CLAIM_REPEAT = "无赏金：你在 7 天内已对 %s 领取过悬赏。",
+    BOUNTY_NO_CATCH_REPEAT = "不算抓捕：你在 7 天内已经为悬赏击倒过 %s。",
     BOUNTY_PAID = "|cffffd100%s 支付了 %s 的悬赏。|r",
     BOUNTY_PAY_SENT = "已把 %s 寄给 %s。谢谢付清！",
     BOUNTY_PAY_NO_GOLD = "金币不足，无法支付 %s 的悬赏。下一个邮箱会再次询问。",

@@ -217,7 +217,7 @@ return function(T, H)
 
     local function Charm(sourceUnit)
         H.playerAuras = { { name = "Mind Control", spellId = 10912, sourceUnit = sourceUnit } }
-        H.Fire("UNIT_AURA", "player")
+        H.ns.MindControl:OnPlayerAura()
     end
 
     T.case("Mind Controlled off a cliff by a priest on a nameplate: his exact kill", function()
@@ -261,7 +261,7 @@ return function(T, H)
         Priest("nameplate2", PRIEST, "Mind")
         Charm("nameplate2")
         H.playerAuras = {}
-        H.Fire("UNIT_AURA", "player")
+        H.ns.MindControl:OnPlayerAura()
         H.Advance(ns.MindControl.GRACE + 1)
         H.recap = { FALL }
         H.Fire("PLAYER_DEAD")
@@ -273,10 +273,31 @@ return function(T, H)
         local ns = CharmSetup()
         Priest("nameplate2", PRIEST, "Mind")
         H.playerAuras = { { name = "Shadow Word: Pain", spellId = 10894, sourceUnit = "nameplate2" } }
-        H.Fire("UNIT_AURA", "player")
+        H.ns.MindControl:OnPlayerAura()
         H.recap = { FALL }
         H.Fire("PLAYER_DEAD")
         H.Advance(0.3)
         T.eq(#ns.db.deaths, 0, "no report")
+    end)
+
+    T.case("Mind Controlled with no death recap at all: still the priest's kill", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        Charm("nameplate2")
+        H.recap = nil
+        H.Fire("PLAYER_DEAD")
+        for _ = 1, 4 do H.Advance(1) end
+        T.eq(ns.db.deaths[1] and ns.db.deaths[1].killer.key, "Mind Blam", "the priest")
+        T.noErrors()
+    end)
+
+    T.case("an aura update that adds no Mind Control and removes nothing is not read", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        H.playerAuras = { { name = "Mind Control", spellId = 10912, sourceUnit = "nameplate2" } }
+        ns.MindControl:OnPlayerAura({ addedAuras = { { spellId = 10894 } } })
+        T.eq(ns.MindControl:Report(H.clock), nil, "not read")
+        ns.MindControl:OnPlayerAura({ addedAuras = { { spellId = 10912 } } })
+        T.ok(ns.MindControl:Report(H.clock) ~= nil, "read when Mind Control is added")
     end)
 end

@@ -110,16 +110,17 @@ end
 -- at catch-up or uploaded. Which copy wins (author, 2026-11-11): ours when it counts,
 -- then our own download, unless others shared a newer one (HH-158: SharedSite:Posters
 -- has only those), then ours relayed by one peer. One peer's word never hides the
--- website's copy, and it adds to the sources of a shared one. The website's earlier end is
--- the owner's removal (Bounties:Remove): ours ends then too.
+-- website's copy, and it adds to the sources of a shared one. A website copy that ends
+-- earlier than ours wins: the owner removed it (Bounties:Remove).
 function Bounties:Listed(now)
     local list = {}
     for id, poster in pairs(ns.SiteData:Posters()) do list[id] = poster end
     for id, poster in pairs(ns.SharedSite:Posters(now)) do list[id] = poster end
     for id, poster in pairs(Posters() or {}) do
         local have = list[id]
-        if not have or ns.Relay.Counts(poster) then
-            if have and have["until"] < poster["until"] then poster["until"] = have["until"] end
+        if have and have["until"] < poster["until"] then
+            list[id] = have
+        elseif not have or ns.Relay.Counts(poster) then
             list[id] = poster
         elseif have.vouchers then
             list[id] = WithRelayers(have, poster)
@@ -190,10 +191,22 @@ function Bounties:FirstClaim(posterId)
     return true
 end
 
--- An unpaid claim that counts against the owner (HH-121 step 7): not maybe an alt, and
--- verified by another player's data (Bounties:Verdict)
+-- When a poster ends: ours, or the website's earlier end once its owner removed it
+-- (Bounties:Remove); nil when we know neither
+function Bounties:EndOf(posterId)
+    local ours, site = self:Get(posterId), ns.SiteData:Posters()[posterId]
+    local ends = ours and ours["until"]
+    if site and (not ends or site["until"] < ends) then ends = site["until"] end
+    return ends
+end
+
+-- An unpaid claim that counts against the owner (HH-121 step 7): not maybe an alt, made
+-- before the poster ended (a removal we heard after the claim), and verified by another
+-- player's data (Bounties:Verdict)
 local function CountsAsUnpaid(posterId, pay)
+    local ends = Bounties:EndOf(posterId)
     return pay.status == "unpaid" and ns.Relay.Counts(pay) and not Bounties:LooksLikeAlt(posterId)
+        and not (ends and pay.claimedAt > ends + Bounties.MAX_SKEW)
         and Bounties:CachedVerdict(posterId) == "verified"
 end
 
@@ -543,6 +556,22 @@ function Bounties:ActiveOn(entry, now)
     if entry == nil then return false end
     if now then return #self:ActiveFor(entry.id, now) > 0 end
     return self:HasActive(entry.id)
+end
+
+-- A running poster on this enemy that `killer` did not post: an owner who brings down
+-- their own bounty target makes no catch and earns nothing (author, 2026-12-12), and the
+-- poster keeps running. ActiveOn first, from the cached index: most kills have no poster
+function Bounties:ActiveAgainst(entry, killer)
+    if not self:ActiveOn(entry) then return false end
+    local U = ns.Utils
+    local compact = U.CompactName(entry.id)
+    for _, poster in self:Listed() do
+        if (poster.target == entry.id or (compact and U.CompactName(poster.target) == compact))
+                and self:IsActive(poster) and not U.SameCharacter(poster.owner, killer) then
+            return true
+        end
+    end
+    return false
 end
 
 -- One target's running posters, newest first, merged: { target, posters, count, gold, newest }

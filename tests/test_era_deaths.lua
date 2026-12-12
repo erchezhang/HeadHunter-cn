@@ -263,4 +263,14 @@ return function(T, H)
         H.Fire("PLAYER_DEAD")
         T.eq(#ns.db.deaths, 1, "only the first death")
     end)
+
+    T.case("Mind Control lands while the log already flags the priest friendly: still his kill", function()
+        local ns = Setup()
+        H.guidInfo[PRIEST] = { class = "PRIEST", race = "Scourge", sex = 2, name = "Mind", realm = "Stonespine" }
+        H.FireCLEU(1, "SPELL_AURA_APPLIED", false, PRIEST, "Mind-Stonespine", H.FLAGS_FRIENDLY_PLAYER, 0,
+            ME, "Vati", 0x511, 0, 10912, "Mind Control", 32, "DEBUFF")
+        H.Fire("PLAYER_DEAD")
+        T.eq(ns.db.deaths[1] and ns.db.deaths[1].killer.key, "Mind-Stonespine", "the priest")
+        T.noErrors()
+    end)
 end

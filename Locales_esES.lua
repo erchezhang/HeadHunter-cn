@@ -767,6 +767,7 @@ local ES = {
     BOUNTY_OWNER_CHAT = "|cffffd100Cobraron tu recompensa:|r %s derribó a |cffff4040%s|r (%s, %s). Paga en el próximo buzón.",
     BOUNTY_NO_CLAIM_LEVEL = "Sin recompensa: %s tiene 10+ niveles menos que tú (cazar a los débiles también es gankear)",
     BOUNTY_NO_CLAIM_REPEAT = "Sin recompensa: ya cobraste una por %s hace menos de 7 días.",
+    BOUNTY_NO_CATCH_REPEAT = "Sin captura: ya abatiste a %s por su recompensa hace menos de 7 días.",
     BOUNTY_PAID = "|cffffd100%s pagó la recompensa de %s.|r",
     BOUNTY_MAIL_SUBJECT = "Recompensa HeadHunter: %s",
     BOUNTY_MAIL_BODY = "Derribaste a %s. Motivo de la recompensa: %s. ¡Gracias, cazador!",
