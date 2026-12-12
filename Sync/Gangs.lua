@@ -261,9 +261,23 @@ function Gangs:Sim()
     return simGang
 end
 
+-- When we last kicked each player (Utils.CompactName -> time), whatever the website said
+-- of the kick
+local function KickTimes(actions)
+    local times = {}
+    for _, action in ipairs(actions) do
+        local compact = action.kind == "kick" and ns.Utils.CompactName(action.player)
+        if compact and (not times[compact] or action.t > times[compact]) then times[compact] = action.t end
+    end
+    return times
+end
+
 -- Our gang: the website's, with our actions it has not answered yet laid over it.
 -- { name, leader, members = { { key, class, race, sex, level } }, pending (true while
--- an action waits for HeadHunter Sync) } or nil
+-- an action waits for HeadHunter Sync) } or nil. An accepted invite the website has not
+-- made a membership of yet shows its player only until we kick them: the website may
+-- refuse that kick (no membership to end) and the invite would bring them back (author,
+-- 2026-12-13: a member kicked three times was back after each login)
 function Gangs:Mine()
     local me = Me()
     if simGang then return simGang end
@@ -282,7 +296,9 @@ function Gangs:Mine()
         if site then break end
     end
     local results = self:Results()
-    for _, action in ipairs(self:Actions()) do
+    local actions = self:Actions()
+    local kicked = KickTimes(actions)
+    for _, action in ipairs(actions) do
         local result = results[action.uid]
         if (not result or result.status == "waiting") and not (kickedAt and action.t <= kickedAt) then
             if action.kind == "create" then
@@ -301,7 +317,8 @@ function Gangs:Mine()
                 gang = Gangs.Without(gang, action.player)
             elseif action.kind == "lead" and gang then
                 gang = Gangs.With(gang, "leader", action.player)
-            elseif action.kind == "invite" and action.accepted and gang then
+            elseif action.kind == "invite" and action.accepted and gang
+                    and not ((kicked[ns.Utils.CompactName(action.player) or ""] or 0) > action.t) then
                 local known = false
                 for _, member in ipairs(gang.members) do
                     if ns.Utils.SameCharacter(member.key, action.player) then known = true end

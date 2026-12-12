@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **A gang kick holds.** A player who accepted your invite in game but whose HeadHunter Sync never told the website stayed in your gang after you kicked them: once the website answered, the invite brought them back at the next login. A kick now always wins over an earlier invite of the same player.
+
 - **Remove your bounty.** On the poster of a player you put a bounty on, the button now says Remove my bounty, as long as nobody has claimed it. It asks first, and its tooltip says how it spreads: players online with HeadHunter stop seeing it within seconds, others after they log in or sync, and older HeadHunter versions may show it until it runs out. A kill before you removed it still claims it; nobody can claim it after.
 
 - **One catch per bounty target.** A player who is not WANTED but has a gold bounty on them now counts as your catch once a week, as the bounty is claimed once. Bringing them down again for the same bounty no longer sends a new catch each time; you see "No catch: you brought ... down for their bounty less than 7 days ago" instead. A WANTED player is caught every time, as before, and catching someone while they were WANTED does not stop a bounty catch of them later. Bringing down the target of your own bounty is no catch and earns no bounty points, and your bounty keeps running for the others.
