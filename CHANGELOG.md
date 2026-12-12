@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **One catch per bounty target.** A player who is not WANTED but has a gold bounty on them now counts as your catch once a week, as the bounty is claimed once. Bringing them down again for the same bounty no longer sends a new catch each time; you see "No bounty: you claimed one on ... less than 7 days ago" instead. A WANTED player is caught every time, as before.
+
 - **Mind Control deaths count.** A priest who Mind Controls you and walks you off a cliff, into lava or into mobs now gets the kill, when you die while controlled or within 5 seconds after. On Classic Era the combat log names the priest. On WoW Forever HeadHunter knows him when he has a nameplate or is your target; if not, the one enemy priest you saw in the last 10 seconds gets it as a likely kill, and with two or more priests nearby nobody does. Other debuffs alone still never make a death PvP.
 
 - **Bounty by their level now.** Bringing down a Bully, a WANTED player or a bounty target is judged on the highest level you saw them at (target, mouseover, nameplate or your group's target), not the level of an old kill. A Bully killed at 59 by a 60 no longer counts as 10+ levels below you, and a player shown as ?? never does. A WANTED player you see as ?? is too high for you to join a posse against, as when a death report shows them as ??.

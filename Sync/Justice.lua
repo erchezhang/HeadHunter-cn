@@ -230,10 +230,35 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
         end
         return nil
     end
+    local me = ns.Utils.UnitKey("player")
+    if not Wanted.Hunted(entry) and self:CaughtBefore(entry.id, killer or me) then
+        -- Only a player's bounty on them, and this killer brought them down for it already
+        -- (author, 2026-12-12: six catches of one bounty target in 22 minutes)
+        ns.Log:Add("info", "Kill of " .. tostring(entry.key or entry.id) .. " skipped: their bounty was caught already")
+        if not killer or ns.Utils.SameCharacter(killer, me) then
+            ns:Print(string.format(L.BOUNTY_NO_CLAIM_REPEAT, ns.Bounties.TargetName(entry.id)))
+        end
+        return nil
+    end
     -- Every HeadHunter who saw it earns marks (Rules/Marks.lua), even when a
     -- groupmate's catch record got stored first
     ns.Events:Fire("HH_CATCH_WITNESSED", entry, how)
     return self:Record(entry, how, killer)
+end
+
+-- This killer's catch of this outlaw within Bounties.PAIR_COOLDOWN, older than DEDUPE (a
+-- newer one is the same kill, Justice:Record): a target who is not WANTED is caught for
+-- their bounty once a week per killer, as a bounty is claimed (HH-122)
+function Justice:CaughtBefore(outlawId, killer)
+    local now = ns.Utils.ServerTime()
+    for _, record in self:All() do
+        local age = now - (tonumber(record.t) or 0)
+        if record.outlaw == outlawId and age >= self.DEDUPE and age < ns.Bounties.PAIR_COOLDOWN
+                and ns.Utils.SameCharacter(record.killer, killer) then
+            return true
+        end
+    end
+    return false
 end
 
 -- Enemies we hit but who did not die: forgotten after the window (a new one is added

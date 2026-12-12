@@ -654,6 +654,11 @@ return function(T, H)
         Settle()
         T.eq(ns.Bounties:Payment(second), nil, "no claim an hour later")
         T.ok(H.Printed("No bounty: you claimed one on Grim.*less than 7 days ago"), "told why")
+        local catches = 0
+        for _, record in ns.Justice:All() do
+            if record.outlaw == ns.Wanted:ByKey("Grim-Stonespine").id then catches = catches + 1 end
+        end
+        T.eq(catches, 1, "and no second catch: not WANTED, only posted")
 
         Death(ns, "Moo-Firemaw", "Hoof-Stonespine", 600)
         Death(ns, "Pip-Firemaw", "Hoof-Stonespine", 500)
