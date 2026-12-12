@@ -222,4 +222,45 @@ return function(T, H)
         H.Fire("PLAYER_DEAD")
         T.eq(#ns.db.deaths, 0, "PvE")
     end)
+
+    local PRIEST = "Player-7-CCCC"
+
+    local function MindControl(subevent)
+        H.FireCLEU(1, subevent, false, PRIEST, "Mind-Stonespine", H.FLAGS_HOSTILE_PLAYER, 0,
+            ME, "Vati", 0x511, 0, 10912, "Mind Control", 32, "DEBUFF")
+    end
+
+    T.case("Mind Controlled off a cliff: the priest gets the kill", function()
+        local ns = Setup()
+        H.guidInfo[PRIEST] = { class = "PRIEST", race = "Scourge", sex = 2, name = "Mind", realm = "Stonespine" }
+        MindControl("SPELL_AURA_APPLIED")
+        H.clock = H.clock + 20
+        MindControl("SPELL_AURA_REMOVED")
+        H.Fire("PLAYER_DEAD")
+        local report = ns.db.deaths[1]
+        T.eq(report.killer.key, "Mind-Stonespine", "the priest")
+        T.eq(report.killer.class, "PRIEST", "class from GUID")
+        T.eq(report.confidence, "exact", "exact")
+        T.eq(#report.assists, 0, "no assists")
+        T.noErrors()
+    end)
+
+    T.case("a death long after the Mind Control ended is not the priest's", function()
+        local ns = Setup()
+        MindControl("SPELL_AURA_APPLIED")
+        MindControl("SPELL_AURA_REMOVED")
+        H.clock = H.clock + ns.MindControl.GRACE + 1
+        Swing(MOB, "Defias Thug", H.FLAGS_HOSTILE_NPC, 200, 10)
+        H.Fire("PLAYER_DEAD")
+        T.eq(#ns.db.deaths, 0, "PvE")
+    end)
+
+    T.case("a Mind Control is forgotten after the death it caused", function()
+        local ns = Setup()
+        MindControl("SPELL_AURA_APPLIED")
+        H.Fire("PLAYER_DEAD")
+        Swing(MOB, "Defias Thug", H.FLAGS_HOSTILE_NPC, 200, 10)
+        H.Fire("PLAYER_DEAD")
+        T.eq(#ns.db.deaths, 1, "only the first death")
+    end)
 end

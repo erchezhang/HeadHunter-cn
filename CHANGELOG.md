@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Mind Control deaths count.** A priest who Mind Controls you and walks you off a cliff, into lava or into mobs now gets the kill, when you die while controlled or within 5 seconds after. On Classic Era the combat log names the priest. On WoW Forever HeadHunter knows him when he has a nameplate or is your target; if not, the one enemy priest you saw in the last 10 seconds gets it as a likely kill, and with two or more priests nearby nobody does. Other debuffs alone still never make a death PvP.
+
 - **Bounty by their level now.** Bringing down a Bully, a WANTED player or a bounty target is judged on the highest level you saw them at (target, mouseover, nameplate or your group's target), not the level of an old kill. A Bully killed at 59 by a 60 no longer counts as 10+ levels below you, and a player shown as ?? never does. A WANTED player you see as ?? is too high for you to join a posse against, as when a death report shows them as ??.
 
 - **A one-shot from stealth is recorded.** On WoW Forever, when the game hides who hit you in the death recap but still names the player, HeadHunter now counts your death when that player is of the other faction. A death HeadHunter does not record now says why in `/hh log`: no enemy player in the death recap (with the last hit), or no recap and no enemy seen; the log also says when HeadHunter pauses in a dungeon, raid, battleground or arena, where nothing is recorded. Send us a screenshot of it if a death goes missing.

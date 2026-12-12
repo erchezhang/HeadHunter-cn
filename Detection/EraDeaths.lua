@@ -17,6 +17,8 @@
 --     healed or buffed an attacker, or put a debuff on us (stun, slow, fear), is an
 --     assist with no damage, so "killed while his friend healed him" is a Duo. Only
 --     next to a hostile player who did damage: a debuff alone never makes a PvP death
+--   - Mind Control (author, 2026-12-12): no enemy hit but a death during the charm or
+--     just after it is the priest's kill (Detection/MindControl.lua)
 
 local addonName, ns = ...
 
@@ -49,6 +51,9 @@ local AMOUNT_INDEX = {
 -- An aura from a hostile player: a DEBUFF on us, or a BUFF on one of our attackers
 local AURA_EVENTS = { SPELL_AURA_APPLIED = true, SPELL_AURA_REFRESH = true, SPELL_AURA_APPLIED_DOSE = true }
 local AURA_TYPE_INDEX = 15
+local SPELL_ID_INDEX = 12
+-- Mind Control on us: the priest gets a death with no enemy hit (Detection/MindControl.lua)
+local CHARM_EVENTS = { SPELL_AURA_APPLIED = true, SPELL_AURA_REFRESH = true }
 local HEAL_EVENTS = { SPELL_HEAL = true, SPELL_PERIODIC_HEAL = true }
 
 -- A hostile hunter/warlock doing any of these to his own pet reveals the owner
@@ -97,6 +102,7 @@ function EraDeaths:Reset()
     wipe(accomplices)
     engage = nil
     killingBlow = nil
+    ns.MindControl:Reset()
 end
 
 local function OwnerId(owner)
@@ -212,6 +218,11 @@ function EraDeaths:OnCombatLog()
         if kind == "npc" then NoteMobHit(lastHit.at) end
     end
 
+    if destGUID == playerGUID and subevent == "SPELL_AURA_REMOVED"
+        and ns.MindControl:IsSpell((select(SPELL_ID_INDEX, CombatLogGetCurrentEventInfo()))) then
+        ns.MindControl:Ended(ns.Utils.Now())
+    end
+
     if not IsHostile(sourceFlags) then return end
 
     if IsPlayer(sourceFlags) then
@@ -228,6 +239,10 @@ function EraDeaths:OnCombatLog()
         end
         if AURA_EVENTS[subevent] or HEAL_EVENTS[subevent] then
             NoteAccomplice(subevent, sourceGUID, sourceName, destGUID, destFlags)
+        end
+        if destGUID == playerGUID and CHARM_EVENTS[subevent]
+            and ns.MindControl:IsSpell((select(SPELL_ID_INDEX, CombatLogGetCurrentEventInfo()))) then
+            ns.MindControl:Began({ guid = sourceGUID, name = sourceName })
         end
     end
 
@@ -358,7 +373,12 @@ function EraDeaths:OnPlayerDead()
     end
 
     if #list == 0 then
+        local charmer, charmConfidence = ns.MindControl:Charmer(now)
         self:Reset()
+        if charmer then
+            ns:Debug("Death: Mind Controlled by", tostring(charmer.key or charmer.name))
+            ns.Events:Fire("HH_DEATH_REPORT", { killer = charmer, assists = {}, confidence = charmConfidence }, "combatlog")
+        end
         return
     end
 

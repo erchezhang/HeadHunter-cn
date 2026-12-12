@@ -62,6 +62,7 @@ Core\Demo.lua
 Detection\EnemyCache.lua
 Detection\Layer.lua
 Detection\PetOwners.lua
+Detection\MindControl.lua
 Detection\Classify.lua
 Detection\DeathReports.lua
 Detection\EraDeaths.lua

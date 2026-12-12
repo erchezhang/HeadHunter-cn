@@ -198,4 +198,85 @@ return function(T, H)
         H.Advance(0.3)
         T.eq(#ns.db.deaths, 1, "only one report")
     end)
+
+    local PRIEST, OTHER_PRIEST = "Player-4613-00C1A001", "Player-4613-00C1A002"
+    local FALL = { event = "ENVIRONMENTAL_DAMAGE", sourceName = "Falling", overkill = 120, amount = 400,
+        timestamp = 1790109611.265, currentHP = 280 }
+
+    local function CharmSetup()
+        H.playerAuras = {}
+        _G.C_UnitAuras = { GetAuraDataByIndex = function(_, i) return H.playerAuras[i] end }
+        return H.Boot({ client = "forever" })
+    end
+
+    local function Priest(unit, guid, name)
+        H.units[unit] = { name = name, realm = "Blam", level = 40, class = "PRIEST", race = "Scourge",
+            sex = 2, faction = "Horde", isPlayer = true, guid = guid }
+        H.Fire("NAME_PLATE_UNIT_ADDED", unit)
+    end
+
+    local function Charm(sourceUnit)
+        H.playerAuras = { { name = "Mind Control", spellId = 10912, sourceUnit = sourceUnit } }
+        H.Fire("UNIT_AURA", "player")
+    end
+
+    T.case("Mind Controlled off a cliff by a priest on a nameplate: his exact kill", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        Charm("nameplate2")
+        H.recap = { FALL }
+        H.Fire("PLAYER_DEAD")
+        H.Advance(0.3)
+        local report = ns.db.deaths[1]
+        T.eq(report.killer.key, "Mind Blam", "the priest")
+        T.eq(report.confidence, "exact", "exact")
+        T.noErrors()
+    end)
+
+    T.case("a caster with no unit token: the one enemy priest nearby, inferred", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        Charm(nil)
+        H.recap = { FALL }
+        H.Fire("PLAYER_DEAD")
+        H.Advance(0.3)
+        local report = ns.db.deaths[1]
+        T.eq(report.killer.key, "Mind Blam", "the priest")
+        T.eq(report.confidence, "inferred", "inferred")
+    end)
+
+    T.case("two enemy priests nearby and no caster: no guess", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        Priest("nameplate3", OTHER_PRIEST, "Soul")
+        Charm(nil)
+        H.recap = { FALL }
+        H.Fire("PLAYER_DEAD")
+        H.Advance(0.3)
+        T.eq(#ns.db.deaths, 0, "no report")
+    end)
+
+    T.case("a fall long after the Mind Control ended is not the priest's", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        Charm("nameplate2")
+        H.playerAuras = {}
+        H.Fire("UNIT_AURA", "player")
+        H.Advance(ns.MindControl.GRACE + 1)
+        H.recap = { FALL }
+        H.Fire("PLAYER_DEAD")
+        H.Advance(0.3)
+        T.eq(#ns.db.deaths, 0, "no report")
+    end)
+
+    T.case("other debuffs before a fall are not a PvP death", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        H.playerAuras = { { name = "Shadow Word: Pain", spellId = 10894, sourceUnit = "nameplate2" } }
+        H.Fire("UNIT_AURA", "player")
+        H.recap = { FALL }
+        H.Fire("PLAYER_DEAD")
+        H.Advance(0.3)
+        T.eq(#ns.db.deaths, 0, "no report")
+    end)
 end
