@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **One catch per bounty target.** A player who is not WANTED but has a gold bounty on them now counts as your catch once a week, as the bounty is claimed once. Bringing them down again for the same bounty no longer sends a new catch each time; you see "No bounty: you claimed one on ... less than 7 days ago" instead. A WANTED player is caught every time, as before.
+- **One catch per bounty target.** A player who is not WANTED but has a gold bounty on them now counts as your catch once a week, as the bounty is claimed once. Bringing them down again for the same bounty no longer sends a new catch each time; you see "No bounty: you claimed one on ... less than 7 days ago" instead. A WANTED player is caught every time, as before. Bringing down the target of your own bounty is no catch and earns no bounty points, and your bounty keeps running for the others.
 
 - **Mind Control deaths count.** A priest who Mind Controls you and walks you off a cliff, into lava or into mobs now gets the kill, when you die while controlled or within 5 seconds after. On Classic Era the combat log names the priest. On WoW Forever HeadHunter knows him when he has a nameplate or is your target; if not, the one enemy priest you saw in the last 10 seconds gets it as a likely kill, and with two or more priests nearby nobody does. Other debuffs alone still never make a death PvP.
 

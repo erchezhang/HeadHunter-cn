@@ -623,6 +623,22 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("bringing down our own bounty target: no catch, no points, the bounty runs on", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local poster = ns.Bounties:Post("Grim-Stonespine", 1, 5, 3)
+        PartyKill("Grim-Stonespine")
+        Settle()
+        local catches = 0
+        for _ in ns.Justice:All() do catches = catches + 1 end
+        T.eq(catches, 0, "no catch")
+        T.eq(ns.Marks:Total(), 0, "no bounty points")
+        T.eq(ns.Bounties:IsActive(poster), true, "the bounty still runs")
+        T.eq(#ns.Bounties:Board(), 1, "and is still listed")
+        T.noErrors()
+    end)
+
     T.case("one kill claims one bounty: the largest; the others stay open", function()
         local ns = H.Boot({ client = "era" })
         Death(ns, "Tallon-Firemaw", "Grim-Stonespine", 600)

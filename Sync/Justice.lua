@@ -207,7 +207,7 @@ function Justice.KillerWho(record)
 end
 
 -- An enemy player died by our hand or our group's: a catch if WANTED right now, at
--- large, or with a player's bounty on them (HH-118). HH-173: never one of our own
+-- large, or with another player's bounty on them (HH-118). HH-173: never one of our own
 -- faction (the WANTED list holds both; a first-name honor line or a seen death could
 -- still point at one of ours)
 function Justice:OnEnemyKilled(key, guid, how, killer)
@@ -218,7 +218,8 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
         ns.Log:Add("info", "Kill of " .. tostring(entry.key or entry.id) .. " skipped: our own faction")
         return nil
     end
-    if not (Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry)) then
+    local me = ns.Utils.UnitKey("player")
+    if not (Wanted.Hunted(entry) or Justice.BountyAgainst(entry, killer or me)) then
         -- Hall of Shame: a bully, or the other faction's Deadbeat (HH-118). Bounty points
         -- only, no catch: they stay listed and their WANTED count goes on (author, 2026-09-28);
         -- the kill is kept as a punishment (Sync/Punishments.lua)
@@ -230,7 +231,6 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
         end
         return nil
     end
-    local me = ns.Utils.UnitKey("player")
     if not Wanted.Hunted(entry) and self:CaughtBefore(entry.id, killer or me) then
         -- Only a player's bounty on them, and this killer brought them down for it already
         -- (author, 2026-12-12: six catches of one bounty target in 22 minutes)
@@ -244,6 +244,22 @@ function Justice:OnEnemyKilled(key, guid, how, killer)
     -- groupmate's catch record got stored first
     ns.Events:Fire("HH_CATCH_WITNESSED", entry, how)
     return self:Record(entry, how, killer)
+end
+
+-- A running poster on this enemy that `killer` did not post: an owner who brings down
+-- their own bounty target makes no catch and earns nothing (author, 2026-12-12), and the
+-- poster keeps running
+function Justice.BountyAgainst(entry, killer)
+    local Bounties, U = ns.Bounties, ns.Utils
+    if not Bounties:ActiveOn(entry) then return false end
+    local compact = U.CompactName(entry.id)
+    for _, poster in Bounties:Listed() do
+        if (poster.target == entry.id or (compact and U.CompactName(poster.target) == compact))
+                and Bounties:IsActive(poster) and not U.SameCharacter(poster.owner, killer) then
+            return true
+        end
+    end
+    return false
 end
 
 -- This killer's catch of this outlaw within Bounties.PAIR_COOLDOWN, older than DEDUPE (a
