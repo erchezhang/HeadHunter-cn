@@ -312,4 +312,22 @@ return function(T, H)
         T.ok(ns.MindControl:Report(H.clock) ~= nil, "read")
         T.noErrors()
     end)
+
+    T.case("secret spell IDs in combat: the game's charmed state decides, and a charm is never ended by a guess", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        local hidden = { 10912 }
+        _G.issecretvalue = function(value) return value == hidden end
+        H.playerAuras = { { name = "Mind Control", spellId = hidden } }
+        _G.UnitIsCharmed = function() return true end
+        ns.MindControl:OnPlayerAura()
+        _G.UnitIsCharmed = nil
+        ns.MindControl:OnPlayerAura()
+        H.Advance(ns.MindControl.GRACE + 30)
+        local report = ns.MindControl:Report(H.clock)
+        _G.issecretvalue = nil
+        T.ok(report ~= nil and report.killer.key == "Mind Blam", "still charmed: the lone priest")
+        T.eq(report and report.confidence, "inferred", "a guess")
+        T.noErrors()
+    end)
 end

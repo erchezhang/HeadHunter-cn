@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **No more Mind Control errors in combat.** On WoW Forever, 1.4.2 showed an error on every aura change during a fight, because the game hides the details of what changed. HeadHunter now reads your auras instead. When the game also hides which spell an aura is, it asks the game whether you are Mind Controlled, so a charm is still seen in combat and never ended too early.
+
 - **A gang kick holds.** A player who accepted your invite in game but whose HeadHunter Sync never told the website stayed in your gang after you kicked them: once the website answered, the invite brought them back at the next login. A kick now always wins over an earlier invite of the same player.
 
 - **Remove your bounty.** On the poster of a player you put a bounty on, the button now says Remove my bounty, as long as nobody has claimed it. It asks first, and its tooltip says how it spreads: players online with HeadHunter stop seeing it within seconds, others after they log in or sync, and older HeadHunter versions may show it until it runs out. A kill before you removed it still claims it; nobody can claim it after.

@@ -23,12 +23,8 @@ MindControl.GRACE = 5
 MindControl.GUESS_WINDOW = 10
 MindControl.MAX_AURAS = 40
 
--- The charm on us: { caster = { guid?, key?, name }?, endedAt? }
+-- The charm on us: { caster = { guid?, key?, name }?, guess (the lone priest when it began)?, endedAt? }
 local charm
-
-function MindControl:Began(caster)
-    charm = { caster = caster }
-end
 
 function MindControl:Ended(now)
     if charm and not charm.endedAt then charm.endedAt = now end
@@ -55,12 +51,17 @@ local function LonePriest()
     return candidate
 end
 
+-- A charm begins. With no caster, the lone priest is guessed now, while he is near
+function MindControl:Began(caster)
+    charm = { caster = caster, guess = not caster and LonePriest() or nil }
+end
+
 -- The priest of a charm still running or ended within GRACE: enemy, confidence, or nil
 local function Charmer(now)
     if not charm or (charm.endedAt and now - charm.endedAt > MindControl.GRACE) then return nil end
     local caster = charm.caster
     if caster then return ns.DeathReports.EnemyOf(caster), "exact" end
-    local priest = LonePriest()
+    local priest = charm.guess or LonePriest()
     if priest then return ns.DeathReports.EnemyFromRecord(priest), "inferred" end
     return nil
 end
@@ -80,22 +81,51 @@ local function CasterOf(aura)
     return { guid = record.guid, key = record.key, name = record.key }
 end
 
--- Forever: walks our harmful auras for Mind Control, a charm begins or ends
-function MindControl:ScanPlayer()
+-- Whether the game says we are charmed: true, false, or nil when it cannot be read
+local function Charmed()
     local U = ns.Utils
-    for i = 1, self.MAX_AURAS do
-        local aura = U.SafeCall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
-        if type(aura) ~= "table" then break end
-        if self:IsSpell(aura.spellId) then
-            if not charm or charm.endedAt then
-                self:Began(CasterOf(aura))
-            elseif not charm.caster then
-                charm.caster = CasterOf(aura)
-            end
-            return
+    return U.Accessible(U.SafeCall(_G.UnitIsCharmed, "player"))
+end
+
+-- The Mind Control among our harmful auras, and whether an aura could not be read (in
+-- combat on WoW Forever its spell ID may be a secret value)
+local function FindCharm()
+    local U = ns.Utils
+    local unreadable = false
+    for i = 1, MindControl.MAX_AURAS do
+        local result = U.SafeCall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
+        if result == nil then break end
+        local aura = U.Accessible(result)
+        local spellId = type(aura) == "table" and U.Accessible(aura.spellId) or nil
+        if spellId == nil then
+            unreadable = true
+        elseif MindControl.SPELLS[tonumber(spellId)] then
+            return aura, unreadable
         end
     end
-    self:Ended(U.Now())
+    return nil, unreadable
+end
+
+-- Forever: a charm begins or ends. When an aura cannot be read, the game's charmed state
+-- decides (author, 2026-12-13: a player's report that spell IDs may be secret in combat),
+-- the caster then guessed as the lone priest; when neither can be read, nothing changes,
+-- so a running charm is never ended by a guess
+function MindControl:ScanPlayer()
+    local aura, unreadable = FindCharm()
+    if aura then
+        if not charm or charm.endedAt then
+            self:Began(CasterOf(aura))
+        elseif not charm.caster then
+            charm.caster = CasterOf(aura)
+        end
+        return
+    end
+    local charmed = unreadable and Charmed()
+    if charmed == true then
+        if not charm or charm.endedAt then self:Began(nil) end
+    elseif not unreadable or charmed == false then
+        self:Ended(ns.Utils.Now())
+    end
 end
 
 -- Whether a UNIT_AURA update can start or end a charm: a full update, anything while
