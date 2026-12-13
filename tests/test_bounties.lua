@@ -623,6 +623,129 @@ return function(T, H)
         T.noErrors()
     end)
 
+    T.case("bringing down our own bounty target: no catch, no points, the bounty runs on", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local poster = ns.Bounties:Post("Grim-Stonespine", 1, 5, 3)
+        PartyKill("Grim-Stonespine")
+        Settle()
+        local catches = 0
+        for _ in ns.Justice:All() do catches = catches + 1 end
+        T.eq(catches, 0, "no catch")
+        T.eq(ns.Marks:Total(), 0, "no bounty points")
+        T.eq(ns.Bounties:IsActive(poster), true, "the bounty still runs")
+        T.eq(#ns.Bounties:Board(), 1, "and is still listed")
+        T.noErrors()
+    end)
+
+    T.case("removing our bounty: it ends now, peers hear it, the poster offers it", function()
+        local ns = H.Boot({ client = "era" })
+        H.inGuild = true
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local poster = ns.Bounties:Post("Grim-Stonespine", 1, 5, 3)
+        T.eq(ns.Poster.Content("Grim-Stonespine").canRemove, true, "the poster offers to remove it")
+        H.Advance(3)
+        local before = #Sent("^1AW:")
+        H.serverTime = H.serverTime + 120
+        T.eq(ns.Bounties:Remove("Grim-Stonespine"), true, "removed")
+        T.eq(ns.Bounties:IsActive(poster), false, "ended")
+        T.eq(poster["until"], H.serverTime, "ends now")
+        T.eq(#ns.Bounties:Board(), 0, "off the board")
+        T.eq(ns.Bounties:Removable("Grim-Stonespine"), nil, "nothing left to remove")
+        T.ok(H.Printed("Bounty removed:.*5g on Grim"), "told")
+        H.Advance(3)
+        T.eq(#Sent("^1AW:"), before + 1, "shared with its new end")
+        T.noErrors()
+    end)
+
+    T.case("a claimed bounty cannot be removed, and a claim after a removal is refused", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        Death(ns, "Vati-Firemaw", "Hoof-Stonespine", 500)
+        Settle()
+        local poster = ns.Bounties:Post("Grim-Stonespine", 1, 5, 3)
+        PeerPayment(ns, poster.id, "Kestrel-Firemaw", "claimed", H.serverTime)
+        T.eq(ns.Bounties:Remove("Grim-Stonespine"), false, "claimed: it stays")
+
+        H.serverTime = H.serverTime + 1800
+        local other = ns.Bounties:Post("Hoof-Stonespine", 1, 5, 3)
+        ns.Bounties:Remove("Hoof-Stonespine")
+        PeerPayment(ns, other.id, "Kestrel-Firemaw", "claimed", H.serverTime + 600)
+        T.eq(ns.Bounties:Payment(other.id), nil, "a claim after the removal does not count")
+        T.noErrors()
+    end)
+
+    T.case("a peer's removal ends our copy of their bounty, never makes it longer", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Tallon-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local t = H.serverTime - 30
+        local id = PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 12, { t = t })
+        T.ok(ns.Bounties:Summary("Grim-Stonespine") ~= nil, "running")
+        local P = ns.Protocol
+        local function Again(untilT)
+            H.Deliver(P.Pack("A", "W", { P.EncodePoster({ owner = "Tallon-Firemaw", target = "Grim-Stonespine", reason = 1,
+                gold = 120000, ["until"] = untilT, t = t }) }), "Tallon-Firemaw")
+        end
+        Again(t + 7 * 86400)
+        T.eq(ns.Bounties:Get(id)["until"], t + 3 * 86400, "not longer")
+        Again(H.serverTime)
+        T.eq(ns.Bounties:Summary("Grim-Stonespine"), nil, "removed by its owner")
+        T.noErrors()
+    end)
+
+    T.case("our kill of our own bounty target is still a catch for another player's bounty on them", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Vati-Firemaw", "Grim-Stonespine", 600)
+        Death(ns, "Tallon-Firemaw", "Grim-Stonespine", 500)
+        Settle()
+        ns.Bounties:Post("Grim-Stonespine", 1, 5, 3)
+        local theirs = PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 12)
+        PartyKill("Grim-Stonespine")
+        Settle()
+        T.eq(ns.Bounties:Payment(theirs).hunter, "Vati-Firemaw", "we claim theirs")
+        T.noErrors()
+    end)
+
+    T.case("a catch while WANTED does not stop a bounty catch of them later in the week", function()
+        local ns = H.Boot({ client = "era" })
+        Death(ns, "Tallon-Firemaw", "Grim-Stonespine", 600)
+        Settle()
+        local outlaw = ns.Wanted:ByKey("Grim-Stonespine").id
+        local t = H.serverTime - 3600
+        ns.db.justice[outlaw .. ":" .. t] = { id = outlaw .. ":" .. t, outlaw = outlaw, t = t, killer = "Vati-Firemaw",
+            hunter = "Vati-Firemaw", how = "combatlog", origin = "local", hunted = true }
+        PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 12)
+        PartyKill("Grim-Stonespine")
+        Settle()
+        local catches = 0
+        for _, record in ns.Justice:All() do
+            if record.outlaw == outlaw then catches = catches + 1 end
+        end
+        T.eq(catches, 2, "the bounty catch is stored")
+        T.noErrors()
+    end)
+
+    T.case("the website's earlier end of a bounty we heard in game is its removal", function()
+        local t = H.serverTime - 3600
+        local data = { format_version = 1, generated_at = H.serverTime - 60, characters = {}, worlds = {
+            ["era|eu|Firemaw"] = { generated_at = H.serverTime - 60, wanted = {}, duels = { alliance = {}, horde = {} },
+                bounties = { { t = t, owner = { name = "Tallon", realm = "Firemaw", faction = "alliance" },
+                    target = { name = "Grim", realm = "Stonespine", faction = "horde", class = "rogue", race = "orc" },
+                    reason = 1, gold = 120000, ["until"] = H.serverTime - 60 } } },
+        } }
+        local ns = H.Boot({ client = "era", siteData = data })
+        Death(ns, "Tallon-Firemaw", "Grim-Stonespine", 4000)
+        Settle()
+        local id = PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 12, { t = t })
+        T.eq(ns.Bounties:Get(id)["until"], t + 3 * 86400, "our copy still runs")
+        T.eq(ns.Bounties:Summary("Grim-Stonespine"), nil, "but the website's end wins")
+        T.eq(ns.Bounties:EndOf(id), H.serverTime - 60, "and is its end")
+        T.noErrors()
+    end)
+
     T.case("one kill claims one bounty: the largest; the others stay open", function()
         local ns = H.Boot({ client = "era" })
         Death(ns, "Tallon-Firemaw", "Grim-Stonespine", 600)
@@ -653,7 +776,12 @@ return function(T, H)
         PartyKill("Grim-Stonespine")
         Settle()
         T.eq(ns.Bounties:Payment(second), nil, "no claim an hour later")
-        T.ok(H.Printed("No bounty: you claimed one on Grim.*less than 7 days ago"), "told why")
+        T.ok(H.Printed("No catch: you brought Grim.*down for their bounty"), "told why")
+        local catches = 0
+        for _, record in ns.Justice:All() do
+            if record.outlaw == ns.Wanted:ByKey("Grim-Stonespine").id then catches = catches + 1 end
+        end
+        T.eq(catches, 1, "and no second catch: not WANTED, only posted")
 
         Death(ns, "Moo-Firemaw", "Hoof-Stonespine", 600)
         Death(ns, "Pip-Firemaw", "Hoof-Stonespine", 500)

@@ -1121,4 +1121,34 @@ return function(T, H)
         T.eq(ns.GangChat:Channel(), nil, "left at once")
         T.ok(not ns.GangChat:Join(), "and not joined again from the old download")
     end)
+
+    T.case("a kick holds after the website refuses it for a member it never had", function()
+        local data = Data({ Gang("Black Hand", "Vati Guda", { "Vati Guda" }) })
+        local ns = Boot(data)
+        H.Slash("gang invite Tobin Ashford")
+        H.Deliver(ns.Protocol.Pack("A", ns.Protocol.TYPES.GANG, { "a;MAGE;24;Scourge;3" }), "Tobin Ashford")
+        local function Names()
+            local names = {}
+            for _, member in ipairs(ns.Gangs:Mine().members) do names[#names + 1] = member.key end
+            return table.concat(names, ",")
+        end
+        T.eq(Names(), "Vati Guda,Tobin Ashford", "joined in game")
+        H.serverTime = H.serverTime + 60
+        H.Slash("gang kick Tobin Ashford")
+        T.eq(Names(), "Vati Guda", "kicked")
+
+        local results = {}
+        for _, action in ipairs(ns.Gangs:Actions()) do
+            if action.kind == "invite" then
+                results[#results + 1] = { uid = action.uid, kind = "invite", status = "waiting", gang = "Black Hand" }
+            elseif action.kind == "kick" then
+                results[#results + 1] = { uid = action.uid, kind = "kick", status = "refused", reason = "not_member" }
+            end
+        end
+        local relogged = Boot(Data({ Gang("Black Hand", "Vati Guda", { "Vati Guda" }) }, results), ns.db)
+        local names = {}
+        for _, member in ipairs(relogged.Gangs:Mine().members) do names[#names + 1] = member.key end
+        T.eq(table.concat(names, ","), "Vati Guda", "still gone after a login and the website's answer")
+        T.noErrors()
+    end)
 end

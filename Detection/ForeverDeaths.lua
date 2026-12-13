@@ -9,6 +9,9 @@
 -- If the recap is empty or unavailable, the killer is guessed from the target and
 -- recent sightings (confidence "inferred").
 --
+-- A recap with no enemy player while we were Mind Controlled (or just after) is the
+-- priest's kill (Detection/MindControl.lua), and so is a death with no recap at all.
+--
 -- HH-166 Pressed from the recap, newest first: currentHP is our HP before each hit. Our HP
 -- before the oldest enemy player's hit counts only when an older entry, no enemy player's,
 -- shows the fight started there (the recap keeps only the last few hits); mobs when an NPC's
@@ -86,14 +89,6 @@ local function SourceOf(entry)
         return { unknownPet = true }
     end
     return nil
-end
-
-local function EnemyOf(source)
-    local DR = ns.DeathReports
-    if source.guid then return DR.EnemyFromCache(source.guid, source.name) end
-    local record = ns.EnemyCache:ByKey(source.key)
-    if record then return DR.EnemyFromRecord(record) end
-    return { key = source.key, name = source.key }
 end
 
 -- report.pressed from the recap (HH-166), nil when neither part is known
@@ -175,12 +170,12 @@ function ForeverDeaths:ReportFromRecap(events)
     killerId = killerId or order[1]
     -- A hunter and their pet are two sources (GUID, and the owner's name) but one
     -- attacker: each player once
-    local killer = EnemyOf(sources[killerId])
+    local killer = ns.DeathReports.EnemyOf(sources[killerId])
     local named = { [ns.RulesEngine.EnemyId(killer) or killerId] = true }
     local assists = {}
     for _, id in ipairs(order) do
         if id ~= killerId then
-            local enemy = EnemyOf(sources[id])
+            local enemy = ns.DeathReports.EnemyOf(sources[id])
             local enemyId = ns.RulesEngine.EnemyId(enemy) or id
             if not named[enemyId] then
                 named[enemyId] = true
@@ -216,6 +211,7 @@ function ForeverDeaths:OnPlayerDead()
     local mapID = U.PlayerMapID()
     local x, y = U.PlayerPosition(mapID)
     local deathTime = U.ServerTime()
+    local charmReport = ns.MindControl:Report(U.Now())
 
     local attempt = 0
     local function Try()
@@ -224,7 +220,7 @@ function ForeverDeaths:OnPlayerDead()
         local events = ReadRecap()
         local report
         if events then
-            report = self:ReportFromRecap(events)
+            report = self:ReportFromRecap(events) or charmReport
             if not report then
                 NotRecorded(string.format("the death recap shows no enemy player (%d hit(s), newest: %s)",
                     #events, DescribeHit(events[1])))
@@ -234,7 +230,7 @@ function ForeverDeaths:OnPlayerDead()
             C_Timer.After(RECAP_RETRY_DELAYS[attempt + 1] - RECAP_RETRY_DELAYS[attempt], Try)
             return
         else
-            report = self:ReportFromFallback()
+            report = charmReport or self:ReportFromFallback()
             if not report then
                 NotRecorded("no death recap, and no enemy player seen in the last 10 s")
                 return

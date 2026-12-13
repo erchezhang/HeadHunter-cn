@@ -67,6 +67,15 @@ function DeathReports.EnemyFromRecord(record)
     }
 end
 
+-- Enemy entry for an attacker known by GUID, or by key only (a pet's owner learned from a
+-- tooltip): { guid?, key?, name }
+function DeathReports.EnemyOf(who)
+    if who.guid then return DeathReports.EnemyFromCache(who.guid, who.name) end
+    local record = ns.EnemyCache:ByKey(who.key)
+    if record then return DeathReports.EnemyFromRecord(record) end
+    return { key = who.key, name = who.key }
+end
+
 -- "60 Night Elf Hunter", with the skull icon for a skull level
 local function Describe(enemy)
     local parts = { ns.Utils.LevelText(enemy.level) }

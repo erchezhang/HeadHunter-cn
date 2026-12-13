@@ -9,6 +9,7 @@
 --           Posse: you, Hunterx
 --           Bounty: 20g by Tallon · Camped me   (HH-118)
 --           [Post a bounty] (our killer, last 24 h)   [Join the posse]
+--           [Remove my bounty] instead, on a player with our own unclaimed bounty
 --
 -- Poster.Content(id, now) is the pure part (tested offline).
 
@@ -98,6 +99,7 @@ function Poster.Content(id, now)
     local canPost, whyNot = ns.Bounties:CanPost(entry.id, now)
     c.canPost = canPost
     c.postLocked, c.postWhy = Poster.PostLock(entry.id, whyNot, now)
+    c.canRemove = ns.Bounties:Removable(entry.id, now) ~= nil
     if entry.wanted then
         c.status = string.format(L.TIP_WANTED, Wanted.RankName(entry.rank), math.floor(entry.kills))
     elseif entry.atLarge then
@@ -282,13 +284,21 @@ local function CreatePosterFrame()
 
     f.postButton = Theme.Button(card, L.BOUNTY_POST_BUTTON, "outline", 150, 26)
     f.postButton:SetPoint("BOTTOMLEFT", 16, 16)
-    f.postButton:SetScript("OnClick", function() ns.BountyDialog:Open(shownId) end)
+    f.postButton:SetScript("OnClick", function()
+        if Poster.shown and Poster.shown.canRemove then
+            Poster.AskRemove(shownId)
+        else
+            ns.BountyDialog:Open(shownId)
+        end
+    end)
     if f.postButton.SetMotionScriptsWhileDisabled then f.postButton:SetMotionScriptsWhileDisabled(true) end
     f.postButton:HookScript("OnEnter", function(self)
-        if self:IsEnabled() or not GameTooltip then return end
+        if not GameTooltip then return end
+        local c = Poster.shown
+        local text = c and c.canRemove and L.BOUNTY_REMOVE_TIP or (not self:IsEnabled() and (c and c.postWhy or L.BOUNTY_ERR_LEVEL))
+        if not text then return end
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        local c = Poster.Content(shownId)
-        GameTooltip:SetText(c and c.postWhy or L.BOUNTY_ERR_LEVEL, 1, 1, 1, 1, true)
+        GameTooltip:SetText(text, 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     f.postButton:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -338,9 +348,23 @@ function Poster:Refresh()
     frame.joinButton:SetShown(c.canJoin or c.notYourLevel)
     frame.joinButton:SetEnabled(c.canJoin == true)
     frame.joinButton:SetText(c.notYourLevel and L.POSSE_NOT_YOUR_LEVEL or L.POSSE_JOIN)
-    frame.postButton:SetShown(c.canPost or c.postLocked)
-    frame.postButton:SetEnabled(c.canPost == true)
+    frame.postButton:SetShown(c.canPost or c.postLocked or c.canRemove)
+    frame.postButton:SetEnabled(c.canPost == true or c.canRemove)
+    frame.postButton:SetText(c.canRemove and L.BOUNTY_REMOVE_BUTTON or L.BOUNTY_POST_BUTTON)
     self.shown = c
+end
+
+Poster.REMOVE_POPUP = "HEADHUNTER_REMOVE_BOUNTY"
+
+-- Asks before removing our bounty on this enemy, saying it may take a while to reach everyone
+function Poster.AskRemove(id)
+    local poster = ns.Bounties:Removable(id)
+    if not poster then return false end
+    StaticPopupDialogs[Poster.REMOVE_POPUP].text = string.format(L.BOUNTY_REMOVE_POPUP,
+        ns.Bounties.Gold(poster.gold), ns.Bounties.TargetName(poster.target))
+    StaticPopupDialogs[Poster.REMOVE_POPUP].OnAccept = function() ns.Bounties:Remove(id) end
+    StaticPopup_Show(Poster.REMOVE_POPUP)
+    return true
 end
 
 function Poster:Show(id)
@@ -374,6 +398,14 @@ function Poster:ShownId()
 end
 
 ns.Events:Register("HH_INITIALIZED", function()
+    StaticPopupDialogs[Poster.REMOVE_POPUP] = {
+        text = "",
+        button1 = L.BOUNTY_REMOVE_BUTTON,
+        button2 = CANCEL,
+        timeout = 0,
+        hideOnEscape = 1,
+        preferredIndex = 3,
+    }
     local refresh = function() Poster:Refresh() end
     for _, event in ipairs({ "HH_WANTED_UPDATED", "HH_POSSE_CHANGED", "HH_BOUNTY_UPDATED" }) do
         ns.Events:Register(event, refresh, OWNER)
