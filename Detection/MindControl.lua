@@ -98,15 +98,21 @@ function MindControl:ScanPlayer()
     self:Ended(U.Now())
 end
 
--- Whether a UNIT_AURA update can start or end a charm: a full update, a Mind Control
--- added, or anything removed while charmed. Most updates are none of these
+-- Whether a UNIT_AURA update can start or end a charm: a full update, anything while
+-- charmed, or a Mind Control added. Most updates are none of these. On WoW Forever the
+-- update's fields may be secret values, which may not be tested (seen in game 2026-12-13:
+-- an error on every aura change): what cannot be read counts as a maybe, and the auras
+-- are read
 function MindControl:Matters(info)
-    if type(info) ~= "table" or info.isFullUpdate then return true end
-    if charm and not charm.endedAt and type(info.removedAuraInstanceIDs) == "table" then return true end
-    if type(info.addedAuras) == "table" then
-        for _, aura in ipairs(info.addedAuras) do
-            if type(aura) == "table" and self:IsSpell(aura.spellId) then return true end
-        end
+    if type(info) ~= "table" or (charm and not charm.endedAt) then return true end
+    local U = ns.Utils
+    if U.Accessible(info.isFullUpdate) ~= false then return true end
+    if info.addedAuras == nil then return false end
+    local added = U.Accessible(info.addedAuras)
+    if type(added) ~= "table" then return true end
+    for _, aura in ipairs(added) do
+        local readable = U.Accessible(aura)
+        if type(readable) ~= "table" or self:IsSpell(readable.spellId) then return true end
     end
     return false
 end

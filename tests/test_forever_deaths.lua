@@ -295,9 +295,21 @@ return function(T, H)
         local ns = CharmSetup()
         Priest("nameplate2", PRIEST, "Mind")
         H.playerAuras = { { name = "Mind Control", spellId = 10912, sourceUnit = "nameplate2" } }
-        ns.MindControl:OnPlayerAura({ addedAuras = { { spellId = 10894 } } })
+        ns.MindControl:OnPlayerAura({ isFullUpdate = false, addedAuras = { { spellId = 10894 } } })
         T.eq(ns.MindControl:Report(H.clock), nil, "not read")
-        ns.MindControl:OnPlayerAura({ addedAuras = { { spellId = 10912 } } })
+        ns.MindControl:OnPlayerAura({ isFullUpdate = false, addedAuras = { { spellId = 10912 } } })
         T.ok(ns.MindControl:Report(H.clock) ~= nil, "read when Mind Control is added")
+    end)
+
+    T.case("an aura update whose fields are secret is never tested, the auras are read", function()
+        local ns = CharmSetup()
+        Priest("nameplate2", PRIEST, "Mind")
+        local ids = {}
+        _G.issecretvalue = function(value) return value == false or value == ids end
+        H.playerAuras = { { name = "Mind Control", spellId = 10912, sourceUnit = "nameplate2" } }
+        ns.MindControl:OnPlayerAura({ isFullUpdate = false, updatedAuraInstanceIDs = ids })
+        _G.issecretvalue = nil
+        T.ok(ns.MindControl:Report(H.clock) ~= nil, "read")
+        T.noErrors()
     end)
 end
