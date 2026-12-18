@@ -11,7 +11,7 @@ local DE = {
     LOADED = "v%s geladen. Befehle: |cffffff00/hh help|r",
     FOREVER_SAVED_VARS = "|cffff8800WoW Forever ist im Testmodus:|r Dieser Client lädt gespeicherte Daten nicht zurück (ein bekanntes Client-Problem), deshalb werden deine Listen und Einstellungen bei jedem Neuladen zurückgesetzt. Beim Einloggen füllen andere HeadHunter sie wieder auf.",
     FOREVER_SAVED_VARS_SHORT = "Forever-Testmodus: gespeicherte Daten werden beim Neuladen zurückgesetzt (Client-Problem)",
-    UNSUPPORTED_CLIENT = "Dieser Client (Interface %s) wird nicht unterstützt. HeadHunter läuft nur auf Classic Era und WoW Forever.",
+    UNSUPPORTED_CLIENT = "Dieser Client (Interface %s) wird nicht unterstützt. HeadHunter läuft nur auf WoW Forever.",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_STATUS = "|cffffff00/hh status|r: Client, Funktionen und Übersicht der Datenbank",
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: Debug-Modus (Debug-Zeilen im Chat); |cffffff00/hh debug memory|r: was HeadHunter im Speicher hält.",

@@ -515,7 +515,7 @@ local TW = {
 
     -- Chat lines: /hh help, command output, alerts, sim and debug tools
     LOADED = "v%s 已載入。輸入 |cffffff00/hh help|r 檢視命令。",
-    UNSUPPORTED_CLIENT = "不支援此客戶端（介面版本 %s）。HeadHunter 僅支援 Classic Era 與 WoW Forever。",
+    UNSUPPORTED_CLIENT = "不支援此客戶端（介面版本 %s）。HeadHunter 僅支援 WoW Forever。",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_STATUS = "|cffffff00/hh status|r：客戶端、特性開關與資料庫摘要",
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r：開關除錯模式（除錯資訊回顯到聊天）；|cffffff00/hh debug memory|r：HeadHunter 佔用的記憶體。",

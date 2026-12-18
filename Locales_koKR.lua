@@ -11,7 +11,7 @@ local KR = {
     LOADED = "v%s 로드됨. 명령어는 |cffffff00/hh help|r",
     FOREVER_SAVED_VARS = "|cffff8800WoW Forever 테스트 모드:|r 이 클라이언트는 저장된 데이터를 다시 불러오지 못합니다 (알려진 클라이언트 문제). 그래서 목록과 설정이 리로드할 때마다 초기화됩니다. 로그인하면 다른 HeadHunter 사용자에게서 다시 채워집니다.",
     FOREVER_SAVED_VARS_SHORT = "Forever 테스트 모드: 리로드하면 저장 데이터 초기화 (클라이언트 문제)",
-    UNSUPPORTED_CLIENT = "이 클라이언트 (인터페이스 %s)는 지원되지 않습니다. HeadHunter는 Classic Era와 WoW Forever에서만 작동합니다.",
+    UNSUPPORTED_CLIENT = "이 클라이언트 (인터페이스 %s)는 지원되지 않습니다. HeadHunter는 WoW Forever에서만 작동합니다.",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_STATUS = "|cffffff00/hh status|r: 클라이언트, 기능 플래그, 데이터베이스 요약",
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: 디버그 모드 켜기/끄기 (디버그 줄을 채팅에 표시); |cffffff00/hh debug memory|r: HeadHunter가 사용하는 메모리.",

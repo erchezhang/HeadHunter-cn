@@ -12,7 +12,7 @@ local ES = {
     LOADED = "v%s cargado. Comandos: |cffffff00/hh help|r",
     FOREVER_SAVED_VARS = "|cffff8800WoW Forever está en modo de prueba:|r este cliente no vuelve a cargar los datos guardados (un problema conocido del cliente), así que tus listas y ajustes se reinician en cada recarga. Al entrar al juego, otros HeadHunters los vuelven a llenar.",
     FOREVER_SAVED_VARS_SHORT = "Modo de prueba de Forever: los datos guardados se reinician al recargar (problema del cliente)",
-    UNSUPPORTED_CLIENT = "Este cliente (interfaz %s) no es compatible. HeadHunter solo funciona en Classic Era y WoW Forever.",
+    UNSUPPORTED_CLIENT = "Este cliente (interfaz %s) no es compatible. HeadHunter solo funciona en WoW Forever.",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_STATUS = "|cffffff00/hh status|r: cliente, funciones y resumen de la base de datos",
     HELP_DEBUG = "|cffffff00/hh debug [on|off]|r: modo de depuración (líneas de depuración en el chat); |cffffff00/hh debug memory|r: lo que HeadHunter tiene en memoria.",
