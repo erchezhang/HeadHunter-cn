@@ -959,6 +959,21 @@ local FR = {
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "portée",
     HELP_BUCKLES = "|cffffff00/hh buckles|r : les boucles de votre personnage depuis le site",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033Vendetta|r",
+    VENDETTA_SEEN = "|cffff4033VENDETTA|r · |cffff4040%s|r est là !",
+    VENDETTA_SEEN_CHAT = "|cffff4033VENDETTA|r |cffff4040%s|r repéré (%s) · vous a frappé %s",
+    VENDETTA_SERVED = "|cffff4033Vendetta accomplie !|r |cffff4040%s|r est à terre",
+    VENDETTA_SERVED_CHAT = "|cffff4033Vendetta accomplie :|r |cffff4040%s|r a été abattu. Sa marque a disparu.",
+    VENDETTA_TOOLTIP = "Vendetta · vous a frappé %s",
+    DEATH_KILLING_BLOW = "Coup fatal",
+    DEATH_HIT_YOU = "Vous a frappé",
+    DEATH_ROW_HINT = "|cff00ff00Clic : voir qui vous a frappé|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00Clic : masquer qui vous a frappé|r",
+    SET_VENDETTA = "Alertes de vendetta",
+    SET_VENDETTA_TIP = "Me prévenir quand un joueur qui m'a frappé lors d'une mort JcJ est proche, jusqu'à ce que moi ou mon groupe l'abattions ou que 30 jours passent (au plus une fois toutes les 5 minutes par joueur).",
+    SET_VENDETTA_MARKS = "Afficher les marques de vendetta",
+    SET_VENDETTA_MARKS_TIP = "Des épées croisées rouges au-dessus de la tête des joueurs qui vous ont frappé lors d'une mort JcJ et que vous n'avez pas abattus depuis. Activez les barres de nom pour les voir.",
 }
 
 for key, text in pairs(FR) do L[key] = text end

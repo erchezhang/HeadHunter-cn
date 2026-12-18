@@ -4,6 +4,8 @@
 --   bounty     the game's gold coin on a player with a running gold bounty, WANTED or not
 --              (HH-168, Bounties:HasActive by the entry, the key and the GUID)
 --   shame      a white feather on a Hall of Shame bully or Deadbeat (Alerts/Sighting.lua)
+--   vendetta   red crossed swords on an enemy who hit us in a PvP death and whom we have
+--              not brought down since (HH-180, Rules/Vendetta.lua)
 --   organizer  the sheriff's star on a tournament host (gold) or co-organizer (silver),
 --              HH-128, Tournament/Organizers.lua
 -- Nameplates for your own faction are off by default in the game, so marks on them
@@ -105,6 +107,20 @@ Nameplates.BADGES = {
         end,
     },
     {
+        id = "vendetta",
+        texture = ns.Vendetta.ICON_TEXTURE,
+        For = function(unit, player)
+            if not ns.db or ns.db.settings.vendettaMarks == false then return nil end
+            if not ns.Utils.UnitIsEnemyPlayer(unit) then return nil end
+            local key = (player or PlayerInfo(unit)).key
+            if ns.Vendetta:For(key, ns.Utils.UnitGUID(unit)) then
+                local c = ns.Vendetta.COLOR
+                return true, c[1], c[2], c[3]
+            end
+            return nil
+        end,
+    },
+    {
         id = "organizer",
         texture = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\star",
         For = function(unit, player)
@@ -194,6 +210,7 @@ ns.Events:Register("NAME_PLATE_UNIT_REMOVED", function(_, unit) Safely(Nameplate
 -- The lists changed (new data, a recompute): the marks at once, not at the next REFRESH
 ns.Events:Register("HH_WANTED_UPDATED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 ns.Events:Register("HH_BOUNTY_UPDATED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
+ns.Events:Register("HH_VENDETTA_CHANGED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 ns.Events:Register("HH_SUSPEND_CHANGED", function() Safely(Nameplates.Refresh, Nameplates) end, OWNER)
 
 local function RefreshLoop()

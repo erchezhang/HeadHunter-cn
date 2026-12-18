@@ -13,7 +13,8 @@
 --   High Noon      the best duelists (HH-093); All ranks both factions in one list
 -- The Bounty board and Duels have the faction switch top right (author, 2026-10-01):
 -- All, Alliance or Horde, All first; the board's views share one choice, Duels has its own
---   My deaths      our own PvP deaths, newest first
+--   My deaths      our own PvP deaths, newest first; a click opens one with everyone
+--                  who hit us, each with their Vendetta mark (HH-180)
 --   My marks       our HeadHunter rank and what earned or cost marks (HH-050)
 --   Events         the website's tournaments on our world (WEB-080), being played, to
 --                  come, or over (the final decided or ended by the host); a click opens
@@ -558,6 +559,42 @@ local function MarksRows()
     return rows
 end
 
+-- HH-180: the death open in My deaths (its report id), nil for none. A click on a death
+-- opens it, and a click on it again closes it.
+MainWindow.openDeath = nil
+MainWindow.OPEN_ICON = "|TInterface\\Buttons\\UI-MinusButton-Up:14:14|t "
+MainWindow.CLOSED_ICON = "|TInterface\\Buttons\\UI-PlusButton-Up:14:14|t "
+MainWindow.PARTICIPANT_INDENT = "        "
+
+-- The mark of a running Vendetta before a name, or ""
+local function VendettaMark(enemy, now)
+    local record = ns.Vendetta:For(enemy.key, enemy.guid, now)
+    return record and (ns.Vendetta.Icon() .. " ") or ""
+end
+
+-- HH-180: the rows under an open death: the killer (killing blow), then everyone else who
+-- hit us, each with their Vendetta mark; a click opens their poster
+local function ParticipantRows(report, now)
+    local rows = {}
+    for _, part in ipairs(ns.Vendetta.Participants(report)) do
+        local enemy = part.enemy
+        local id = ns.RulesEngine.EnemyId(enemy)
+        local entry = id and ns.Wanted:Get(id)
+        local name = Named(ns.DeathReports.DisplayName(enemy), enemy)
+        rows[#rows + 1] = {
+            id = id,
+            participant = true,
+            time = "",
+            name = MainWindow.PARTICIPANT_INDENT .. VendettaMark(enemy, now) .. name,
+            level = ns.Utils.LevelText(enemy.level),
+            kind = part.killingBlow and L.DEATH_KILLING_BLOW or L.DEATH_HIT_YOU,
+            zone = "",
+            tooltip = entry and MainWindow.EntryTooltip(entry, now) or { name, L.WINDOW_ROW_HINT },
+        }
+    end
+    return rows
+end
+
 local function DeathRows(now)
     local deaths = ns.DeathReports:Mine()
     local rows = {}
@@ -569,21 +606,29 @@ local function DeathRows(now)
             local kind = ns.Classify.ReportLabel(report, deaths)
             local plain = ns.DeathReports.DisplayName(report.killer)
             local name = Named(plain, report.killer)
+            local open = report.id ~= nil and report.id == MainWindow.openDeath
             -- This death first, then what we know about the killer overall
             local entry = id and ns.Wanted:Get(id)
             local tooltip = entry and MainWindow.EntryTooltip(entry, now) or { name, L.WINDOW_ROW_HINT }
+            for line, text in ipairs(tooltip) do
+                if text == L.WINDOW_ROW_HINT then tooltip[line] = open and L.DEATH_ROW_HINT_CLOSE or L.DEATH_ROW_HINT end
+            end
             table.insert(tooltip, 2, string.format(L.TIP_KILLED_YOU, date("%m-%d %H:%M", report.t), zone, kind))
             if id and ns.Bounties:CanPost(id, now) then tooltip[#tooltip + 1] = L.BOUNTY_ROW_HINT end
             rows[#rows + 1] = {
                 id = id,
+                death = report.id,
                 time = date("%m-%d %H:%M", report.t),
                 plain = plain,
-                name = name,
+                name = (open and MainWindow.OPEN_ICON or MainWindow.CLOSED_ICON) .. VendettaMark(report.killer, now) .. name,
                 level = ns.Utils.LevelText(report.killer.level),
                 kind = kind,
                 zone = zone,
                 tooltip = tooltip,
             }
+            if open then
+                for _, row in ipairs(ParticipantRows(report, now)) do rows[#rows + 1] = row end
+            end
         end
     end
     return rows
@@ -1906,9 +1951,18 @@ function MainWindow:Current()
     return current.tab, sortKey, ascending
 end
 
--- A row opens the outlaw's poster (HH-061), or the event (Events)
+-- HH-180: opens one death in My deaths with who hit us, or closes it when open
+function MainWindow:ToggleDeath(id)
+    self.openDeath = self.openDeath ~= id and id or nil
+    self:Refresh()
+end
+
+-- A row opens the outlaw's poster (HH-061), the event (Events), or (My deaths) who
+-- hit us in that death
 function MainWindow:OnRowClick(data)
-    if data and data.event then
+    if data and data.death then
+        self:ToggleDeath(data.death)
+    elseif data and data.event then
         self:ShowEvent(data.event)
     elseif data and data.whisper then
         ns.Utils.OpenWhisper(data.whisper)
@@ -1949,7 +2003,8 @@ end
 ns.Events:Register("HH_INITIALIZED", function()
     local request = function() MainWindow:RequestRefresh() end
     for _, event in ipairs({ "HH_WANTED_UPDATED", "HH_DEATH_RECORDED", "HH_REPORT_UPDATED", "HH_MARKS_CHANGED",
-            "HH_HIGHNOON_UPDATED", "HH_BOUNTY_UPDATED", "HH_MATCHES_CHANGED", "HH_GLASS_ADDED", "HH_PUNISHMENT_ADDED", "HH_GANG_CHANGED" }) do
+            "HH_HIGHNOON_UPDATED", "HH_BOUNTY_UPDATED", "HH_MATCHES_CHANGED", "HH_GLASS_ADDED", "HH_PUNISHMENT_ADDED", "HH_GANG_CHANGED",
+            "HH_VENDETTA_CHANGED" }) do
         ns.Events:Register(event, request, OWNER)
     end
     -- New duels while the Duels tab is open: its lists are counted again (HH-137)

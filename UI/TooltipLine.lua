@@ -8,6 +8,7 @@
 --   a tournament organizer: "★ Tournament host: Gate Brawl · in progress" (HH-128, any player)
 --   a gang member:          "Gang: Black Hand" (HH-155, any player of the website's gangs)
 --   a worn buckle:          "[buckle] Hunter's Bane" (HH-161, any player who wears one)
+--   our Vendetta:           "[swords] Vendetta · hit you 2 h ago" (HH-180, Rules/Vendetta.lua)
 --
 -- Hook: TooltipDataProcessor (unit post-call) where the client has it, else the
 -- tooltip's OnTooltipSetUnit script. Either may run more than once for one tooltip,
@@ -80,6 +81,17 @@ function TooltipLine.GangLine(unit)
     return gang and { string.format(L.GANG_TOOLTIP, gang), 1, 0.82, 0 } or nil
 end
 
+-- HH-180: "Vendetta · hit you 2 h ago" on an enemy who hit us in a PvP death, until we
+-- bring them down
+function TooltipLine.VendettaLine(unit)
+    local U = ns.Utils
+    if not unit or not U.UnitIsEnemyPlayer(unit) then return nil end
+    local record = ns.Vendetta:For(U.UnitKey(unit), U.UnitGUID(unit))
+    if not record then return nil end
+    local c = ns.Vendetta.COLOR
+    return { ns.Vendetta.Icon() .. " " .. string.format(L.VENDETTA_TOOLTIP, ns.Vendetta.Ago(record)), c[1], c[2], c[3] }
+end
+
 -- HH-161: the buckle's picture in the tooltip, in pixels high (26 wide)
 TooltipLine.BUCKLE_HEIGHT = 19
 
@@ -105,6 +117,8 @@ function TooltipLine:Fill(tooltip)
     unit = U.AccessibleString(unit)
     local entry = self.EntryForUnit(unit)
     local lines = self.Lines(entry)
+    local vendetta = self.VendettaLine(unit)
+    if vendetta then table.insert(lines, 1, vendetta) end
     local bounty = entry and ns.Bounties:Line(entry.id)
     if bounty then lines[#lines + 1] = { bounty, 1, 0.82, 0 } end
     local duel = self.DuelLine(unit)

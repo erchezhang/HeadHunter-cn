@@ -959,6 +959,21 @@ local RU = {
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "надета",
     HELP_BUCKLES = "|cffffff00/hh buckles|r: пряжки вашего персонажа с сайта",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033Вендетта|r",
+    VENDETTA_SEEN = "|cffff4033ВЕНДЕТТА|r · |cffff4040%s|r здесь!",
+    VENDETTA_SEEN_CHAT = "|cffff4033ВЕНДЕТТА|r |cffff4040%s|r замечен (%s) · бил вас %s",
+    VENDETTA_SERVED = "|cffff4033Вендетта свершилась!|r |cffff4040%s|r повержен",
+    VENDETTA_SERVED_CHAT = "|cffff4033Вендетта свершилась:|r |cffff4040%s|r повержен. Его знак исчез.",
+    VENDETTA_TOOLTIP = "Вендетта · бил вас %s",
+    DEATH_KILLING_BLOW = "Смертельный удар",
+    DEATH_HIT_YOU = "Бил вас",
+    DEATH_ROW_HINT = "|cff00ff00Щелчок: показать, кто вас бил|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00Щелчок: скрыть, кто вас бил|r",
+    SET_VENDETTA = "Оповещения о вендетте",
+    SET_VENDETTA_TIP = "Сообщать, когда рядом игрок, который бил меня при смерти в PvP, пока я или моя группа его не повергнем или не пройдёт 30 дней (не чаще раза в 5 минут для каждого).",
+    SET_VENDETTA_MARKS = "Показывать знаки вендетты",
+    SET_VENDETTA_MARKS_TIP = "Красные скрещённые мечи над головой игроков, которые били вас при смерти в PvP и которых вы с тех пор не повергли. Включите индикаторы здоровья, чтобы их видеть.",
 }
 
 for key, text in pairs(RU) do L[key] = text end

@@ -27,7 +27,7 @@ return function(T, H)
         local names = {}
         for i, row in ipairs(rows) do
             -- Icons and colors off, and the realm (other realms keep it in the name)
-            names[i] = row.name:gsub("^|T.-|t", ""):gsub("|A.-|a", ""):gsub(" |T.-|t$", ""):gsub("^ ", "")
+            names[i] = row.name:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("^%s+", ""):gsub("%s+$", "")
                 :gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%-%a+$", "")
         end
         return table.concat(names, ",")

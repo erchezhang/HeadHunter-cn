@@ -959,6 +959,21 @@ local BR = {
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "em uso",
     HELP_BUCKLES = "|cffffff00/hh buckles|r: as fivelas do seu personagem vindas do site",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033Vingança|r",
+    VENDETTA_SEEN = "|cffff4033VINGANÇA|r · |cffff4040%s|r está aqui!",
+    VENDETTA_SEEN_CHAT = "|cffff4033VINGANÇA|r |cffff4040%s|r avistado (%s) · atingiu você %s",
+    VENDETTA_SERVED = "|cffff4033Vingança feita!|r |cffff4040%s|r caiu",
+    VENDETTA_SERVED_CHAT = "|cffff4033Vingança feita:|r |cffff4040%s|r foi derrubado. A marca sumiu.",
+    VENDETTA_TOOLTIP = "Vingança · atingiu você %s",
+    DEATH_KILLING_BLOW = "Golpe final",
+    DEATH_HIT_YOU = "Atingiu você",
+    DEATH_ROW_HINT = "|cff00ff00Clique: ver quem atingiu você|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00Clique: esconder quem atingiu você|r",
+    SET_VENDETTA = "Alertas de vingança",
+    SET_VENDETTA_TIP = "Avise-me quando estiver perto um jogador que me atingiu numa morte JxJ, até que eu ou meu grupo o derrubemos ou passem 30 dias (no máximo uma vez a cada 5 minutos por jogador).",
+    SET_VENDETTA_MARKS = "Mostrar marcas de vingança",
+    SET_VENDETTA_MARKS_TIP = "Espadas cruzadas vermelhas sobre a cabeça dos jogadores que atingiram você numa morte JxJ e que você não derrubou desde então. Ative as placas de nome para vê-las.",
 }
 
 for key, text in pairs(BR) do L[key] = text end

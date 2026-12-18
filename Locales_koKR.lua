@@ -959,6 +959,21 @@ local KR = {
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "착용 중",
     HELP_BUCKLES = "|cffffff00/hh buckles|r: 웹사이트에서 받은 내 캐릭터의 버클",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033복수|r",
+    VENDETTA_SEEN = "|cffff4033복수|r · |cffff4040%s|r 등장!",
+    VENDETTA_SEEN_CHAT = "|cffff4033복수|r |cffff4040%s|r 발견 (%s) · %s 당신을 공격함",
+    VENDETTA_SERVED = "|cffff4033복수 완료!|r |cffff4040%s|r 쓰러짐",
+    VENDETTA_SERVED_CHAT = "|cffff4033복수 완료:|r |cffff4040%s|r 쓰러뜨렸습니다. 표식이 사라졌습니다.",
+    VENDETTA_TOOLTIP = "복수 · %s 당신을 공격함",
+    DEATH_KILLING_BLOW = "결정타",
+    DEATH_HIT_YOU = "공격함",
+    DEATH_ROW_HINT = "|cff00ff00클릭: 당신을 공격한 플레이어 보기|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00클릭: 당신을 공격한 플레이어 숨기기|r",
+    SET_VENDETTA = "복수 알림",
+    SET_VENDETTA_TIP = "PvP 죽음에서 나를 공격한 플레이어가 가까이 있으면 알려 줍니다. 나나 내 파티가 쓰러뜨리거나 30일이 지나면 끝납니다 (플레이어마다 최대 5분에 한 번).",
+    SET_VENDETTA_MARKS = "복수 표식 보기",
+    SET_VENDETTA_MARKS_TIP = "PvP 죽음에서 당신을 공격했고 그 뒤로 쓰러뜨리지 못한 플레이어의 머리 위에 빨간 교차한 검. 보려면 이름표를 켜세요.",
 }
 
 for key, text in pairs(KR) do L[key] = text end

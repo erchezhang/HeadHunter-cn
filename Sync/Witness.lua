@@ -25,7 +25,8 @@
 -- gives us honor for it).
 -- Forever has no combat log, so an enemy Bully or Deadbeat we see die is
 -- watched the same way and fires HH_HUNTED_DIED too (Justice makes it a punishment
--- with our honor), but gets no witness record: those back bounty claims only.
+-- with our honor), but gets no witness record: those back bounty claims only. HH-180:
+-- our Vendettas the same way (with our honor their death ends the Vendetta).
 -- Our pet's kill (author, 2026-12-06): on Forever a pet's killing blow fires no
 -- PARTY_KILL, and the pet drops its target as it dies, but the game's UNIT_DIED names
 -- every death around, nameplate or not (probes 2026-12-06). So a watched player our
@@ -132,6 +133,13 @@ local function BullyOrDeadbeat(key, entry)
     return (entry and entry.badges and entry.badges.coward) or ns.Bounties:IsBlocked(key)
 end
 
+-- HH-180, Forever: our Vendetta, whose death with our honor ends it (Rules/Vendetta.lua).
+-- Era sees those kills in the combat log.
+local function VendettaTarget(key, guid)
+    if ns.Features.HasCLEU then return false end
+    return ns.Vendetta:For(key, guid) ~= nil
+end
+
 -- Someone else already told this death (not the hunter's own record)
 local function Told(outlaw, t)
     local me = ns.Utils.UnitKey("player")
@@ -186,15 +194,15 @@ end
 -- A unit came into sight (discover: a new nameplate or target) or its health changed:
 -- remember hunted players, Bullies and Deadbeats, and their deaths. Health changes of
 -- anyone else cost one table lookup.
--- The outlaw id of an enemy player on this unit that is hunted, a Bully or a Deadbeat,
--- now watched; nil for anyone else
+-- The outlaw id of an enemy player on this unit that is hunted, a Bully, a Deadbeat or
+-- our Vendetta, now watched; nil for anyone else
 local function Watch(unit, guid)
     local U = ns.Utils
     if not U.UnitIsEnemyPlayer(unit) then return nil end
     local key = U.UnitKey(unit)
     if not key then return nil end
     local entry = ns.Wanted:ByKey(key)
-    if not (Hunted(entry) or BullyOrDeadbeat(key, entry)) then return nil end
+    if not (Hunted(entry) or BullyOrDeadbeat(key, entry) or VendettaTarget(key, guid)) then return nil end
     watched[guid] = entry and entry.id or key
     return watched[guid]
 end

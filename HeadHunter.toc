@@ -98,6 +98,7 @@ Sync\Screenshots.lua
 Rules\Engine.lua
 Rules\Wanted.lua
 Rules\Marks.lua
+Rules\Vendetta.lua
 Rules\HighNoon.lua
 
 # Gurubashi Tournament (M9)

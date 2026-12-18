@@ -960,6 +960,21 @@ local IT = {
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "indossata",
     HELP_BUCKLES = "|cffffff00/hh buckles|r: le fibbie del tuo personaggio dal sito",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033Vendetta|r",
+    VENDETTA_SEEN = "|cffff4033VENDETTA|r · |cffff4040%s|r è qui!",
+    VENDETTA_SEEN_CHAT = "|cffff4033VENDETTA|r |cffff4040%s|r avvistato (%s) · ti ha colpito %s",
+    VENDETTA_SERVED = "|cffff4033Vendetta compiuta!|r |cffff4040%s|r è a terra",
+    VENDETTA_SERVED_CHAT = "|cffff4033Vendetta compiuta:|r |cffff4040%s|r è stato abbattuto. Il suo segno è sparito.",
+    VENDETTA_TOOLTIP = "Vendetta · ti ha colpito %s",
+    DEATH_KILLING_BLOW = "Colpo di grazia",
+    DEATH_HIT_YOU = "Ti ha colpito",
+    DEATH_ROW_HINT = "|cff00ff00Clic: mostra chi ti ha colpito|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00Clic: nascondi chi ti ha colpito|r",
+    SET_VENDETTA = "Avvisi di vendetta",
+    SET_VENDETTA_TIP = "Avvisami quando è vicino un giocatore che mi ha colpito in una morte PvP, finché io o il mio gruppo non lo abbattiamo o passano 30 giorni (al massimo una volta ogni 5 minuti per giocatore).",
+    SET_VENDETTA_MARKS = "Mostra i segni di vendetta",
+    SET_VENDETTA_MARKS_TIP = "Spade incrociate rosse sopra la testa dei giocatori che ti hanno colpito in una morte PvP e che da allora non hai abbattuto. Attiva le barre dei nomi per vederle.",
 }
 
 for key, text in pairs(IT) do L[key] = text end
