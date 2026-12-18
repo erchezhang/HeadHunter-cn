@@ -19,7 +19,8 @@
 -- alert when one is seen (Alerts/Sighting.lua). Revenge says "Vendetta served".
 --
 --   Vendetta.Participants(report) -> { { enemy, killingBlow } }, the killer first
---   Vendetta:All(now)             -> id -> { id, key, guid, enemy, lastHit }
+--   Vendetta:All(now)             -> id -> { id, key, guid, enemy, lastHit }, cached
+--   Vendetta:Compute(now)         -> the same, counted from the deaths now
 --   Vendetta:For(key, guid, now)  -> the running Vendetta of that player, or nil
 -- Fires HH_VENDETTA_CHANGED() when one starts or ends.
 
@@ -32,15 +33,23 @@ local OWNER = "Vendetta"
 
 Vendetta.DURATION = 30 * 86400
 Vendetta.SERVED_THROTTLE = 60
+-- Counted again at most every CACHE_SECONDS, or at once when a death or a revenge changed
+-- them: nameplates ask for every player who comes into sight
+Vendetta.CACHE_SECONDS = 60
 Vendetta.ICON_TEXTURE = "Interface\\AddOns\\HeadHunter\\Assets\\Textures\\swords"
 Vendetta.COLOR = { 1, 0.25, 0.2 }
 
--- The mark for text: the crossed swords in Vendetta red
+local icons = {}
+
+-- The mark for text: the crossed swords in Vendetta red, made once per size
 function Vendetta.Icon(size)
     size = size or 14
-    local c = Vendetta.COLOR
-    return string.format("|T%s:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", Vendetta.ICON_TEXTURE, size, size,
-        math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
+    if not icons[size] then
+        local c = Vendetta.COLOR
+        icons[size] = string.format("|T%s:%d:%d:0:0:64:64:0:64:0:64:%d:%d:%d|t", Vendetta.ICON_TEXTURE, size, size,
+            math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
+    end
+    return icons[size]
 end
 
 -- The enemies of one death who hit us: the killer first (the killing blow), then each
@@ -77,8 +86,9 @@ local function Served(create)
 end
 
 -- Every running Vendetta of our character, by enemy id, counted from the deaths. A player
--- first known by GUID and later by name is one Vendetta under the name.
-function Vendetta:Count(now)
+-- first known by GUID and later by name is one Vendetta under the name (every GUID with a
+-- name comes from a report that also files that name, so the named one is there).
+function Vendetta:Compute(now)
     now = now or ns.Utils.ServerTime()
     local served = Served(false) or {}
     local all = {}
@@ -98,14 +108,11 @@ function Vendetta:Count(now)
         end
     end
     for id, record in pairs(all) do
-        local key = not record.key and record.guid and nameOfGuid[record.guid]
-        if key then
+        local named = not record.key and record.guid and all[nameOfGuid[record.guid] or false]
+        if named then
             all[id] = nil
-            local named = all[key]
-            if not named or record.lastHit > named.lastHit then
-                all[key] = { id = key, key = key, guid = record.guid, enemy = named and named.enemy or record.enemy,
-                    lastHit = math.max(record.lastHit, named and named.lastHit or 0) }
-            end
+            named.guid = named.guid or record.guid
+            named.lastHit = math.max(named.lastHit, record.lastHit)
         end
     end
     for id, record in pairs(all) do
@@ -114,10 +121,6 @@ function Vendetta:Count(now)
     end
     return all
 end
-
--- Counted again at most every CACHE_SECONDS, or at once when a death or a revenge changed
--- them: nameplates ask for every player who comes into sight
-Vendetta.CACHE_SECONDS = 60
 
 local cache
 
@@ -129,7 +132,7 @@ local function Cached(now)
     if cache and cache.me == ns.Utils.UnitKey("player") and now >= cache.at and now - cache.at < Vendetta.CACHE_SECONDS then
         return cache
     end
-    local all = Vendetta:Count(now)
+    local all = Vendetta:Compute(now)
     local byName, byGuid = {}, {}
     for _, record in pairs(all) do
         local name = record.key and ns.Utils.CompactName(record.key)
@@ -221,4 +224,5 @@ ns.Events:Register("HH_INITIALIZED", function()
     end
     ns.Events:Register("HH_DEATH_RECORDED", changed, OWNER)
     ns.Events:Register("HH_DEATH_UPDATED", changed, OWNER)
+    ns.Events:Register("HH_WEBSITE_RESTORED", changed, OWNER)
 end, OWNER)

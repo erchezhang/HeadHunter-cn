@@ -205,8 +205,20 @@ return function(T, H)
         ns.Justice:OnEnemyKilled("Sneak-Stonespine", nil, "combatlog")
         rows = M.Rows("deaths")
         T.ok(rows[3].name:find("swords", 1, true) == nil, "no mark once ended")
+        T.eq(#M.Rows("deaths", nil, nil, nil, "brute"), 3, "a search keeps them under their death")
         M:OnRowClick(rows[1])
         T.eq(#M.Rows("deaths"), 1, "closed again")
+        T.noErrors()
+    end)
+
+    T.case("deaths the website brought back count at once, not after the cache runs out", function()
+        local ns = Boot()
+        T.eq(ns.Vendetta:For("Brute-Stonespine"), nil, "none yet")
+        T.eq(next(ns.Vendetta:All()), nil, "counted and cached")
+        ns.db.deaths[#ns.db.deaths + 1] = { id = "Vati-Firemaw:1", t = H.serverTime - 600, victim = { key = "Vati-Firemaw" },
+            killer = Enemy("Brute-Stonespine"), assists = {}, mapID = 1429, confidence = "exact", origin = "website" }
+        ns.Events:Fire("HH_WEBSITE_RESTORED")
+        T.ok(ns.Vendetta:For("Brute-Stonespine") ~= nil, "running")
         T.noErrors()
     end)
 end

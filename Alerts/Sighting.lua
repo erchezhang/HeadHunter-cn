@@ -52,9 +52,10 @@ function Sighting.BullyEntry(record)
     return ns.RulesEngine.IsBully(entry, ns.Utils.ServerTime()) and entry or nil
 end
 
--- HH-180: " · Vendetta" for one of our Vendettas, else ""
-function Sighting.VendettaSuffix(record)
-    if ns.Database:GetSetting("alerts.vendetta") == false or not ns.Vendetta:ForRecord(record) then return "" end
+-- HH-180: " · Vendetta" when vendetta (our Vendetta on the player seen, or nil) runs and
+-- its alerts are on, else ""
+function Sighting.VendettaSuffix(vendetta)
+    if not vendetta or ns.Database:GetSetting("alerts.vendetta") == false then return "" end
     return " · " .. L.VENDETTA_TAG
 end
 
@@ -72,8 +73,9 @@ function Sighting:OnVendettaSeen(record, vendetta)
     })
 end
 
--- Author, 2026-09-28: bullies alert too, softer and less often than WANTED
-function Sighting:OnBullySeen(record, entry)
+-- Author, 2026-09-28: bullies alert too, softer and less often than WANTED; vendetta: our
+-- Vendetta on them, or nil (HH-180)
+function Sighting:OnBullySeen(record, entry, vendetta)
     if ns.Database:GetSetting("alerts.shame") == false then return end
     local name = ns.Utils.DisplayName(record.key) or entry.name
     ns.Alerts:Show({
@@ -81,7 +83,7 @@ function Sighting:OnBullySeen(record, entry)
         throttle = self.BULLY_THROTTLE,
         text = string.format(L.SIGHTING_BULLY, name),
         chat = string.format(L.SIGHTING_CHAT_BULLY, name, Describe(record), entry.cowardKills or 0)
-            .. Sighting.VendettaSuffix(record),
+            .. Sighting.VendettaSuffix(vendetta),
         sound = "soft",
         combat = true,
     })
@@ -90,14 +92,14 @@ end
 function Sighting:OnEnemySeen(record, source)
     if source == "sim" or source == "fallback" then return end
     local entry = self.WantedEntry(record)
+    local vendetta = ns.Vendetta:ForRecord(record)
     if not entry then
         local bully = self.BullyEntry(record)
-        local vendetta = ns.Vendetta:ForRecord(record)
         local shame = ns.Database:GetSetting("alerts.shame") ~= false
         if bully and shame then
-            self:OnBullySeen(record, bully)
+            self:OnBullySeen(record, bully, vendetta)
         elseif shame and record.key and ns.Bounties:IsBlocked(record.key) then
-            self:AlertDeadbeat(record.key, true, vendetta and Sighting.VendettaSuffix(record) or "")
+            self:AlertDeadbeat(record.key, true, Sighting.VendettaSuffix(vendetta))
         elseif vendetta then
             self:OnVendettaSeen(record, vendetta)
         end
@@ -124,7 +126,7 @@ function Sighting:OnEnemySeen(record, source)
     end
     local bounty = ns.Bounties:Line(entry.id)
     if bounty then chat = chat .. " · " .. bounty end
-    chat = chat .. Sighting.VendettaSuffix(record)
+    chat = chat .. Sighting.VendettaSuffix(vendetta)
 
     local alerted = ns.Alerts:Show({
         key = "seen:" .. entry.id,

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Vendetta.** Every enemy player who hit you in a PvP death, the killer and everyone who helped, is now your Vendetta: red crossed swords above their head, a "Vendetta" line on their tooltip, and an alert when they come near (at most once every 5 minutes each). Bring them down, alone or with your group, and you see "Vendetta served"; otherwise it ends 30 days after their last hit on you. Battlegrounds, arenas and dungeons do not count. In My deaths, click a death to see everyone who hit you, and click a name to open their poster. Both the alert and the mark can be turned off in the options. Only you see your Vendettas: nothing is shared.
+- **Vendetta.** Every enemy player who hit you in a PvP death, the killer and everyone who helped, is now your Vendetta: red crossed swords above their head, a "Vendetta" line on their tooltip, and an alert when they come near (at most once every 5 minutes each). Bring them down, alone or with your group, and you see "Vendetta served"; otherwise it ends 30 days after their last hit on you. Battlegrounds, arenas, dungeons and raids do not count. In My deaths, click a death to see everyone who hit you, and click a name to open their poster. Both the alert and the mark can be turned off in the options. Only you see your Vendettas: nothing is shared.
 
 - **No more Mind Control errors in combat.** On WoW Forever, 1.4.2 showed an error on every aura change during a fight, because the game hides the details of what changed. HeadHunter now reads your auras instead. When the game also hides which spell an aura is, it asks the game whether you are Mind Controlled, so a charm is still seen in combat and never ended too early.
 

@@ -240,8 +240,9 @@ local function Named(name, who)
 end
 MainWindow.Named = Named
 
--- Hover tooltip lines for an enemy (first line = title)
-function MainWindow.EntryTooltip(entry, now)
+-- Hover tooltip lines for an enemy (first line = title); hint: what a click does, the last
+-- line (default: opens the poster)
+function MainWindow.EntryTooltip(entry, now, hint)
     now = now or ns.Utils.ServerTime()
     local Wanted = ns.Wanted
     local lines = {
@@ -265,7 +266,7 @@ function MainWindow.EntryTooltip(entry, now)
     lines[#lines + 1] = string.format(L.TIP_HISTORY, entry.killCount or 0)
     local posse = ns.Posse:Summary(entry.id)
     if posse then lines[#lines + 1] = posse end
-    lines[#lines + 1] = L.WINDOW_ROW_HINT
+    lines[#lines + 1] = hint or L.WINDOW_ROW_HINT
     return lines
 end
 
@@ -573,23 +574,27 @@ local function VendettaMark(enemy, now)
 end
 
 -- HH-180: the rows under an open death: the killer (killing blow), then everyone else who
--- hit us, each with their Vendetta mark; a click opens their poster
-local function ParticipantRows(report, now)
+-- hit us, each with their Vendetta mark; a click opens their poster, where a bounty on the
+-- killer is posted. plain: the death's, so a search keeps them under it
+local function ParticipantRows(report, now, plain)
     local rows = {}
     for _, part in ipairs(ns.Vendetta.Participants(report)) do
         local enemy = part.enemy
         local id = ns.RulesEngine.EnemyId(enemy)
         local entry = id and ns.Wanted:Get(id)
         local name = Named(ns.DeathReports.DisplayName(enemy), enemy)
+        local tooltip = entry and MainWindow.EntryTooltip(entry, now) or { name, L.WINDOW_ROW_HINT }
+        if part.killingBlow and id and ns.Bounties:CanPost(id, now) then tooltip[#tooltip + 1] = L.BOUNTY_ROW_HINT end
         rows[#rows + 1] = {
             id = id,
             participant = true,
+            plain = plain,
             time = "",
             name = MainWindow.PARTICIPANT_INDENT .. VendettaMark(enemy, now) .. name,
             level = ns.Utils.LevelText(enemy.level),
             kind = part.killingBlow and L.DEATH_KILLING_BLOW or L.DEATH_HIT_YOU,
             zone = "",
-            tooltip = entry and MainWindow.EntryTooltip(entry, now) or { name, L.WINDOW_ROW_HINT },
+            tooltip = tooltip,
         }
     end
     return rows
@@ -609,12 +614,9 @@ local function DeathRows(now)
             local open = report.id ~= nil and report.id == MainWindow.openDeath
             -- This death first, then what we know about the killer overall
             local entry = id and ns.Wanted:Get(id)
-            local tooltip = entry and MainWindow.EntryTooltip(entry, now) or { name, L.WINDOW_ROW_HINT }
-            for line, text in ipairs(tooltip) do
-                if text == L.WINDOW_ROW_HINT then tooltip[line] = open and L.DEATH_ROW_HINT_CLOSE or L.DEATH_ROW_HINT end
-            end
+            local hint = open and L.DEATH_ROW_HINT_CLOSE or L.DEATH_ROW_HINT
+            local tooltip = entry and MainWindow.EntryTooltip(entry, now, hint) or { name, hint }
             table.insert(tooltip, 2, string.format(L.TIP_KILLED_YOU, date("%m-%d %H:%M", report.t), zone, kind))
-            if id and ns.Bounties:CanPost(id, now) then tooltip[#tooltip + 1] = L.BOUNTY_ROW_HINT end
             rows[#rows + 1] = {
                 id = id,
                 death = report.id,
@@ -627,7 +629,7 @@ local function DeathRows(now)
                 tooltip = tooltip,
             }
             if open then
-                for _, row in ipairs(ParticipantRows(report, now)) do rows[#rows + 1] = row end
+                for _, row in ipairs(ParticipantRows(report, now, plain)) do rows[#rows + 1] = row end
             end
         end
     end

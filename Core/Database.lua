@@ -71,7 +71,8 @@ local DEFAULTS = {
             duelSpots = true, -- HH-134: a chat line when a duel spot starts in the range of other alerts (author, 2026-10-05)
             nearFights = true, -- HH-170: a popup for a fight near us in our zone (author, 2026-11-30)
             nearYards = 250, -- HH-170: how near, 100..500 yards
-            vendetta = true, -- HH-180: a player who hit us in a PvP death, and whom we have not brought down since, in sight
+            -- HH-180: a player who hit us in a PvP death, and whom we have not brought down since, in sight
+            vendetta = true,
         },
         serialKillerWindowMin = 15, -- 5..15
         mapPins = true, -- HH-046: hotspot and WANTED pins on the world map
@@ -87,7 +88,8 @@ local DEFAULTS = {
         wantedMarks = true, -- the HeadHunter crosshair above WANTED players (UI/Nameplates.lua)
         shameMarks = true, -- the white feather above Hall of Shame players
         bountyMarks = true,
-        vendettaMarks = true, -- HH-180: the red crossed swords above our Vendettas
+        -- HH-180: the red crossed swords above our Vendettas
+        vendettaMarks = true,
         minimap = { angle = 200, hidden = false }, -- HH-060 minimap button
         uiScale = 100, -- HH-125: window size, 70..150 %, set with the corner grip of the main window
         screenshots = true, -- HH-132: pictures of our PvP deaths and catches, for the admins (needs HeadHunter Sync)
