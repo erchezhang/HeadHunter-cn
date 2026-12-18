@@ -11,7 +11,7 @@ local DE = {
     LOADED = "v%s geladen. Befehle: |cffffff00/hh help|r",
     FOREVER_SAVED_VARS = "|cffff8800WoW Forever ist im Testmodus:|r Dieser Client lädt gespeicherte Daten nicht zurück (ein bekanntes Client-Problem), deshalb werden deine Listen und Einstellungen bei jedem Neuladen zurückgesetzt. Beim Einloggen füllen andere HeadHunter sie wieder auf.",
     FOREVER_SAVED_VARS_SHORT = "Forever-Testmodus: gespeicherte Daten werden beim Neuladen zurückgesetzt (Client-Problem)",
-    UNSUPPORTED_CLIENT = "Dieser Client (Interface %s) wird nicht unterstützt. HeadHunter läuft nur auf Classic Era und WoW Forever.",
+    UNSUPPORTED_CLIENT = "Dieser Client (Interface %s) wird nicht unterstützt. HeadHunter läuft nur auf WoW Forever.",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_HELP = "|cffffff00/hh help|r: Alle Befehle anzeigen",
     HELP_STATUS = "|cffffff00/hh status|r: Client, Funktionen und Übersicht der Datenbank",
@@ -971,6 +971,21 @@ INVITE_WHISPER = "HeadHunter: Ich komme helfen. Lädst du mich in die Gruppe ein
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "getragen",
     HELP_BUCKLES = "|cffffff00/hh buckles|r: die Gürtelschnallen deines Charakters von der Website",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033Blutrache|r",
+    VENDETTA_SEEN = "|cffff4033BLUTRACHE|r · |cffff4040%s|r ist hier!",
+    VENDETTA_SEEN_CHAT = "|cffff4033BLUTRACHE|r |cffff4040%s|r gesichtet (%s) · hat dich %s getroffen",
+    VENDETTA_SERVED = "|cffff4033Blutrache vollzogen!|r |cffff4040%s|r liegt am Boden",
+    VENDETTA_SERVED_CHAT = "|cffff4033Blutrache vollzogen:|r |cffff4040%s|r wurde niedergestreckt. Das Zeichen ist weg.",
+    VENDETTA_TOOLTIP = "Blutrache · hat dich %s getroffen",
+    DEATH_KILLING_BLOW = "Todesstoß",
+    DEATH_HIT_YOU = "Hat dich getroffen",
+    DEATH_ROW_HINT = "|cff00ff00Klick: zeigen, wer dich getroffen hat|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00Klick: ausblenden, wer dich getroffen hat|r",
+    SET_VENDETTA = "Blutrache-Warnungen",
+    SET_VENDETTA_TIP = "Sag mir, wenn ein Spieler in der Nähe ist, der mich bei einem PvP-Tod getroffen hat, bis ich oder meine Gruppe ihn niederstrecken oder 30 Tage vergehen (höchstens alle 5 Minuten pro Spieler).",
+    SET_VENDETTA_MARKS = "Blutrache-Zeichen anzeigen",
+    SET_VENDETTA_MARKS_TIP = "Rote gekreuzte Schwerter über dem Kopf von Spielern, die dich bei einem PvP-Tod getroffen haben und die du seitdem nicht niedergestreckt hast. Schalte Namensplaketten ein, um sie zu sehen.",
 }
 
 for key, text in pairs(DE) do L[key] = text end

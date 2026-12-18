@@ -23,9 +23,9 @@
 
 **被人偷袭了？HeadHunter 会记录是谁杀了你，把报告共享给你阵营的玩家，并在地图上标记 WANTED 通缉犯。组建追捕队，把他们绳之以法。**
 
-For **WoW Forever**.
+For **WoW Forever**. Classic Era is switched off while it has no players.
 
-适用于 **WoW Forever**。
+适用于 **WoW Forever**。Classic Era 因暂无玩家已停用。
 
 See the WANTED board, the best duelists and the top hunters on **[headhunterwow.com](https://headhunterwow.com)**.
 

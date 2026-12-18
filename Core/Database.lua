@@ -30,6 +30,7 @@ DB.HOME_TABLES = {
     bountyPay = true, duels = true, eventResults = true, marks = true, demoMarks = true, player = true,
     witness = true, pinned = true, glasses = true, screenshots = true, honorKills = true, wars = true,
     invites = true, punishments = true, gangActions = true, gangDeparted = true, gangLocal = true,
+    vendettas = true,
 }
 
 DB.LIMITS = {
@@ -70,6 +71,8 @@ local DEFAULTS = {
             duelSpots = true, -- HH-134: a chat line when a duel spot starts in the range of other alerts (author, 2026-10-05)
             nearFights = true, -- HH-170: a popup for a fight near us in our zone (author, 2026-11-30)
             nearYards = 250, -- HH-170: how near, 100..500 yards
+            -- HH-180: a player who hit us in a PvP death, and whom we have not brought down since, in sight
+            vendetta = true,
         },
         serialKillerWindowMin = 15, -- 5..15
         mapPins = true, -- HH-046: hotspot and WANTED pins on the world map
@@ -85,6 +88,8 @@ local DEFAULTS = {
         wantedMarks = true, -- the HeadHunter crosshair above WANTED players (UI/Nameplates.lua)
         shameMarks = true, -- the white feather above Hall of Shame players
         bountyMarks = true,
+        -- HH-180: the red crossed swords above our Vendettas
+        vendettaMarks = true,
         minimap = { angle = 200, hidden = false }, -- HH-060 minimap button
         uiScale = 100, -- HH-125: window size, 70..150 %, set with the corner grip of the main window
         screenshots = true, -- HH-132: pictures of our PvP deaths and catches, for the admins (needs HeadHunter Sync)
@@ -128,6 +133,8 @@ local HOME_DEFAULTS = {
     pinned = {},  -- HH-121: sighting id -> a sighting kept as evidence for a bounty claim (Sync/Evidence.lua)
     glasses = {}, -- glass id -> a HeadHunter raised a glass to a catch (Sync/Glasses.lua)
     punishments = {}, -- punishment id -> a bully or Deadbeat, not WANTED, brought down by a HeadHunter (Sync/Punishments.lua)
+    -- HH-180: our character key -> enemy id -> when we brought our Vendetta down (Rules/Vendetta.lua)
+    vendettas = {},
     screenshots = {}, -- HH-132: pictures taken for the sync app (Sync/Screenshots.lua)
     -- Our honorable kills by map and time, oldest first (Detection/HonorKills.lua)
     honorKills = {},

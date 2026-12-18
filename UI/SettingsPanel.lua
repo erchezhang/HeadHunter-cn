@@ -41,6 +41,7 @@ SettingsPanel.OPTIONS = {
     { key = "range", kind = "choice", path = "alerts.range", label = "SET_RANGE", tip = "SET_RANGE_TIP",
         choices = { "adjacent", "continent" } },
     { key = "shame", kind = "toggle", path = "alerts.shame", label = "SET_SHAME", tip = "SET_SHAME_TIP" },
+    { key = "vendetta", kind = "toggle", path = "alerts.vendetta", label = "SET_VENDETTA", tip = "SET_VENDETTA_TIP" },
     { key = "duelSpots", kind = "toggle", path = "alerts.duelSpots", label = "SET_DUEL_SPOTS", tip = "SET_DUEL_SPOTS_TIP" },
     { section = "SET_SECTION_SYNC", page = "general" },
     -- HH-132: needs HeadHunter Sync, which uploads and deletes the pictures
@@ -58,6 +59,8 @@ SettingsPanel.OPTIONS = {
     { key = "wantedMarks", kind = "toggle", path = "wantedMarks", label = "SET_WANTED_MARKS", tip = "SET_WANTED_MARKS_TIP" },
     { key = "shameMarks", kind = "toggle", path = "shameMarks", label = "SET_SHAME_MARKS", tip = "SET_SHAME_MARKS_TIP" },
     { key = "bountyMarks", kind = "toggle", path = "bountyMarks", label = "SET_BOUNTY_MARKS", tip = "SET_BOUNTY_MARKS_TIP" },
+    { key = "vendettaMarks", kind = "toggle", path = "vendettaMarks", label = "SET_VENDETTA_MARKS",
+        tip = "SET_VENDETTA_MARKS_TIP" },
     { key = "minimap", kind = "toggle", path = "minimap.hidden", invert = true, label = "SET_MINIMAP",
         tip = "SET_MINIMAP_TIP" },
     -- PvP areas: how far their alerts and map marks reach, the map's areas and the invite

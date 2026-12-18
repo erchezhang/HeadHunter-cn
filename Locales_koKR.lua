@@ -11,7 +11,7 @@ local KR = {
     LOADED = "v%s 로드됨. 명령어는 |cffffff00/hh help|r",
     FOREVER_SAVED_VARS = "|cffff8800WoW Forever 테스트 모드:|r 이 클라이언트는 저장된 데이터를 다시 불러오지 못합니다 (알려진 클라이언트 문제). 그래서 목록과 설정이 리로드할 때마다 초기화됩니다. 로그인하면 다른 HeadHunter 사용자에게서 다시 채워집니다.",
     FOREVER_SAVED_VARS_SHORT = "Forever 테스트 모드: 리로드하면 저장 데이터 초기화 (클라이언트 문제)",
-    UNSUPPORTED_CLIENT = "이 클라이언트 (인터페이스 %s)는 지원되지 않습니다. HeadHunter는 Classic Era와 WoW Forever에서만 작동합니다.",
+    UNSUPPORTED_CLIENT = "이 클라이언트 (인터페이스 %s)는 지원되지 않습니다. HeadHunter는 WoW Forever에서만 작동합니다.",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_HELP = "|cffffff00/hh help|r: 모든 명령어 나열",
     HELP_STATUS = "|cffffff00/hh status|r: 클라이언트, 기능 플래그, 데이터베이스 요약",
@@ -971,6 +971,21 @@ INVITE_WHISPER = "HeadHunter: 도우러 갑니다. 레이어를 옮길 수 있�
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "착용 중",
     HELP_BUCKLES = "|cffffff00/hh buckles|r: 웹사이트에서 받은 내 캐릭터의 버클",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033복수|r",
+    VENDETTA_SEEN = "|cffff4033복수|r · |cffff4040%s|r 등장!",
+    VENDETTA_SEEN_CHAT = "|cffff4033복수|r |cffff4040%s|r 발견 (%s) · %s 당신을 공격함",
+    VENDETTA_SERVED = "|cffff4033복수 완료!|r |cffff4040%s|r 쓰러짐",
+    VENDETTA_SERVED_CHAT = "|cffff4033복수 완료:|r |cffff4040%s|r 쓰러뜨렸습니다. 표식이 사라졌습니다.",
+    VENDETTA_TOOLTIP = "복수 · %s 당신을 공격함",
+    DEATH_KILLING_BLOW = "결정타",
+    DEATH_HIT_YOU = "공격함",
+    DEATH_ROW_HINT = "|cff00ff00클릭: 당신을 공격한 플레이어 보기|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00클릭: 당신을 공격한 플레이어 숨기기|r",
+    SET_VENDETTA = "복수 알림",
+    SET_VENDETTA_TIP = "PvP 죽음에서 나를 공격한 플레이어가 가까이 있으면 알려 줍니다. 나나 내 파티가 쓰러뜨리거나 30일이 지나면 끝납니다 (플레이어마다 최대 5분에 한 번).",
+    SET_VENDETTA_MARKS = "복수 표식 보기",
+    SET_VENDETTA_MARKS_TIP = "PvP 죽음에서 당신을 공격했고 그 뒤로 쓰러뜨리지 못한 플레이어의 머리 위에 빨간 교차한 검. 보려면 이름표를 켜세요.",
 }
 
 for key, text in pairs(KR) do L[key] = text end

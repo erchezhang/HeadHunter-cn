@@ -9,6 +9,10 @@
 -- The same outlaw alerts again at most every THROTTLE seconds. Shown at once even in
 -- combat (author, 2026-09-23): the outlaw may be the one attacking us.
 -- Level window (docs/addon/features.md section 4) deferred on purpose (tickets HH-043).
+-- HH-180: our Vendetta (an enemy who hit us in a PvP death, Rules/Vendetta.lua) alerts
+-- the same way, once every THROTTLE, softly. One who is also WANTED, a bully or a Deadbeat
+-- gets one alert: theirs, with "· Vendetta" added (the Vendetta alert when bully and
+-- Deadbeat alerts are off). Off with alerts.vendetta.
 
 local addonName, ns = ...
 local L = ns.L
@@ -48,15 +52,38 @@ function Sighting.BullyEntry(record)
     return ns.RulesEngine.IsBully(entry, ns.Utils.ServerTime()) and entry or nil
 end
 
--- Author, 2026-09-28: bullies alert too, softer and less often than WANTED
-function Sighting:OnBullySeen(record, entry)
+-- HH-180: " · Vendetta" when vendetta (our Vendetta on the player seen, or nil) runs and
+-- its alerts are on, else ""
+function Sighting.VendettaSuffix(vendetta)
+    if not vendetta or ns.Database:GetSetting("alerts.vendetta") == false then return "" end
+    return " · " .. L.VENDETTA_TAG
+end
+
+-- HH-180: our Vendetta seen, who is nothing else on our lists
+function Sighting:OnVendettaSeen(record, vendetta)
+    if ns.Database:GetSetting("alerts.vendetta") == false then return false end
+    local name = ns.Utils.DisplayName(record.key) or ns.Vendetta.Name(vendetta)
+    return ns.Alerts:Show({
+        key = "vendetta:" .. vendetta.id,
+        throttle = self.THROTTLE,
+        text = string.format(L.VENDETTA_SEEN, name),
+        chat = string.format(L.VENDETTA_SEEN_CHAT, name, Describe(record), ns.Vendetta.Ago(vendetta)),
+        sound = "soft",
+        combat = true,
+    })
+end
+
+-- Author, 2026-09-28: bullies alert too, softer and less often than WANTED; vendetta: our
+-- Vendetta on them, or nil (HH-180)
+function Sighting:OnBullySeen(record, entry, vendetta)
     if ns.Database:GetSetting("alerts.shame") == false then return end
     local name = ns.Utils.DisplayName(record.key) or entry.name
     ns.Alerts:Show({
         key = "bully:" .. entry.id,
         throttle = self.BULLY_THROTTLE,
         text = string.format(L.SIGHTING_BULLY, name),
-        chat = string.format(L.SIGHTING_CHAT_BULLY, name, Describe(record), entry.cowardKills or 0),
+        chat = string.format(L.SIGHTING_CHAT_BULLY, name, Describe(record), entry.cowardKills or 0)
+            .. Sighting.VendettaSuffix(vendetta),
         sound = "soft",
         combat = true,
     })
@@ -65,12 +92,16 @@ end
 function Sighting:OnEnemySeen(record, source)
     if source == "sim" or source == "fallback" then return end
     local entry = self.WantedEntry(record)
+    local vendetta = ns.Vendetta:ForRecord(record)
     if not entry then
         local bully = self.BullyEntry(record)
-        if bully then
-            self:OnBullySeen(record, bully)
-        elseif record.key and ns.Bounties:IsBlocked(record.key) then
-            self:AlertDeadbeat(record.key, true)
+        local shame = ns.Database:GetSetting("alerts.shame") ~= false
+        if bully and shame then
+            self:OnBullySeen(record, bully, vendetta)
+        elseif shame and record.key and ns.Bounties:IsBlocked(record.key) then
+            self:AlertDeadbeat(record.key, true, Sighting.VendettaSuffix(vendetta))
+        elseif vendetta then
+            self:OnVendettaSeen(record, vendetta)
         end
         return
     end
@@ -95,6 +126,7 @@ function Sighting:OnEnemySeen(record, source)
     end
     local bounty = ns.Bounties:Line(entry.id)
     if bounty then chat = chat .. " · " .. bounty end
+    chat = chat .. Sighting.VendettaSuffix(vendetta)
 
     local alerted = ns.Alerts:Show({
         key = "seen:" .. entry.id,
@@ -117,8 +149,9 @@ function Sighting:CheckDeadbeat(unit)
     if ns.Bounties:IsBlocked(key) then self:AlertDeadbeat(key, false) end
 end
 
--- enemy: the other faction's Deadbeat, worth bounty points when brought down
-function Sighting:AlertDeadbeat(key, enemy)
+-- enemy: the other faction's Deadbeat, worth bounty points when brought down; suffix:
+-- added to the chat line (HH-180: " · Vendetta")
+function Sighting:AlertDeadbeat(key, enemy, suffix)
     local U = ns.Utils
     if ns.Database:GetSetting("alerts.shame") == false then return end
     local _, unpaid = ns.Bounties:Standing(key)
@@ -127,7 +160,7 @@ function Sighting:AlertDeadbeat(key, enemy)
         key = "deadbeat:" .. U.CompactName(key),
         throttle = self.BULLY_THROTTLE,
         text = string.format(L.SIGHTING_DEADBEAT, name),
-        chat = string.format(enemy and L.SIGHTING_CHAT_DEADBEAT_ENEMY or L.SIGHTING_CHAT_DEADBEAT, name, unpaid),
+        chat = string.format(enemy and L.SIGHTING_CHAT_DEADBEAT_ENEMY or L.SIGHTING_CHAT_DEADBEAT, name, unpaid) .. (suffix or ""),
         sound = "soft",
         combat = enemy or nil,
     })

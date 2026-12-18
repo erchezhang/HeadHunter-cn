@@ -12,7 +12,7 @@
 --   t           server time of the death (seconds)
 --   victim      { key, level, class, race, faction, server (WoW Forever: the GUID server number) }
 --   killer      enemy { key?, guid?, name, nameIncomplete?, level?, levelMin?, class?, race?, sex?, guild? }
---   assists     array of enemies
+--   assists     array of enemies (Era: `accomplice` for one who only helped and never hit us, HH-180)
 --   mapID, x, y where it happened
 --   confidence  "exact" | "inferred" | "sim"
 --   helpers     our group members in the fight (0 = alone)

@@ -210,9 +210,11 @@ end
 -- large, or with another player's bounty on them (HH-118). HH-173: never one of our own
 -- faction (the WANTED list holds both; a first-name honor line or a seen death could
 -- still point at one of ours). A player who is only on a bounty and whom this killer
--- already brought down for it is no catch (Justice:CaughtBefore)
+-- already brought down for it is no catch (Justice:CaughtBefore). HH-180: every enemy
+-- brought down here ends our Vendetta on them (HH_ENEMY_BROUGHT_DOWN, Rules/Vendetta.lua)
 function Justice:OnEnemyKilled(key, guid, how, killer)
     if not ns.Guards:IsActive() then return nil end
+    ns.Events:Fire("HH_ENEMY_BROUGHT_DOWN", key, guid, how, killer)
     local Wanted = ns.Wanted
     local entry = (key and Wanted:ByKey(key)) or (guid and Wanted:Get("guid:" .. guid))
     if Justice.OfOurFaction(entry) then
@@ -360,25 +362,39 @@ function Justice.OfOurFaction(entry)
     return entry ~= nil and mine ~= nil and (entry.faction or U.RaceFaction(entry.race)) == mine
 end
 
+-- A given name (any case) as one player key: the one watched outlaw of the other faction
+-- with it, or else our one Vendetta with it (HH-180); nil for none or two
+local function ByGivenName(given)
+    local found
+    for _, entry in pairs(ns.Wanted:All()) do
+        local first = entry.key and entry.key:match("^(%S+) ")
+        if first and first:lower() == given and (ns.Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry))
+                and not Justice.OfOurFaction(entry) then
+            if found and found ~= entry.key then return nil end
+            found = entry.key
+        end
+    end
+    if found then return found end
+    for _, record in pairs(ns.Vendetta:All()) do
+        local first = record.key and record.key:match("^(%S+) ")
+        if first and first:lower() == given then
+            if found and found ~= record.key then return nil end
+            found = record.key
+        end
+    end
+    return found
+end
+
 -- The victim of an honorable kill line as a player key. Forever may give the given name
--- only: then the one watched outlaw of the other faction with that given name
+-- only, also as "Given-Realm": then the one watched outlaw of the other faction with that
+-- given name, or our one Vendetta with it
 function Justice.HonorVictim(name)
     local U = ns.Utils
     name = U.AccessibleString(name)
     if not name then return nil end
     local key = U.PlayerKey(name)
     if key then return key end
-    local found
-    local given = (name:match("^([^%-%s]+)") or name):lower() -- "Given-Realm" on Forever too
-    for _, entry in pairs(ns.Wanted:All()) do
-        local first = entry.key and entry.key:match("^(%S+) ")
-        if first and first:lower() == given and (ns.Wanted.Hunted(entry) or ns.Bounties:ActiveOn(entry))
-                and not Justice.OfOurFaction(entry) then
-            if found and found ~= entry.key then return nil end -- two of that name: not sure
-            found = entry.key
-        end
-    end
-    return found
+    return ByGivenName((name:match("^([^%-%s]+)") or name):lower())
 end
 
 function Justice:OnHonorGain(text)

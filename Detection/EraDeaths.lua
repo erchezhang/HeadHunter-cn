@@ -16,7 +16,8 @@
 --   - accomplices (author, 2026-11-29): a hostile player who, within ATTACKER_WINDOW,
 --     healed or buffed an attacker, or put a debuff on us (stun, slow, fear), is an
 --     assist with no damage, so "killed while his friend healed him" is a Duo. Only
---     next to a hostile player who did damage: a debuff alone never makes a PvP death
+--     next to a hostile player who did damage: a debuff alone never makes a PvP death.
+--     HH-180: such an assist is marked `accomplice` (never hit us: no Vendetta)
 --   - Mind Control (author, 2026-12-12): no enemy hit but a death during the charm or
 --     just after it is the priest's kill (Detection/MindControl.lua)
 
@@ -330,7 +331,8 @@ function EraDeaths:AddAccomplices(list, now)
                 joined = joined or (inFight[helped] and now - at <= ATTACKER_WINDOW)
             end
             if joined then
-                list[#list + 1] = { guid = guid, name = accomplice.name, damage = 0, lastHit = accomplice.lastHelp, id = guid }
+                list[#list + 1] = { guid = guid, name = accomplice.name, damage = 0, lastHit = accomplice.lastHelp, id = guid,
+                    accomplice = true }
             end
         end
     end
@@ -393,7 +395,9 @@ function EraDeaths:OnPlayerDead()
         pressed = engage and ns.Classify.Pressed(engage.hp, engage.mobs) or nil }
     for _, entry in ipairs(list) do
         if entry ~= killerEntry then
-            report.assists[#report.assists + 1] = ns.DeathReports.EnemyOf(entry)
+            local assist = ns.DeathReports.EnemyOf(entry)
+            assist.accomplice = entry.accomplice
+            report.assists[#report.assists + 1] = assist
         end
     end
     self:Reset()

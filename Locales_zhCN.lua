@@ -514,7 +514,7 @@ local CN = {
 
     -- Chat lines: /hh help, command output, alerts, sim and debug tools
     LOADED = "v%s 已加载。输入 |cffffff00/hh help|r 查看命令。",
-    UNSUPPORTED_CLIENT = "不支持此客户端（界面版本 %s）。HeadHunter 仅支持 Classic Era 与 WoW Forever。",
+    UNSUPPORTED_CLIENT = "不支持此客户端（界面版本 %s）。HeadHunter 仅支持 WoW Forever。",
     HELP_HEADER = "|cffc41e3a========== HeadHunter ==========|r",
     HELP_HELP = "|cffffff00/hh help|r：列出全部命令",
     HELP_STATUS = "|cffffff00/hh status|r：客户端、特性开关与数据库摘要",
@@ -968,6 +968,21 @@ local CN = {
     BUCKLE_COUNT = "x%d",
     BUCKLE_WORN = "已佩戴",
     HELP_BUCKLES = "|cffffff00/hh buckles|r：你的角色在网站上的带扣",
+    -- HH-180: Vendetta
+    VENDETTA_TAG = "|cffff4033血仇|r",
+    VENDETTA_SEEN = "|cffff4033血仇|r · |cffff4040%s|r 出现了！",
+    VENDETTA_SEEN_CHAT = "|cffff4033血仇|r 发现 |cffff4040%s|r (%s) · %s 打过你",
+    VENDETTA_SERVED = "|cffff4033血仇已报！|r |cffff4040%s|r 倒下了",
+    VENDETTA_SERVED_CHAT = "|cffff4033血仇已报：|r |cffff4040%s|r 被击倒了。标记已消失。",
+    VENDETTA_TOOLTIP = "血仇 · %s 打过你",
+    DEATH_KILLING_BLOW = "致命一击",
+    DEATH_HIT_YOU = "打过你",
+    DEATH_ROW_HINT = "|cff00ff00点击：显示谁打过你|r",
+    DEATH_ROW_HINT_CLOSE = "|cff00ff00点击：隐藏谁打过你|r",
+    SET_VENDETTA = "血仇提醒",
+    SET_VENDETTA_TIP = "当在PvP死亡中打过我的玩家在附近时提醒我，直到我或我的队伍把他击倒，或过了30天（每名玩家最多每5分钟一次）。",
+    SET_VENDETTA_MARKS = "显示血仇标记",
+    SET_VENDETTA_MARKS_TIP = "在PvP死亡中打过你、之后你还没击倒的玩家头上显示红色交叉双剑。打开姓名板才能看到。",
 }
 
 for key, text in pairs(CN) do L[key] = text end

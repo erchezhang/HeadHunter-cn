@@ -962,12 +962,16 @@ ns.Events:Register("HH_INITIALIZED", function()
     SiteData:Load()
 end, OWNER)
 
--- Our world's lists and our own records, into the current home's data
+-- Our world's lists and our own records, into the current home's data. Fires
+-- HH_WEBSITE_RESTORED when records came back (HH-180: restored deaths can start Vendettas)
 local function LoadAndRestore()
     SiteData:Load()
     SiteData:ForgetOtherWorld()
     local added = SiteData:Restore()
-    if added > 0 then ns:Debug("Website data restored", added, "records") end
+    if added > 0 then
+        ns:Debug("Website data restored", added, "records")
+        ns.Events:Fire("HH_WEBSITE_RESTORED")
+    end
     ns.Wanted:RequestRecompute()
     ns.HighNoon:RequestRecompute()
 end
