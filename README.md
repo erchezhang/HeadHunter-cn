@@ -110,7 +110,7 @@ Mouse over an enemy player to see if they are WANTED, their rank, kills and badg
 
 ### Gold bounties
 Got ganked? Put gold on your killer's head.
-- From level 15: open the poster of an enemy (level 15 or higher too) who killed you, or helped, in the last 24 hours and click **Post a bounty**. Pick a reason (Camped me, Ganked me while I fought mobs, Killed me at low level, Killed me in a group), the gold (2g to 15g) and how long it runs (1, 2, 3 or 7 days). One bounty at a time.
+- From level 15: open the poster of an enemy (level 15 or higher too) who killed you, or helped, in the last 24 hours and click **Post a bounty**. Pick a reason (Camped me, Ganked me while I fought mobs, Killed me at low level, Killed me in a group), the gold (2g to 40g) and how long it runs (1, 2, 3 or 7 days). One bounty at a time.
 - Every HeadHunter of your faction sees it: on top of the WANTED list, on the tooltip and the poster, and with an alert when they meet the target.
 - The HeadHunter who lands the killing blow wins the gold, and everyone who saw it gets +5 bounty. No gold for hunting 10 or more levels down. One kill wins one bounty (the biggest); the others stay open. The same hunter cannot claim on the same player again for 7 days.
 - You get a message when your bounty is claimed. At your next mailbox, HeadHunter asks you to send the gold, and one click writes the mail. HeadHunter never sends gold without your click, and never more than you posted.

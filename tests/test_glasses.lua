@@ -3,6 +3,7 @@
 -- Made-up players only.
 
 return function(T, H)
+    local GOLD = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
     local function Wait(seconds)
         for _ = 1, seconds do H.Advance(1) end
     end
@@ -67,11 +68,11 @@ return function(T, H)
         T.eq(catch.bountyGold, 120000, "the poster it claims")
         ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
         T.eq(cards[1].heading, "BOUNTY", "a bounty kill")
-        T.eq(cards[1].text, "Brought down by Kestrel Vane, who claims a 12g bounty", "the gold claimed")
+        T.eq(cards[1].text, "Brought down by Kestrel Vane, who claims a 12" .. GOLD .. " bounty", "the gold claimed")
         local row = ns.MainWindow.Rows("busted")[1]
         T.ok(row.name:find("UI-GoldIcon", 1, true) ~= nil, "the coin in Busted")
         T.ok(not row.name:find("Textures\\mark", 1, true), "not the WANTED mark")
-        T.ok(table.concat(row.tooltip, " "):find("12g bounty claimed", 1, true) ~= nil, "and why")
+        T.ok(table.concat(row.tooltip, " "):find("12" .. GOLD .. " bounty claimed", 1, true) ~= nil, "and why")
 
         ns = H.Boot({ client = "forever" })
         ns.db.posters["Rowena Ash:" .. (t - 600)] = { id = "Rowena Ash:" .. (t - 600), owner = "Rowena Ash",
@@ -81,7 +82,7 @@ return function(T, H)
             killer = "Kestrel Vane", hunter = "Kestrel Vane", hunted = true }, "peer", "Kestrel Vane")
         ns.JusticeAlerts:AskGlass(catch, "Grim Reaper")
         T.eq(cards[1].heading, "WANTED", "a WANTED catch")
-        T.eq(cards[1].text, "Busted by Kestrel Vane, who claims a 12g bounty", "with its bounty")
+        T.eq(cards[1].text, "Busted by Kestrel Vane, who claims a 12" .. GOLD .. " bounty", "with its bounty")
 
         ns = H.Boot({ client = "forever" })
         cards = Cards(ns)

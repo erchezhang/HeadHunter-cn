@@ -1,7 +1,7 @@
 -- HH-118: player bounties, WANTED posters by players (docs/addon/features.md section 12).
 --
 -- A player killed in the last 24 hours puts a gold bounty on their killer (or an
--- assist): a reason from a list, 2g to 15g, 1 to 7 days, both from level 15. Any HeadHunter of their
+-- assist): a reason from a list, 2g to 40g, 1 to 7 days, both from level 15. Any HeadHunter of their
 -- faction whose killing blow brings the target down while the poster runs claims it,
 -- and the owner pays by mail. HeadHunter never holds or moves gold without the
 -- owner's click.
@@ -43,9 +43,9 @@ local DAY = 86400
 
 Bounties.REASONS = { "camped", "mobs", "lowlevel", "group" }
 Bounties.DAYS = { 1, 2, 3, 7 }
--- copper (author, 2026-09-28: 2g to 15g, kept for the release 2026-11-03)
+-- copper (author, 2026-09-28: 2g to 15g; 2026-12-21: 40g at most)
 Bounties.MIN_GOLD = 2 * 10000
-Bounties.MAX_GOLD = 15 * 10000
+Bounties.MAX_GOLD = 40 * 10000
 -- the owner's level at the death (author, 2026-09-28)
 Bounties.MIN_LEVEL = 15
 Bounties.MIN_TARGET_LEVEL = 15       -- the enemy's level at that death (author, 2026-09-28)
@@ -1255,8 +1255,12 @@ end
 -------------------------------------------------
 
 -- "20g"
+-- The game's gold coin, sized to the text around it
+Bounties.GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
+
+-- Whole gold with the coin icon, as the game shows money
 function Bounties.Gold(copper)
-    return math.floor((tonumber(copper) or 0) / 10000) .. "g"
+    return math.floor((tonumber(copper) or 0) / 10000) .. Bounties.GOLD_ICON
 end
 
 function Bounties.ReasonText(reason)

@@ -2,6 +2,7 @@
 -- killing blow of a HeadHunter claims it and the owner pays by mail.
 
 return function(T, H)
+    local GOLD = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
     local serial = 0
 
     local function Settle()
@@ -178,8 +179,8 @@ return function(T, H)
         T.eq(why, "gold", "reason")
         T.eq(select(2, B:Post("Grim-Stonespine", 1, 12, 5)), "days", "1, 2, 3 or 7 days")
         T.eq(ns.Bounties.MIN_GOLD, 20000, "2g is enough")
-        T.eq(select(2, B:Post("Grim-Stonespine", 1, 16, 3)), "toomuch", "over 15g")
-        T.eq(ns.Bounties.MAX_GOLD, 150000, "15g at most")
+        T.eq(select(2, B:Post("Grim-Stonespine", 1, 41, 3)), "toomuch", "over 40g")
+        T.eq(ns.Bounties.MAX_GOLD, 400000, "40g at most")
 
         T.ok(ns.BountyDialog:Open("Grim-Stonespine"), "the dialog opens")
         ns.BountyDialog.values.gold = 12
@@ -189,7 +190,7 @@ return function(T, H)
         T.ok(poster ~= nil, "posted")
         T.eq(poster.gold, 120000, "12g")
         T.eq(poster["until"] - poster.t, 3 * 86400, "3 days")
-        T.ok(H.Printed("Bounty posted: 12g on"), "said so")
+        T.ok(H.Printed("Bounty posted: 12|T.-|t on"), "said so")
         T.ok(#H.chatSent == 1 and H.chatSent[1].text:find("^HH1:1AW:") ~= nil, "realm-wide with the click")
         H.Advance(3)
         T.eq(#Sent("^1AW:", "GUILD"), 1, "and to the guild")
@@ -292,8 +293,8 @@ return function(T, H)
         T.eq(B:Summary("Innocent-Stonespine"), nil, "never killed the owner")
         PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 1)
         T.eq(B:Summary("Grim-Stonespine"), nil, "under 2g")
-        PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 16)
-        T.eq(B:Summary("Grim-Stonespine"), nil, "over 15g")
+        PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 41)
+        T.eq(B:Summary("Grim-Stonespine"), nil, "over 40g")
         PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 12, { days = 9 })
         T.eq(B:Summary("Grim-Stonespine"), nil, "more than 7 days")
 
@@ -310,16 +311,16 @@ return function(T, H)
         Death(ns, "Rowena-Firemaw", "Grim-Stonespine", 500)
         Settle()
         PeerPoster(ns, "Tallon-Firemaw", "Grim-Stonespine", 12, { t = H.serverTime - 100 })
-        T.eq(ns.Bounties:Line("Grim-Stonespine"), "|cffffd100Bounty:|r 12g by Tallon · Camped me", "one poster")
+        T.eq(ns.Bounties:Line("Grim-Stonespine"), "|cffffd100Bounty:|r 12" .. GOLD .. " by Tallon · Camped me", "one poster")
         PeerPoster(ns, "Rowena-Firemaw", "Grim-Stonespine", 15, { reason = 3 })
         local summary = ns.Bounties:Summary("Grim-Stonespine")
         T.eq(summary.count, 2, "two posters")
         T.eq(summary.gold, 270000, "27g together")
-        T.eq(ns.Bounties:Line("Grim-Stonespine"), "|cffffd100Bounty:|r 2 posters · 27g", "merged line")
+        T.eq(ns.Bounties:Line("Grim-Stonespine"), "|cffffd100Bounty:|r 2 posters · 27" .. GOLD, "merged line")
 
         local rows = ns.MainWindow.Rows("wanted", "rank", nil, "Horde")
         T.eq(rows[1].bounty, true, "on top of the WANTED tab")
-        T.ok(rows[1].rank:find("27g", 1, true) ~= nil, "the reward summed")
+        T.ok(rows[1].rank:find("27" .. GOLD, 1, true) ~= nil, "the reward summed")
         T.eq(rows[1].id, "Grim-Stonespine", "opens the poster")
 
         H.units.target = { name = "Grim", realm = "Stonespine", level = 32, class = "ROGUE", race = "Orc",
@@ -330,10 +331,10 @@ return function(T, H)
             if line:find("2 posters", 1, true) then found = true end
         end
         T.ok(found, "tooltip line")
-        T.ok(ns.Poster.Content("Grim-Stonespine").bounty:find("27g", 1, true) ~= nil, "poster line")
-        T.eq(ns.Poster.Content("Grim-Stonespine").status, "|cffffd100BOUNTY|r · 27g from players (not WANTED)",
+        T.ok(ns.Poster.Content("Grim-Stonespine").bounty:find("27" .. GOLD, 1, true) ~= nil, "poster line")
+        T.eq(ns.Poster.Content("Grim-Stonespine").status, "|cffffd100BOUNTY|r · 27" .. GOLD .. " from players (not WANTED)",
             "the poster says bounty, not just Not WANTED")
-        T.eq(rows[1].tooltip[4], "|cffffd100BOUNTY|r · 27g from players (not WANTED)", "so does the row tooltip")
+        T.eq(rows[1].tooltip[4], "|cffffd100BOUNTY|r · 27" .. GOLD .. " from players (not WANTED)", "so does the row tooltip")
         T.noErrors()
     end)
 
@@ -349,7 +350,7 @@ return function(T, H)
             if text:find("BOUNTY", 1, true) and text:find("Grim", 1, true) then seen = true end
         end
         T.ok(seen, "center text")
-        T.ok(H.Printed("Bounty:.*12g by Tallon"), "chat line with the bounty")
+        T.ok(H.Printed("Bounty:.*12|T.-|t by Tallon"), "chat line with the bounty")
         T.eq(#H.popups, popups, "no new popup")
         T.noErrors()
     end)
@@ -466,7 +467,7 @@ return function(T, H)
         local function Order(sortKey, ascending)
             local ids = {}
             for i, row in ipairs(ns.MainWindow.Rows("wanted", sortKey, nil, "Horde", nil, ascending)) do
-                ids[i] = row.plain .. ((row.rank:find("2g", 1, true) or row.rank:find("1g", 1, true)) and "$" or "")
+                ids[i] = row.plain .. ((row.rank:find("2|T", 1, true) or row.rank:find("1|T", 1, true)) and "$" or "")
             end
             return table.concat(ids, ",")
         end
@@ -516,8 +517,8 @@ return function(T, H)
         local rows = ns.MainWindow.Rows("wanted", "rank", nil, "Horde")
         T.eq(rows[1].id, "Gravelgrin-Firemaw", "on top of the WANTED tab, though we never saw them")
         T.eq(rows[1].kills, "-", "HH-176: an older website sends no kills: unknown, not 0")
-        T.ok(rows[1].rank:find("2g", 1, true) ~= nil, "with the reward")
-        T.ok(ns.Poster.Content("Gravelgrin-Firemaw").bounty:find("2g", 1, true) ~= nil, "and on the poster")
+        T.ok(rows[1].rank:find("2" .. GOLD, 1, true) ~= nil, "with the reward")
+        T.ok(ns.Poster.Content("Gravelgrin-Firemaw").bounty:find("2" .. GOLD, 1, true) ~= nil, "and on the poster")
         T.eq(#ns.Bounties:Records(0), 0, "not passed on at catch-up")
 
         local posterId = "Tallon-Firemaw:" .. (H.serverTime - 3600)
@@ -596,7 +597,7 @@ return function(T, H)
         local pay = ns.Bounties:Payment(posterId)
         T.ok(pay ~= nil and pay.status == "claimed", "claimed")
         T.eq(pay.hunter, "Vati-Firemaw", "by us")
-        T.ok(H.Printed("Bounty claimed:.*12g from Tallon, it comes by mail"), "chat line")
+        T.ok(H.Printed("Bounty claimed:.*12|T.-|t from Tallon, it comes by mail"), "chat line")
         T.eq(ns.Bounties:Summary("Grim-Stonespine"), nil, "the poster is closed")
         T.eq(ns.Marks:Total(), 5, "+5 bounty points")
         H.Advance(3)
@@ -654,7 +655,7 @@ return function(T, H)
         T.eq(poster["until"], H.serverTime, "ends now")
         T.eq(#ns.Bounties:Board(), 0, "off the board")
         T.eq(ns.Bounties:Removable("Grim-Stonespine"), nil, "nothing left to remove")
-        T.ok(H.Printed("Bounty removed:.*5g on Grim"), "told")
+        T.ok(H.Printed("Bounty removed:.*5|T.-|t on Grim"), "told")
         H.Advance(3)
         T.eq(#Sent("^1AW:"), before + 1, "shared with its new end")
         T.noErrors()
@@ -865,7 +866,7 @@ return function(T, H)
             if text:find("Your bounty is claimed", 1, true) and text:find("Kestrel", 1, true) then centered = true end
         end
         T.ok(centered, "center text")
-        T.ok(H.Printed("Kestrel brought down.*Grim.*12g.*Pay at the next mailbox"), "chat line with the amount")
+        T.ok(H.Printed("Kestrel brought down.*Grim.*12|T.-|t.*Pay at the next mailbox"), "chat line with the amount")
 
         local fresh = H.Boot({ client = "era" })
         Death(fresh, "Vati-Firemaw", "Grim-Stonespine", 600)
@@ -905,7 +906,7 @@ return function(T, H)
         H.Fire("MAIL_SHOW")
         local popup = Popup(ns.Bounties.PAY_POPUP)
         T.ok(popup ~= nil and popup.text:find("Kestrel brought down Grim", 1, true) ~= nil, "asked")
-        T.ok(popup.text:find("Send 12g?", 1, true) ~= nil, "the amount")
+        T.ok(popup.text:find("Send 12" .. GOLD .. "?", 1, true) ~= nil, "the amount")
         T.ok(popup.text:find("Verified: Eye saw it.", 1, true) ~= nil, "who saw it (HH-121)")
         T.ok(popup.text:find("The first bounty claim by Kestrel", 1, true) ~= nil, "a first claim is named")
         _G.StaticPopupDialogs[ns.Bounties.PAY_POPUP].OnAccept()
@@ -957,7 +958,7 @@ return function(T, H)
         inbox[1][3] = 120000
         H.Fire("MAIL_INBOX_UPDATE")
         T.eq(ns.Bounties:Payment(posterId).status, "paid", "paid")
-        T.ok(H.Printed("Tallon paid the 12g bounty"), "chat line")
+        T.ok(H.Printed("Tallon paid the 12|T.-|t bounty"), "chat line")
         T.eq(ns.Bounties:StandingText("Tallon-Firemaw"), " · |cff40ff40pays up|r", "pays up")
         H.Advance(3)
         T.ok(#Sent("^1AR:.*;p;") >= 1, "paid shared")
@@ -983,7 +984,7 @@ return function(T, H)
 
         H.printed = {}
         H.Slash("bounties")
-        T.ok(H.Printed("Grim.*12g.*Kestrel for Vati.*unpaid.*not confirmed"), "/hh bounties lists it")
+        T.ok(H.Printed("Grim.*12|T.-|t.*Kestrel for Vati.*unpaid.*not confirmed"), "/hh bounties lists it")
         _G.GetMoney = nil
         T.noErrors()
     end)
