@@ -30,6 +30,7 @@ Theme.TEXTURES = {
     pin = ASSETS .. "Textures\\pin",
     mark = ASSETS .. "Textures\\mark",
     qr = ASSETS .. "Textures\\qr",
+    close = ASSETS .. "Textures\\close",
 }
 
 -- The WeChat mini program code: a 512 square with the 248 code centred on white.

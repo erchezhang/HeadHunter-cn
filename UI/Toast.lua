@@ -1,17 +1,18 @@
 -- A HeadHunter notice in the middle of the screen (author, 2026-11-15: it is rare; it was
 -- under the minimap from 2026-10-04): a small parchment poster
--- like the WANTED poster (UI/Poster.lua) with a red stamp over it, and a gold button
+-- like the WANTED poster (UI/Poster.lua) with a red stamp over it, and one gold button
 -- with an icon below. One at a time: a new one replaces the one on show. It closes
 -- itself after `seconds` (30 by default), on the button, or with its x. HH-171: it can be
--- dragged anywhere on screen with the left button (it does not close itself while held);
--- the place is kept in the alerts.posterPlace setting, and the settings' Move and Reset buttons call Toast:Sample() and
--- Toast:ResetPlace().
+-- dragged anywhere on screen with the left button; when its time runs out while it is
+-- held, it closes as it is let go. The place is kept in the alerts.posterPlace setting,
+-- and the settings' Move and Reset buttons call Toast:Sample() and Toast:ResetPlace().
 --
---   Toast:Show({ heading, title, titleInfo, stamp, text, textInfo, icon, accept, decline,
+--   Toast:Show({ heading, title, titleInfo, stamp, text, textInfo, icon, accept,
 --                onAccept, onDecline, seconds, sample })
 --     heading: "WANTED" at the top; title and titleInfo: the name and a line of icons
 --     and level; stamp: red text in a box ("BUSTED"); text and textInfo: two lines under
---     it; icon and accept, decline: the buttons under the paper (see-through, gold edge)
+--     it; icon and accept: the button under the paper (see-through, gold edge); the x
+--     and the time running out call onDecline
 --   Toast:Hide(), Toast:IsShown(), Toast:Accept(), Toast:Decline() (the button and x, also for tests)
 --   Toast:Sample(): a made-up poster to drag (no glass); Toast:ResetPlace(): back above the middle
 
@@ -31,7 +32,8 @@ Toast.STRATA = "HIGH"
 -- The sample shows over the game's options page
 Toast.SAMPLE_STRATA = "FULLSCREEN_DIALOG"
 
-local frame, current, closesAt, dragging
+local frame, current, expired, dragging
+local shownCount = 0
 
 -- The dragged place, { point, relativePoint, x, y } from UIParent, or nil (false when never
 -- dragged or reset)
@@ -55,14 +57,16 @@ local function Anchor(f)
 end
 
 -- Where a drag left it; the game would keep the place of a named frame itself, so that is
--- turned off and the setting keeps it instead
+-- turned off and the setting keeps it instead. Let go after its time, it closes
 local function SavePlace(f)
     dragging = false
     f:StopMovingOrSizing()
     if f.SetUserPlaced then f:SetUserPlaced(false) end
     local point, _, relativePoint, x, y = f:GetPoint(1)
-    if not point then return end
-    ns.Database:SetSetting(Toast.PLACE_SETTING, { point, relativePoint or point, x or 0, y or 0 })
+    if point then
+        ns.Database:SetSetting(Toast.PLACE_SETTING, { point, relativePoint or point, x or 0, y or 0 })
+    end
+    if expired then Toast:Decline() end
 end
 
 -- A frame of `size` px lines in `color` around `f`
@@ -88,6 +92,10 @@ local function PaperText(paper, role, size, color, relative, y)
     return fs
 end
 
+-- The poster, made once: the parchment (its burnt rim sets it off from the game world)
+-- with the pin, heading, name, the red stamp between the two players, and a thin X in
+-- the ink of the text (WANTED red under the mouse, clear of the burnt corner); under it
+-- one see-through button with a gold edge, its label moved right for the icon
 local function Create()
     local Theme, C = ns.Theme, ns.Theme.COLORS
     local f = CreateFrame("Frame", "HeadHunterToast", UIParent)
@@ -103,7 +111,6 @@ local function Create()
     end)
     f:SetScript("OnDragStop", SavePlace)
 
-    -- The parchment, with a dark edge so it stands out from the game world
     local paper = CreateFrame("Frame", nil, f)
     paper:SetPoint("TOPLEFT")
     paper:SetPoint("TOPRIGHT")
@@ -111,7 +118,6 @@ local function Create()
     local bg = paper:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture(Theme.TEXTURES.poster)
     bg:SetAllPoints(paper)
-    Outline(paper, { 0, 0, 0 }, 0.8, 2)
     local pin = paper:CreateTexture(nil, "ARTWORK")
     pin:SetTexture(Theme.TEXTURES.pin)
     pin:SetSize(14, 14)
@@ -125,7 +131,6 @@ local function Create()
     f.title = PaperText(paper, "western", 20, "parchmentText", rule, -10)
     f.titleInfo = PaperText(paper, "bold", 13, "parchmentText", f.title, -4)
 
-    -- The red stamp between the two players
     local stamp = CreateFrame("Frame", nil, paper)
     f.stampBox = stamp
     stamp:SetSize(Toast.WIDTH - 50, 44)
@@ -139,21 +144,22 @@ local function Create()
     f.textInfo = PaperText(paper, "bold", 13, "parchmentText", f.text, -4)
 
     local close = CreateFrame("Button", nil, paper)
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", -4, -4)
-    local x = Theme.Text(close, "bold", 15, "parchmentText")
-    x:SetPoint("CENTER", 0, 1)
-    x:SetText("x")
+    close:SetSize(22, 22)
+    close:SetPoint("TOPRIGHT", -16, -16)
+    local mark = close:CreateTexture(nil, "ARTWORK")
+    mark:SetTexture(Theme.TEXTURES.close)
+    mark:SetSize(12, 12)
+    mark:SetPoint("CENTER")
+    mark:SetVertexColor(C.parchmentText[1], C.parchmentText[2], C.parchmentText[3], 0.7)
     close:SetScript("OnClick", function() Toast:Decline() end)
+    close:SetScript("OnEnter", function() mark:SetVertexColor(C.wanted[1], C.wanted[2], C.wanted[3], 1) end)
+    close:SetScript("OnLeave", function()
+        mark:SetVertexColor(C.parchmentText[1], C.parchmentText[2], C.parchmentText[3], 0.7)
+    end)
 
-    -- See-through buttons with a gold edge: the one with the icon, and the other on its right
-    f.decline = Theme.Button(f, "", "outline", 80, Toast.BUTTON_HEIGHT)
-    f.decline:SetPoint("TOPRIGHT", paper, "BOTTOMRIGHT", 0, -8)
-    f.decline:SetScript("OnClick", function() Toast:Decline() end)
-    f.accept = Theme.Button(f, "", "outline", Toast.WIDTH - 88, Toast.BUTTON_HEIGHT)
-    f.accept:SetPoint("TOPLEFT", paper, "BOTTOMLEFT", 0, -8)
+    f.accept = Theme.Button(f, "", "outline", Toast.WIDTH - 60, Toast.BUTTON_HEIGHT)
+    f.accept:SetPoint("TOP", paper, "BOTTOM", 0, -8)
     f.accept:SetScript("OnClick", function() Toast:Accept() end)
-    -- The label moves right to make room for the icon on its left
     local label = f.accept:GetFontString()
     f.icon = f.accept:CreateTexture(nil, "OVERLAY")
     f.icon:SetSize(22, 22)
@@ -162,9 +168,6 @@ local function Create()
         f.icon:SetPoint("RIGHT", label, "LEFT", -6, 0)
     end
 
-    f:SetScript("OnUpdate", function()
-        if closesAt and not dragging and ns.Utils.Now() >= closesAt then Toast:Decline() end
-    end)
     Theme.ApplyScale(f)
     f:Hide()
     return f
@@ -185,11 +188,17 @@ function Toast:Show(notice)
     frame.stampBox:SetShown(notice.stamp ~= nil)
     frame.accept:SetText(notice.accept or "")
     frame.accept:SetShown(notice.accept ~= nil)
-    frame.decline:SetText(notice.decline or "")
-    frame.decline:SetShown(notice.decline ~= nil)
     frame.icon:SetTexture(notice.icon)
     frame.icon:SetShown(notice.icon ~= nil)
-    closesAt = ns.Utils.Now() + (notice.seconds or self.SECONDS)
+    local seconds = notice.seconds or self.SECONDS
+    expired = false
+    shownCount = shownCount + 1
+    local shown = shownCount
+    C_Timer.After(seconds, function()
+        if shown ~= shownCount or not current then return end
+        expired = true
+        if not dragging then Toast:Decline() end
+    end)
     frame:SetFrameStrata(placing and Toast.SAMPLE_STRATA or Toast.STRATA)
     Anchor(frame)
     frame:Show()
@@ -226,7 +235,9 @@ end
 
 local function Close(handler)
     local notice = current
-    current, closesAt = nil, nil
+    current, expired = nil, false
+    if dragging and frame then frame:StopMovingOrSizing() end
+    dragging = false
     if frame then frame:Hide() end
     if notice and notice[handler] then notice[handler]() end
 end

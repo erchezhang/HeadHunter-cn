@@ -249,7 +249,7 @@ return function(T, H)
         T.eq(Board(ns), "Gravelgrin-Firemaw", "two vouchers")
         local rows = ns.MainWindow.Rows("wanted", "rank", nil, "Horde")
         T.eq(rows[1].id, "Gravelgrin-Firemaw", "on top of the WANTED tab, though we never saw them")
-        T.ok(rows[1].rank:find("2g", 1, true) ~= nil, "with the reward")
+        T.ok(rows[1].rank:find("2|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t", 1, true) ~= nil, "with the reward")
         T.noErrors()
     end)
 

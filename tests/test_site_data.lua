@@ -114,7 +114,7 @@ return function(T, H)
         local byName = {}
         for _, row in ipairs(rows) do byName[row.plain] = row end
         T.ok(byName.Duskblade.name:find("UI-GoldIcon", 1, true) ~= nil, "a website bounty kill: the coin")
-        T.ok(table.concat(byName.Duskblade.tooltip, " "):find("12g bounty claimed", 1, true) ~= nil, "and its gold")
+        T.ok(table.concat(byName.Duskblade.tooltip, " "):find("12|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t bounty claimed", 1, true) ~= nil, "and its gold")
         T.ok(byName.Knowngank.name:find("UI-GoldIcon", 1, true) ~= nil, "our relayed copy learns it from the website")
         T.eq(relayed.bountyGold, 50000, "kept on our record")
         T.ok(byName.Grimwanted.name:find("Textures\\mark", 1, true) ~= nil, "a WANTED catch keeps the mark")

@@ -210,8 +210,8 @@ Got ganked? Put gold on your killer's head.
 
 被人偷袭了？在凶手头上挂赏金。
 
-- From level 15: open the poster of an enemy (level 15 or higher too) who killed you, or helped, in the last 24 hours and click **Post a bounty**. Pick a reason (Camped me, Ganked me while I fought mobs, Killed me at low level, Killed me in a group), the gold (2g to 15g) and how long it runs (1, 2, 3 or 7 days). One bounty at a time.
-  - 15 级起：打开最近 24 小时内击杀你（或参与击杀）的敌人的通缉令（对方也需 15 级及以上），点击**发布悬赏**。选择原因（蹲守杀我 / 我打怪时偷袭我 / 我低等级时杀我 / 组队杀我）、金额（2–15 金）与持续时间（1、2、3 或 7 天）。同一时间只能有一个悬赏。
+- From level 15: open the poster of an enemy (level 15 or higher too) who killed you, or helped, in the last 24 hours and click **Post a bounty**. Pick a reason (Camped me, Ganked me while I fought mobs, Killed me at low level, Killed me in a group), the gold (2g to 40g) and how long it runs (1, 2, 3 or 7 days). One bounty at a time.
+  - 15 级起：打开最近 24 小时内击杀你（或参与击杀）的敌人的通缉令（对方也需 15 级及以上），点击**发布悬赏**。选择原因（蹲守杀我 / 我打怪时偷袭我 / 我低等级时杀我 / 组队杀我）、金额（2–40 金）与持续时间（1、2、3 或 7 天）。同一时间只能有一个悬赏。
 - Every HeadHunter of your faction sees it: on top of the WANTED list, on the tooltip and the poster, and with an alert when they meet the target.
   - 你阵营的每位 HeadHunter 都能看到：通缉名单顶部、鼠标提示与通缉令上，遇到目标时还会收到提醒。
 - The HeadHunter who lands the killing blow wins the gold, and everyone who saw it gets +5 bounty. No gold for hunting 10 or more levels down. One kill wins one bounty (the biggest); the others stay open. The same hunter cannot claim on the same player again for 7 days.

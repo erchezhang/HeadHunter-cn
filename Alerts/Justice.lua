@@ -125,7 +125,6 @@ function JusticeAlerts:AskGlass(record, outlaw, test)
             textInfo = JusticeAlerts.WhoLine(byWho, byWho.faction or ns.Utils.RaceFaction(byWho.race)),
             icon = self.GLASS_ICON,
             accept = L.GLASS_RAISE,
-            decline = CANCEL or "Cancel",
             seconds = self.GLASS_WAIT,
             onAccept = function()
                 if test then
