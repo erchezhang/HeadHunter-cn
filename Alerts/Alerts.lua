@@ -7,7 +7,7 @@
 --       chat = "...",                  -- one chat line
 --       sound = true,                  -- play the alert sound; "soft": the map ping, "cheer": a crowd cheer
 --       popup = { text, accept, decline, onAccept, onDecline },  -- optional (HH-043)
---       toast = { icon, title, text, accept, decline, onAccept },  -- optional: the HeadHunter
+--       toast = { icon, title, text, accept, onAccept, onDecline },  -- optional: the HeadHunter
 --                                      poster (UI/Toast.lua)
 --       combat = true,                 -- show at once even in combat (no popup allowed)
 --   })
