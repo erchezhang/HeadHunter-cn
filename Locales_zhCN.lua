@@ -559,7 +559,6 @@ local CN = {
     SYNC_DIAG = "同步诊断：阵营 %s · 自动路由 %s · 冲刷被阻：%s · 最近发送：%s · 最近发送者：%s · 最近忽略：%s",
     SYNC_RELAY = "中继：%s · 世界 %s · 队伍中的其他服务器 %d · 转发 %d · 收到 %d · 重复 %d · 跳过 %d · 丢弃 %d · 拒绝 %d · 等待 %d · 记录 %d · 连接 %d",
     SYNC_OTHER_WORLD = "同步：已丢弃 %d 条来自其他服务器类型玩家的消息。",
-    SYNC_LEGACY_UNKNOWN = "同步：已丢弃 %d 条在 %s（旧版本的频道）上来自未知服务器玩家的消息。",
     SYNC_CHANNEL_DEAF = "被服务器拒绝：%s，改用密语共享",
     SYNC_GOSSIP = "传播：%s · 成员 %d · 可联系 %d · 本阵营 %d · 新传播 %d · 发出 %d · 转传 %d · 密语 %d · 失败 %d · 丢弃 %d · 无法联系 %d · 等待 %d",
     HELP_REPORT = "|cffffff00/hh report|r：把等待中的死亡报告发送给所有 HeadHunter（Classic Era）",

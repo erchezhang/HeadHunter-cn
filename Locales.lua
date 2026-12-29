@@ -78,7 +78,6 @@ L.SYNC_STATUS = "Sync: channel %s · queued %d · sent %d msg / %d records · re
 L.SYNC_DIAG = "Sync diag: faction %s · auto routes %s · flush blocked: %s · last send: %s · last sender: %s · last ignored: %s"
 L.SYNC_RELAY = "Relay: %s · world %s · other servers in group %d · carried %d · delivered %d · duplicates %d · skipped %d · dropped %d · refused %d · waiting %d · seen %d · links %d"
 L.SYNC_OTHER_WORLD = "Sync: %d message(s) from players of another realm type dropped."
-L.SYNC_LEGACY_UNKNOWN = "Sync: %d message(s) on %s, the channel of older versions, from players of an unknown server dropped."
 L.SYNC_CHANNEL_DEAF = "refused by the server: %s, sharing by whisper"
 L.SYNC_GOSSIP = "Gossip: %s · members %d · reachable %d · our faction %d · on the new gossip %d · spread %d · passed on %d · whispers %d · failed %d · dropped %d · unreachable %d · waiting %d"
 L.HELP_REPORT = "|cffffff00/hh report|r: Send your waiting death reports to all HeadHunters (Classic Era)"

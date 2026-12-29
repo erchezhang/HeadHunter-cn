@@ -393,7 +393,7 @@ return function(T, H)
         T.eq(ns.Transport.CHANNEL, "HeadHunterSyncRPPvP", "the RP-PvP channel")
         T.eq(ns.Transport.BACKUP_CHANNEL, "HeadHunterSync2RPPvP", "its backup")
         T.ok(NumberOf("HeadHunterSyncRPPvP") ~= nil, "joined")
-        T.eq(NumberOf("HeadHunterSync"), 2, "the plain channel stays, to hear older versions")
+        T.eq(NumberOf("HeadHunterSync"), nil, "HH-184: the plain channel, the PvP world's, is not joined")
         T.eq(NumberOf("HeadHunterSyncPvE"), nil, "another ruleset's channel is left")
         local filter = H.chatFilters.CHAT_MSG_CHANNEL_NOTICE
         T.eq(filter(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_LEFT", "", "", "3. HeadHunterSyncPvE", "", "", 0, 3, "HeadHunterSyncPvE"),
@@ -421,12 +421,6 @@ return function(T, H)
         local pvp, pvpNumber = Login(false, false, true)
         T.eq(pvp.Transport.CHANNEL, "HeadHunterSync", "PvP keeps the channel")
         T.eq(pvpNumber("HeadHunterSync"), 2, "and stays in it")
-        T.eq(pvp.Transport:LegacyChannel(), nil, "its own: nothing more to listen to")
-
-        local quiet, quietNumber = Login(false, true, true)
-        quiet.Transport.LISTEN_TO_LEGACY_CHANNEL = false
-        T.eq(quiet.Transport:LegacyChannel(), nil, "the flag off: no plain channel")
-        T.ok(quietNumber("HeadHunterSync") ~= nil, "(joined at login while it was on)")
 
         NoRules()
         local unknown, unknownNumber = Login()
@@ -467,78 +461,17 @@ return function(T, H)
         H.Fire("CHAT_MSG_ADDON", "HeadHunter", ns.Protocol.Pack("A", ns.Protocol.TYPES.PRESENCE, { "1.0.8" })[1], "WHISPER", "Kestrel Vane")
         H.Fire("CHAT_MSG_ADDON", "HeadHunter", ns.Protocol.Pack("A", ns.Protocol.TYPES.PRESENCE, { "1.0.7" })[1], "PARTY", "Kestrel Vane")
         for _ = 1, 5 do H.Advance(0) end
-        T.eq(ns.Transport.stats.otherWorld, 2, "whispers and the group are not filtered")
-        T.eq(ns.Transport.stats.received, before + 5, "both taken")
+        T.eq(ns.Transport.stats.otherWorld, 4, "HH-184: a whisper and the group are filtered too")
+        T.eq(ns.Transport.stats.received, before + 3, "neither taken")
 
-        H.Fire("CHAT_MSG_CHANNEL", "HH1:" .. Message(ns), "Old Timer", "", "6. HeadHunterSync", "", "", 0, 6,
-            "HeadHunterSync", 0, 1, "Player-6842-0000DDDD")
         H.Fire("CHAT_MSG_CHANNEL", "HH1:" .. Message(ns), "Old Friend", "", "6. HeadHunterSync", "", "", 0, 6,
             "HeadHunterSync", 0, 1, "Player-6900-0000EEEE")
         for _ = 1, 5 do H.Advance(0) end
-        T.eq(ns.Transport.stats.otherWorld, 3, "the plain channel is heard through the same filter")
-        T.eq(ns.Transport.stats.received, before + 6, "an older version of our realm type is heard there")
+        T.eq(ns.Transport.stats.received, before + 3, "HH-184: the plain channel is not ours, so not heard at all")
 
         H.printed = {}
         H.Slash("sync")
-        T.ok(H.Printed("3 message%(s%) from players of another realm type dropped"), "counted in /hh sync")
-        NoRules()
-        T.noErrors()
-    end)
-
-    T.case("the plain channel's member list judges its addon messages; an unknown server is not heard there", function()
-        local site = SiteFile({ ["6842"] = "pvp", ["6900"] = "rppvp" })
-        local ns = Boot({ siteData = site }, false, true, true)
-        Settle()
-        T.eq(ns.Transport:LegacyChannel(), "HeadHunterSync", "listening on the plain channel")
-        local lists = {
-            { "General", {} },
-            { "HeadHunterSyncRPPvP", { { "Vati Guda", MY_GUID } } },
-            { "HeadHunterSync", { { "Gortige Gerard", "Player-6842-0000AAAA" }, { "Jane Immolator", "Player-6900-0000BBBB" },
-                { "Ash Wren", "Player-7001-0000CCCC" }, { "Vati Guda", MY_GUID } } },
-        }
-        local selected
-        _G.GetNumDisplayChannels = function() return #lists end
-        _G.GetChannelDisplayInfo = function(i)
-            local list = lists[i]
-            if not list then return nil end
-            return list[1], false, false, i, #list[2]
-        end
-        _G.SetSelectedDisplayChannel = function(i) selected = i end
-        C_ChatInfo.GetChannelRosterInfo = function(index, r)
-            local member = index == selected and lists[index] and lists[index][2][r]
-            if not member then return nil end
-            return member[1], false, false, member[2]
-        end
-        ns.Gossip:RequestRoster()
-        H.Advance(ns.Gossip.ROSTER_WAIT)
-        H.Advance(ns.Gossip.ROSTER_WAIT)
-        T.eq(ns.Presence:KnownServer("gortigegerard"), 6842, "a plain channel member's server learnt")
-
-        H.channels.HeadHunterSync = 6
-        local stats = ns.Transport.stats
-        local before = stats.received
-        local function Legacy(sender, name, number)
-            H.Fire("CHAT_MSG_ADDON", "HeadHunter", Message(ns), "CHANNEL", sender, name, 0, number, name)
-            for _ = 1, 5 do H.Advance(0) end
-        end
-        Legacy("Gortige Gerard", "HeadHunterSync", 6)
-        T.eq(stats.otherWorld, 1, "a member of a server of another realm type: dropped")
-        Legacy("Jane Immolator", "HeadHunterSync", 6)
-        Legacy("Ash Wren", "HeadHunterSync", 6)
-        T.eq(stats.received, before + 2, "our realm type's server, and one not listed but known, are heard")
-        Legacy("Nobody Known", "HeadHunterSync", 6)
-        Legacy("Another Stranger", nil, 6)
-        T.eq(stats.legacyUnknown, 2, "an unknown server on the plain channel: dropped, by its name or its number")
-        T.eq(stats.received, before + 2, "nothing more taken")
-        Legacy("Third Stranger", "HeadHunterSyncRPPvP", 5)
-        T.eq(stats.received, before + 3, "on our own channel an unknown server is still heard")
-        T.eq(stats.legacyUnknown, 2, "and not counted")
-
-        H.printed = {}
-        H.Slash("sync")
-        T.ok(H.Printed("2 message%(s%) on HeadHunterSync"), "counted in /hh sync")
-        T.ok(H.Printed("1 message%(s%) from players of another realm type dropped"), "the other reason too")
-        _G.GetNumDisplayChannels, _G.GetChannelDisplayInfo, _G.SetSelectedDisplayChannel = nil, nil, nil
+        T.ok(H.Printed("4 message%(s%) from players of another realm type dropped"), "counted in /hh sync")
         NoRules()
         T.noErrors()
     end)
@@ -557,25 +490,30 @@ return function(T, H)
         T.noErrors()
     end)
 
-    T.case("the plain channel left while it still showed joined is joined again a few seconds later", function()
-        local ns = Boot({}, false, true, true)
+    T.case("a relayed death or bounty about a player of another realm type is not taken", function()
+        local site = SiteFile({ ["6842"] = "pvp", ["6900"] = "rppvp" })
+        local ns = Boot({ siteData = site }, false, true, true)
         Settle()
-        T.ok(H.channels["HeadHunterSync"] ~= nil, "joined at login")
-        H.channels["HeadHunterSync"] = nil
-        local realName = _G.GetChannelName
-        local lies = 1
-        _G.GetChannelName = function(id)
-            if id == "HeadHunterSync" and lies > 0 then
-                lies = lies - 1
-                return 5
-            end
-            return realName(id)
+        ns.Presence:SetRoster({ kestrelvane = { server = 6842 }, mosswalker = { server = 6900 } })
+        local function Death(victim)
+            local t = H.serverTime - 600
+            return ns.Protocol.EncodeDeath({ id = victim .. ":" .. t, t = t, victim = { key = victim, level = 30 },
+                killer = { key = "Grim Tusk", name = "Grim Tusk", level = 32, class = "ROGUE", race = "Orc" },
+                assists = {}, mapID = 1436, x = 0.5, y = 0.5, confidence = "exact" })
         end
-        ns.Transport:JoinLegacy()
-        T.eq(H.channels["HeadHunterSync"], nil, "the leave not done yet: no join asked")
-        H.Advance(ns.Transport.LEGACY_CHECK)
-        T.ok(H.channels["HeadHunterSync"] ~= nil, "looked at again: joined")
-        _G.GetChannelName = realName
+        local function Poster(owner)
+            local t = H.serverTime - 600
+            return ns.Protocol.EncodePoster({ owner = owner, target = "Grim Tusk", reason = 1, gold = 20000,
+                ["until"] = t + 86400, t = t })
+        end
+        local before = ns.Transport.stats.otherWorld
+
+        T.eq(ns.Reports:AddRelayed(Death("Kestrel Vane"), "Ash Wren"), nil, "a PvP player's death: dropped")
+        T.ok(ns.Reports:AddRelayed(Death("Moss Walker"), "Ash Wren") ~= nil, "our realm type's player: taken")
+        T.ok(ns.Reports:AddRelayed(Death("Fern Hollow"), "Ash Wren") ~= nil, "a player whose server nobody knows: taken")
+        T.eq(ns.Bounties:AddRelayedPoster(Poster("Kestrel Vane"), "Ash Wren"), nil, "a PvP player's bounty: dropped")
+        T.ok(ns.Bounties:AddRelayedPoster(Poster("Moss Walker"), "Ash Wren") ~= nil, "our realm type's bounty: taken")
+        T.eq(ns.Transport.stats.otherWorld, before + 2, "both drops counted")
         NoRules()
         T.noErrors()
     end)

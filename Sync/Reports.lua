@@ -247,6 +247,7 @@ function Reports:AddRelayed(record, relayedBy)
     local now = ns.Utils.ServerTime()
     if report.t > now + self.MAX_SKEW or report.t < now - self.MAX_AGE then return nil end
     if Reports.IsForeignTest(report, relayedBy) then return nil end
+    if ns.Transport:RecordOfOtherWorld(report.victim.key) then return nil end
     local have = self:Get(report.id)
     if have then
         if ns.Relay.Vouch(have, relayedBy, have.victim.key) then ns.Events:Fire("HH_REPORT_UPDATED", have) end

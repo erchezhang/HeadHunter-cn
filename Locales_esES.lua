@@ -86,7 +86,6 @@ local ES = {
     SYNC_DIAG = "Diagnóstico: facción %s · rutas automáticas %s · envío bloqueado: %s · último envío: %s · último remitente: %s · último ignorado: %s",
     SYNC_RELAY = "Reenvío: %s · mundo %s · otros servidores en el grupo %d · reenviados %d · entregados %d · duplicados %d · omitidos %d · descartados %d · rechazados %d · en espera %d · vistos %d · enlaces %d",
     SYNC_OTHER_WORLD = "Sincronización: %d mensaje(s) de jugadores de otro tipo de reino descartados.",
-    SYNC_LEGACY_UNKNOWN = "Sincronización: %d mensaje(s) en %s, el canal de las versiones antiguas, de jugadores de un servidor desconocido descartados.",
     SYNC_CHANNEL_DEAF = "rechazado por el servidor: %s, compartiendo por susurro",
     SYNC_GOSSIP = "Difusión: %s · miembros %d · alcanzables %d · nuestra facción %d · con la nueva difusión %d · difundidos %d · reenviados %d · susurros %d · fallidos %d · descartados %d · inalcanzables %d · en espera %d",
     HELP_REPORT = "|cffffff00/hh report|r: envía tus informes de muerte pendientes a todos los HeadHunters (Classic Era)",

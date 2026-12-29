@@ -905,6 +905,7 @@ end
 function Bounties:AddRelayedPoster(record, sender)
     local poster = ns.Protocol.DecodePoster(record)
     if not poster or not Bounties.ValidPoster(poster) then return nil end
+    if ns.Transport:RecordOfOtherWorld(poster.owner) then return nil end
     local have = self:Get(poster.id)
     if have then
         if ns.Relay.Vouch(have, sender, have.owner) then Changed() end
