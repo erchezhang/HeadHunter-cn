@@ -905,6 +905,7 @@ end
 function Bounties:AddRelayedPoster(record, sender)
     local poster = ns.Protocol.DecodePoster(record)
     if not poster or not Bounties.ValidPoster(poster) then return nil end
+    if ns.Transport:RecordOfOtherWorld(poster.owner) then return nil end
     local have = self:Get(poster.id)
     if have then
         if ns.Relay.Vouch(have, sender, have.owner) then Changed() end
@@ -974,7 +975,7 @@ end
 -- only once a second source has it (HH-121, Sync/Relay.lua)
 function Bounties:AddRelayedPayment(record, sender)
     local pay = ns.Protocol.DecodePayment(record)
-    if not pay or not ValidPayment(pay) then return nil end
+    if not pay or not ValidPayment(pay) or ns.Transport:RecordOfOtherWorld(pay.hunter) then return nil end
     local have = self:Payment(pay.posterId)
     if have and have.status == pay.status and ns.Utils.SameCharacter(have.hunter, pay.hunter) then
         if ns.Relay.Vouch(have, sender, have.hunter) then

@@ -173,6 +173,7 @@ end
 function CatchUp:OnOffer(record, sender)
     local count = FromB36(record)
     if state ~= "asking" or not count or count <= 0 then return end
+    if ns.Transport:PasserRefused(sender) then return end
     offers[#offers + 1] = { sender = sender, count = count }
     if #offers == 1 then C_Timer.After(self.OFFER_WAIT, Choose) end
 end
@@ -192,7 +193,7 @@ local function Pulling(sender)
 end
 
 function CatchUp:OnData(record, sender)
-    if state ~= "pulling" or not Pulling(sender) then return end
+    if state ~= "pulling" or not Pulling(sender) or ns.Transport:PasserRefused(sender) then return end
     local kind, body = record:sub(1, 1), record:sub(2)
     if kind == "D" then
         if ns.Reports:AddRelayed(body, sender) then received.reports = received.reports + 1 end

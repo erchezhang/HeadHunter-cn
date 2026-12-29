@@ -86,7 +86,6 @@ local DE = {
     SYNC_DIAG = "Sync-Diagnose: Fraktion %s · automatische Wege %s · Senden blockiert: %s · letztes Senden: %s · letzter Absender: %s · zuletzt ignoriert: %s",
     SYNC_RELAY = "Weiterleitung: %s · Welt %s · andere Server in der Gruppe %d · weitergeleitet %d · zugestellt %d · doppelt %d · übersprungen %d · verworfen %d · abgelehnt %d · wartend %d · gesehen %d · Verbindungen %d",
     SYNC_OTHER_WORLD = "Sync: %d Nachricht(en) von Spielern eines anderen Realmtyps verworfen.",
-    SYNC_LEGACY_UNKNOWN = "Sync: %d Nachricht(en) in %s, dem Kanal älterer Versionen, von Spielern eines unbekannten Servers verworfen.",
     SYNC_CHANNEL_DEAF = "vom Server abgelehnt: %s, Teilen per Flüstern",
     SYNC_GOSSIP = "Weitergabe: %s · Mitglieder %d · erreichbar %d · unsere Fraktion %d · mit neuer Weitergabe %d · verbreitet %d · weitergereicht %d · Flüsternachrichten %d · fehlgeschlagen %d · verworfen %d · nicht erreichbar %d · wartend %d",
     HELP_REPORT = "|cffffff00/hh report|r: sendet deine wartenden Todesmeldungen an alle HeadHunter (Classic Era)",

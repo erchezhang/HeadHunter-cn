@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **No more players from other realm types.** On WoW Forever, players on RP-PvP and Normal realms got WANTED players, bounties and alerts from the PvP realm, people they could never meet: whispering them said "There is no person by that name playing". When you play a realm type other than PvP, HeadHunter now stays off the PvP realm's channel, takes passed-on records only from players on 1.4.6 or newer, and once clears the deaths, catches and bounties other players passed on to you before (your own stay; the rest comes back from players on 1.4.6 and from the website). Whispers and group messages are checked for the realm type too.
+
 - **A burnt WANTED poster.** The poster in the HeadHunter window and the Raise a glass poster now have a western burnt edge on lighter paper. The Raise a glass poster has one button: Raise a glass. The x lets it go, and it still closes itself after 30 seconds.
 
 - **Bounties up to 40 gold.** A bounty can now be 2g to 40g (was 15g), and every bounty amount, on posters, in the lists and in chat, shows the game's gold coin instead of a "g". Players on an older HeadHunter do not see bounties over 15g until they update.

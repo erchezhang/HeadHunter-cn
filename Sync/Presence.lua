@@ -50,9 +50,6 @@ local lastTotal
 -- 1.0.4: compact name -> home server (or true) of the channel's members, from Sync/Gossip.lua
 local roster
 local rosterCount = 0
--- HH-177: compact name -> home server of the plain channel's members we listen to
--- (Transport.LISTEN_TO_LEGACY_CHANNEL), from Sync/Gossip.lua; not counted as online
-local legacyServers = {}
 -- 1.0.4: newer version -> { compact name -> true }, and the version we last said
 local newer = {}
 local told
@@ -112,7 +109,6 @@ end
 function Presence:KnownServer(name)
     local listed = roster and name and roster[name]
     if type(listed) == "number" then return listed end
-    if name and legacyServers[name] then return legacyServers[name] end
     local peer = name and seen[name]
     return peer and peer.server or nil
 end
@@ -149,14 +145,6 @@ local function Changed()
     if total ~= lastTotal then
         lastTotal = total
         ns.Events:Fire("HH_PRESENCE_UPDATED")
-    end
-end
-
--- HH-177: the home servers of the plain channel's members (Sync/Gossip.lua), by compact name
-function Presence:SetLegacyRoster(members)
-    legacyServers = {}
-    for name, member in pairs(members or {}) do
-        if type(member.server) == "number" then legacyServers[name] = member.server end
     end
 end
 
@@ -202,6 +190,13 @@ function Presence:Heard(sender, faction, version, server)
         C_Timer.After(self.ANSWER_DELAY, Announce)
     end
     Changed()
+end
+
+-- HH-184: the version a player said (presence or their first gossip whisper), or nil
+function Presence:VersionOf(name)
+    local peer = name and seen[name]
+    local version = peer and peer.version
+    return version ~= "?" and version or nil
 end
 
 -- "1.0.4" -> { 1, 0, 4 }; "1.1.0-rc.1" -> { 1, 1, 0, rc = true }; nil when it is no version

@@ -49,12 +49,6 @@ Transport.BACKUP_CHANNEL = Transport.BACKUP_BASE
 -- 2026-12-04: PvP and RP-PvP home servers in one HeadHunterSync), so each ruleset
 -- (Utils.Ruleset) has its own: PvP keeps the plain names, also while ours is unknown
 Transport.CHANNEL_SUFFIX = { pvp = "", pve = "PvE", roleplay = "RP", rppvp = "RPPvP", hardcore = "HC" }
--- HH-177: older versions are all on the plain HeadHunterSync, whatever their ruleset, so a
--- player of another ruleset joins it too, only to listen there: the other-world filter
--- applies, and we send on our own channel only. Remove once most players have updated.
-Transport.LISTEN_TO_LEGACY_CHANNEL = true
-Transport.LEGACY_CHECK = 5
-Transport.LEGACY_TRIES = 3
 -- HH-177: the game rules may not answer right after login: asked again RULESET_RETRY
 -- seconds apart, at most RULESET_TRIES times, then the channel follows them
 Transport.RULESET_RETRY = 5
@@ -114,7 +108,7 @@ local lastRefill
 local relayTokens = Transport.RELAY_BURST
 local relayRefill
 
-Transport.stats = { sent = 0, records = 0, received = 0, dropped = 0, failed = 0, otherWorld = 0, legacyUnknown = 0 }
+Transport.stats = { sent = 0, records = 0, received = 0, dropped = 0, failed = 0, otherWorld = 0 }
 
 -- Diagnostics for /hh sync
 Transport.diag = { blocked = nil, lastResult = nil, lastSender = nil, lastIgnored = nil, routes = nil }
@@ -166,39 +160,14 @@ function Transport:PickChannel()
     return true
 end
 
--- HH-177: the plain HeadHunterSync we listen to (LISTEN_TO_LEGACY_CHANNEL) while our
--- ruleset has its own channel, or nil
-function Transport:LegacyChannel()
-    if not (ns.Features.RealmlessNames and self.LISTEN_TO_LEGACY_CHANNEL) then return nil end
-    if SameChannel((self.ChannelNames(self.channelRuleset)), self.CHANNEL_BASE) then return nil end
-    return self.CHANNEL_BASE
-end
-
--- Looked at again LEGACY_CHECK seconds later, LEGACY_TRIES times: a leave just asked (our
--- channels joined again at the end, Misplaced) still shows it joined right after, so the
--- join was skipped and the plain channel stayed left (seen in game 2026-12-04)
-function Transport:JoinLegacy(try)
-    try = try or 1
-    local legacy = self:LegacyChannel()
-    if not legacy then return end
-    if (tonumber((ns.Utils.SafeCall(GetChannelName, legacy))) or 0) <= 0 then
-        local join = securecall or function(fn, ...) return fn(...) end
-        pcall(join, JoinChannelByName, legacy, nil, 0, 0)
-        if try > 1 then ns.Log:Add("info", "Joined the plain sync channel again: " .. legacy) end
-    end
-    if try < self.LEGACY_TRIES then
-        C_Timer.After(self.LEGACY_CHECK, function() self:JoinLegacy(try + 1) end)
-    end
-end
-
--- HH-177: the new channels of other rulesets (another character's); the plain ones stay
--- while LISTEN_TO_LEGACY_CHANNEL holds
+-- HH-177: the sync channels of other rulesets (another character's). HH-184: the plain
+-- HeadHunterSync too, when it is not ours: listening there brought the PvP world's records
+-- to other rulesets
 function Transport:LeaveOtherSyncChannels()
     for _, channel in ipairs(self.Channels()) do
         local name = channel.name
-        local plain = SameChannel(name, self.CHANNEL_BASE) or SameChannel(name, self.BACKUP_BASE)
         local ours = SameChannel(name, self.CHANNEL) or SameChannel(name, self.BACKUP_CHANNEL)
-        if self.IsSyncChannel(name) and not ours and not (plain and self.LISTEN_TO_LEGACY_CHANNEL) then
+        if self.IsSyncChannel(name) and not ours then
             pcall(LeaveChannelByName, name)
             ns.Log:Add("info", "Left the sync channel of another ruleset: " .. name)
         end
@@ -222,11 +191,11 @@ function Transport:WatchRuleset(try)
     ns.Events:Fire("HH_RULESET_SETTLED", self.OurRuleset())
 end
 
--- HH-177: from the channel picked before the game rules answered to ours; the old one is
--- left unless we listen to it (LegacyChannel)
+-- HH-177: from the channel picked before the game rules answered to ours; the old one is left
 function Transport:SwitchChannel(old)
     ns.Log:Add("info", "Sync channel of our ruleset: " .. self.CHANNEL .. " (was " .. tostring(old) .. ")")
-    if not SameChannel(old, self:LegacyChannel()) then pcall(LeaveChannelByName, old) end
+    pcall(LeaveChannelByName, old)
+    self:LeaveOtherSyncChannels()
     self.channelDeaf, self.silence, self.channelHeardAt = nil, nil, nil
     if self.joined then self:TryJoin(0) end
 end
@@ -240,14 +209,6 @@ local function IsOurChannel(channelBaseName, channelName)
     local ours = Transport.CHANNEL:lower()
     if type(channelBaseName) == "string" and channelBaseName:lower() == ours then return true end
     return type(channelName) == "string" and channelName:lower():match("^%d+%. (.+)$") == ours
-end
-
--- Our channel, or the plain one we listen to (HH-177: LISTEN_TO_LEGACY_CHANNEL)
-local function IsHeardChannel(channelBaseName, channelName)
-    if IsOurChannel(channelBaseName, channelName) then return true end
-    local legacy = Transport:LegacyChannel()
-    return legacy ~= nil and (SameChannel(channelBaseName, legacy)
-        or SameChannel(type(channelName) == "string" and channelName:match("^%d+%. (.+)$"), legacy))
 end
 
 -- 1.0.6: our placeholders' join and leave notices are hidden too
@@ -272,13 +233,12 @@ end
 
 -- Hide our channels' join/leave/notice lines
 local function ChannelNoticeFilter(_, _, _, _, _, channelName, _, _, _, _, channelBaseName)
-    return IsOurChannel(channelBaseName, channelName) or IsAnySyncChannel(channelBaseName, channelName)
-        or IsOurPad(channelBaseName, channelName)
+    return IsAnySyncChannel(channelBaseName, channelName) or IsOurPad(channelBaseName, channelName)
 end
 
--- Hide our marked chat-text lines
+-- Hide our marked chat-text lines, on any sync channel
 local function ChannelTextFilter(_, _, text, _, _, channelName, _, _, _, _, channelBaseName)
-    return IsHeardChannel(channelBaseName, channelName) and type(text) == "string"
+    return IsAnySyncChannel(channelBaseName, channelName) and type(text) == "string"
         and text:sub(1, #Transport.CHAT_MARK) == Transport.CHAT_MARK
 end
 
@@ -416,7 +376,6 @@ function Transport:JoinChannel(attempt, last, calm)
         if attempt == 1 and self:Misplaced() then
             self:LeaveOwnChannels()
         else
-            self:JoinLegacy()
             self.joined = true
             ns.Events:Fire("HH_SYNC_CHANNEL_JOINED")
             return
@@ -509,7 +468,6 @@ end
 function Transport:TryJoin(retry)
     local join = securecall or function(fn, ...) return fn(...) end
     pcall(join, JoinChannelByName, self.CHANNEL, nil, 0, 0)
-    self:JoinLegacy()
     C_Timer.After(3, function()
         self.joined = self:ChannelID() ~= nil
         ns:Debug("Sync channel", self.joined and "joined" or "NOT joined", self:ChannelID())
@@ -1006,52 +964,72 @@ end
 
 local loggedSenderShape = false
 
--- HH-177: the routes checked: channel traffic only; whispers and the group are taken as before
-Transport.WORLD_CHECKED = { CHANNEL = true, CHANNELTEXT = true }
+-- HH-177: the routes checked. HH-184: whispers and the group too, as the channel alone let
+-- another realm type's records in (catch-up and relays come by whisper)
+Transport.WORLD_CHECKED = { CHANNEL = true, CHANNELTEXT = true, WHISPER = true, PARTY = true, RAID = true }
 
--- HH-177: a channel message came on the plain channel we listen to (LegacyChannel): by the
--- channel's name when the event gives it, else by its number
-function Transport:OnLegacy(channelName, channelNumber)
-    local legacy = self:LegacyChannel()
-    if not legacy then return false end
-    local ok, onLegacy = pcall(function()
-        local name = type(channelName) == "string" and channelName ~= "" and (channelName:match("^%d+%. (.+)$") or channelName)
-        if name then return SameChannel(name, legacy) end
-        local id = tonumber((ns.Utils.SafeCall(GetChannelName, legacy)))
-        return id ~= nil and id > 0 and tonumber(channelNumber) == id
-    end)
-    return ok and onLegacy == true
+-- HH-184: the realm type the website lists for a home server, when it is another than our
+-- ruleset (OurRuleset, the one our channel was picked by), else nil. Our own server, a
+-- server not on the list and an unknown ruleset of ours are never another.
+function Transport:OtherRealmType(server)
+    if not (server and ns.SiteData) or server == ns.Utils.PlayerServer() then return nil end
+    local theirs = ns.SiteData.ServerRealmType(server)
+    local ours = theirs and self.OurRuleset()
+    if not (theirs and ours) or theirs == ours then return nil end
+    return theirs
 end
 
--- HH-177: a message on a channel from a player whose home server (their GUID: the chat
--- event's, else the member lists, ours and the plain channel's) the website lists with
--- another realm type than our ruleset (OurRuleset, the one our channel was picked by):
--- true, counted and logged. A server not on the list is still heard, so older versions are
--- heard during the change. On the plain channel (onLegacy) a sender whose server is not
--- known at all is dropped too: older versions of every realm type are there.
-function Transport:FromOtherWorld(sender, chatType, guid, onLegacy)
-    if not ns.Features.RealmlessNames or not self.WORLD_CHECKED[chatType] or not ns.SiteData then return false end
-    local U = ns.Utils
-    local server = U.GUIDServer(U.AccessibleString(guid)) or ns.Presence:KnownServer(U.CompactName(sender))
-    if not server and onLegacy then
-        self.stats.legacyUnknown = self.stats.legacyUnknown + 1
-        self.diag.lastIgnored = "unknown server on " .. self.CHANNEL_BASE .. " from " .. tostring(sender)
-        ns:Debug("Sync: dropped a message from", tostring(sender), "on", self.CHANNEL_BASE, "(server not known)")
-        return true
-    end
-    local theirs = server and server ~= U.PlayerServer() and ns.SiteData.ServerRealmType(server)
-    local ours = theirs and self.OurRuleset()
-    if not (theirs and ours) or theirs == ours then return false end
+-- HH-184: something of another realm type was not taken: counted for /hh sync and logged
+function Transport:DroppedOtherWorld(reason)
     self.stats.otherWorld = self.stats.otherWorld + 1
-    self.diag.lastIgnored = "other realm type (" .. theirs .. ") from " .. tostring(sender)
-    ns:Debug("Sync: dropped a message from", tostring(sender), "of server", tostring(server), "(" .. theirs .. ", ours " .. ours .. ")")
+    self.diag.lastIgnored = reason
+    ns:Debug("Sync: dropped", reason)
     return true
 end
 
+-- HH-177: a message from a player whose home server (their GUID: the chat event's, else
+-- the route's, ServerOf) is of another realm type (OtherRealmType): true. HH-184: on every
+-- route of WORLD_CHECKED. A server not on the website's list is still heard.
+function Transport:FromOtherWorld(sender, chatType, guid)
+    if not ns.Features.RealmlessNames or not self.WORLD_CHECKED[chatType] then return false end
+    local U = ns.Utils
+    local server = U.GUIDServer(U.AccessibleString(guid)) or self.ServerOf(sender, chatType)
+    local theirs = self:OtherRealmType(server)
+    return theirs ~= nil and self:DroppedOtherWorld("other realm type (" .. theirs .. ") from " .. tostring(sender))
+end
+
+-- HH-184: a record about a player whose home server is known to be of another realm type:
+-- true. key: a player key (the server from what we know of them, Presence) or a "guid:"
+-- id (the server in it). A relay is judged by its passer only, so a record of another world
+-- could come in through one.
+function Transport:RecordOfOtherWorld(key)
+    if not ns.Features.RealmlessNames or type(key) ~= "string" then return false end
+    local U = ns.Utils
+    local server = U.GUIDServer(key:match("^guid:(.+)$")) or ns.Presence:KnownServer(U.CompactName(key))
+    local theirs = self:OtherRealmType(server)
+    return theirs ~= nil and self:DroppedOtherWorld("a record about " .. key .. " of another realm type (" .. theirs .. ")")
+end
+
+-- HH-184: the first version that never passes on another realm type's records
+Transport.CLEAN_RELAY_VERSION = "1.4.6"
+
+-- HH-184: on WoW Forever, a ruleset other than PvP takes records passed on (catch-up,
+-- carried envelopes) only from a HeadHunter of CLEAN_RELAY_VERSION or newer: older ones
+-- listened on the PvP world's channel and may still hold its records. Their own records
+-- still count. True when refused.
+function Transport:PasserRefused(sender)
+    if not ns.Features.RealmlessNames then return false end
+    local ours = self.OurRuleset()
+    if not ours or ours == "pvp" then return false end
+    local version = ns.Presence:VersionOf(ns.Utils.CompactName(sender))
+    if version and not ns.Presence.Newer(self.CLEAN_RELAY_VERSION, version) then return false end
+    return self:DroppedOtherWorld("records passed on by " .. tostring(sender) .. " (version " .. tostring(version or "?") .. ")")
+end
+
 -- Common receive path for addon messages and channel text. guid: the sender's, when the
--- chat event gives it (channel text); onLegacy: it came on the plain channel we listen to.
--- Handlers receive the raw sender; identity checks use Utils.SameCharacter.
-function Transport:Receive(message, chatType, sender, guid, onLegacy)
+-- chat event gives it (channel text). Handlers receive the raw sender; identity checks
+-- use Utils.SameCharacter.
+function Transport:Receive(message, chatType, sender, guid)
     if not loggedSenderShape then
         -- The sender format on Forever is not documented; record the first one seen
         loggedSenderShape = true
@@ -1062,7 +1040,7 @@ function Transport:Receive(message, chatType, sender, guid, onLegacy)
         return
     end
     if ns.Utils.SameCharacter(sender, ns.Utils.UnitKey("player")) then return end
-    if self:FromOtherWorld(sender, chatType, guid, onLegacy) then return end
+    if self:FromOtherWorld(sender, chatType, guid) then return end
     if chatType == "CHANNEL" then self:HeardOnChannel() end
     if self:HeardBefore(sender, message) then
         self.stats.duplicates = (self.stats.duplicates or 0) + 1
@@ -1125,10 +1103,13 @@ function Transport:HeardBefore(sender, message)
 end
 
 -- HH-151: the home server of a sender, when the route tells it: a group member's comes
--- from their GUID; HH-177: the channel spans the region, so a member's from its member list
+-- from their GUID; HH-177: the channel spans the region, so a member's from its member list;
+-- HH-184: a whisperer's from what we know of them
 function Transport.ServerOf(sender, chatType)
-    if chatType == "CHANNEL" then return ns.Presence:KnownServer(ns.Utils.CompactName(sender)) end
-    if (chatType == "PARTY" or chatType == "RAID") and ns.Bridge then return ns.Bridge.GroupServer(sender) end
+    if (chatType == "PARTY" or chatType == "RAID") and ns.Bridge then
+        return ns.Bridge.GroupServer(sender) or ns.Presence:KnownServer(ns.Utils.CompactName(sender))
+    end
+    if chatType == "CHANNEL" or chatType == "WHISPER" then return ns.Presence:KnownServer(ns.Utils.CompactName(sender)) end
     return nil
 end
 
@@ -1145,14 +1126,13 @@ end
 -- CHAT_MSG_ADDON: prefix, text, chatType, sender, target, zoneChannelID, localID, name
 function Transport:OnAddonMessage(prefix, message, chatType, sender, target, _, localID, channelName)
     if prefix ~= self.PREFIX then return end
-    local onLegacy = chatType == "CHANNEL" and self:OnLegacy(channelName or target, localID)
-    self:Receive(message, chatType, sender, nil, onLegacy)
+    self:Receive(message, chatType, sender, nil)
 end
 
 -- CHAT_MSG_CHANNEL: text, sender, language, channelName, target, flags,
 -- zoneChannelID, channelIndex, channelBaseName, languageID, lineID, guid
 function Transport:OnChannelText(text, sender, _, channelName, _, _, _, channelIndex, channelBaseName, _, _, guid)
-    if not IsHeardChannel(channelBaseName, channelName) or type(text) ~= "string" then return end
+    if not IsOurChannel(channelBaseName, channelName) or type(text) ~= "string" then return end
     if text:sub(1, #self.CHAT_MARK) ~= self.CHAT_MARK then return end
     local body = text:sub(#self.CHAT_MARK + 1)
     if body:sub(1, 5) == "test " then
@@ -1162,7 +1142,7 @@ function Transport:OnChannelText(text, sender, _, channelName, _, _, _, channelI
         end
         return
     end
-    self:Receive(body, "CHANNELTEXT", sender, guid, self:OnLegacy(channelBaseName or channelName, channelIndex))
+    self:Receive(body, "CHANNELTEXT", sender, guid)
 end
 
 -------------------------------------------------
@@ -1298,7 +1278,6 @@ ns.SlashCommands:Register("sync", function(args)
             gs.spread, gs.passed, gs.sent, gs.failed, gs.dropped, gs.unreachable, G:QueueCount()))
     end
     if s.otherWorld > 0 then ns:Print(string.format(ns.L.SYNC_OTHER_WORLD, s.otherWorld)) end
-    if s.legacyUnknown > 0 then ns:Print(string.format(ns.L.SYNC_LEGACY_UNKNOWN, s.legacyUnknown, Transport.CHANNEL_BASE)) end
     local rejected = ns.Reports and ns.Reports.lastRejected
     if rejected then ns:Print(string.format(ns.L.SYNC_REJECTED, rejected)) end
 end, ns.L.HELP_SYNC)
