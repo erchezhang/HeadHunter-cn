@@ -58,7 +58,9 @@ Transport.SILENT_SENDS = 3
 Transport.SILENT_FOR = 300
 Transport.PROBE_EVERY = 300
 Transport.HEARD_FOR = 600
-Transport.REFUSAL_NOTICES = { NOT_ALLOWED_IN_CHANNEL = true, TRIAL_RESTRICTED = true, MUTED = true }
+-- HH-185: BANNED and NOT_MEMBER too, as the server answers once it dropped us
+Transport.REFUSAL_NOTICES = { NOT_ALLOWED_IN_CHANNEL = true, TRIAL_RESTRICTED = true, MUTED = true,
+    BANNED = true, NOT_MEMBER = true }
 Transport.CHAT_MARK = "HH1:"     -- marks our lines in channel chat text
 
 Transport.FLUSH_INTERVAL = 3
@@ -84,6 +86,15 @@ Transport.MAX_TEXT_MESSAGES = 2 -- channel text lines sent per click
 Transport.DUPLICATE_WINDOW = 30 -- seconds a message heard on one route is not taken again
 Transport.JOIN_RETRIES = 3    -- joins tried after the first, JOIN_RETRY_DELAY apart, before the warning
 Transport.JOIN_RETRY_DELAY = 20
+-- HH-185: the server drops us from the channel after refusing what we send there (seen in
+-- game 2026-12-30: joined after the /reload, gone from /chatlist later). Every WATCH_EVERY
+-- seconds we look, and when we are out one plain join goes at once; while we stay out the
+-- wait between joins doubles up to WATCH_BACKOFF_MAX. Dropped again within WATCH_BACKOFF_MAX
+-- of coming back, the first join waits too. No look for WATCH_QUIET seconds after a join of
+-- ours (a ruleset switch, a password move), which is briefly out on purpose.
+Transport.WATCH_EVERY = 60
+Transport.WATCH_BACKOFF_MAX = 900
+Transport.WATCH_QUIET = 10
 -- HH-151: records carried for HeadHunters of other servers use at most half the send
 -- budget, after our own (Sync/Bridge.lua); RELAY_TAKE records are packed per message
 Transport.RELAY_PER_SECOND = 0.5
@@ -196,8 +207,13 @@ function Transport:SwitchChannel(old)
     ns.Log:Add("info", "Sync channel of our ruleset: " .. self.CHANNEL .. " (was " .. tostring(old) .. ")")
     pcall(LeaveChannelByName, old)
     self:LeaveOtherSyncChannels()
-    self.channelDeaf, self.silence, self.channelHeardAt = nil, nil, nil
+    self:ForgetChannelState()
     if self.joined then self:TryJoin(0) end
+end
+
+-- A channel joined anew starts heard as working: no refusal, silence or last message kept
+function Transport:ForgetChannelState()
+    self.channelDeaf, self.silence, self.channelHeardAt = nil, nil, nil
 end
 
 function Transport:ChannelID()
@@ -466,9 +482,9 @@ end
 -- (a password on it, an account that may not use custom channels): one warning, and the
 -- group and guild routes carry on (HH-150).
 function Transport:TryJoin(retry)
-    local join = securecall or function(fn, ...) return fn(...) end
-    pcall(join, JoinChannelByName, self.CHANNEL, nil, 0, 0)
+    self:JoinOnce()
     C_Timer.After(3, function()
+        self.joinTried = true
         self.joined = self:ChannelID() ~= nil
         ns:Debug("Sync channel", self.joined and "joined" or "NOT joined", self:ChannelID())
         if self.joined then ns.Events:Fire("HH_SYNC_CHANNEL_JOINED") end
@@ -479,6 +495,13 @@ function Transport:TryJoin(retry)
             self:ChannelBlocked("not joined")
         end
     end)
+end
+
+-- One join of our channel, frame 0; HH-185: the watch looks away for WATCH_QUIET seconds
+function Transport:JoinOnce()
+    self.watch.quietUntil = ns.Utils.Now() + self.WATCH_QUIET
+    local join = securecall or function(fn, ...) return fn(...) end
+    pcall(join, JoinChannelByName, self.CHANNEL, nil, 0, 0)
 end
 
 -- The channel cannot be used: said once per session, in chat and the log
@@ -500,7 +523,63 @@ function Transport:OnPasswordRequest(channelName)
         self:TryJoin(0)
         return
     end
+    self.channelLocked = true
     self:ChannelBlocked("password")
+end
+
+-- HH-185: what the watch knows: drops this session, whether we are out, when we came back,
+-- when the next join goes, the wait after it, and until when it looks away
+Transport.watch = { drops = 0, out = false, wait = Transport.WATCH_EVERY }
+
+-- HH-185: whether the watch looks now: after the first join was tried (seated or not),
+-- outside instances, not right after a join of ours, and not once a password closed the
+-- backup channel too (each join would open the game's password dialog)
+function Transport:WatchActive()
+    return (self.joined or self.joinTried) and not self.channelLocked and ns.Guards:IsActive()
+        and ns.Utils.Now() >= (self.watch.quietUntil or 0)
+end
+
+-- HH-185: one join by the watch; while we stay out each next one waits twice as long
+function Transport:WatchJoin(now)
+    local watch = self.watch
+    ns.Log:Add("info", string.format("Sync channel: joining again (next try in %d s)", watch.wait))
+    self:JoinOnce()
+    watch.nextJoinAt = now + watch.wait
+    watch.wait = math.min(watch.wait * 2, self.WATCH_BACKOFF_MAX)
+end
+
+-- HH-185: back in the channel: heard as working again, and the member list and gang chat
+-- start over as after any join
+function Transport:WatchBack(now)
+    local watch = self.watch
+    watch.out, watch.nextJoinAt, watch.backAt = false, nil, now
+    self.joined = true
+    self:ForgetChannelState()
+    ns.Log:Add("info", "Sync channel back")
+    ns.Events:Fire("HH_SYNC_CHANNEL_JOINED")
+end
+
+-- HH-185: one look at our channel (WatchLoop, WoW Forever only)
+function Transport:WatchChannel()
+    if not self:WatchActive() then return end
+    local watch, now = self.watch, ns.Utils.Now()
+    if self:ChannelID() then
+        if watch.out then self:WatchBack(now) end
+        return
+    end
+    if watch.out then
+        if now >= watch.nextJoinAt then self:WatchJoin(now) end
+        return
+    end
+    watch.out = true
+    watch.drops = watch.drops + 1
+    ns.Log:Add("info", string.format("Sync channel lost (%d this session)", watch.drops))
+    if watch.backAt and now - watch.backAt < self.WATCH_BACKOFF_MAX then
+        watch.nextJoinAt = now + watch.wait
+        return
+    end
+    watch.wait = self.WATCH_EVERY
+    self:WatchJoin(now)
 end
 
 -- 1.0.4: the channel carries our messages: someone else was heard there lately
@@ -891,6 +970,15 @@ local function ProbeLoop()
     end)
 end
 
+-- HH-185
+local function WatchLoop()
+    C_Timer.After(Transport.WATCH_EVERY, function()
+        local ok, err = pcall(Transport.WatchChannel, Transport)
+        if not ok then ns:Error(err) end
+        WatchLoop()
+    end)
+end
+
 local function ScheduleFlush()
     local inCombat = ns.Utils.SafeCall(UnitAffectingCombat, "player")
     local delay = inCombat and Transport.COMBAT_FLUSH_INTERVAL or Transport.FLUSH_INTERVAL
@@ -1179,7 +1267,10 @@ ns.Events:Register("HH_INITIALIZED", function()
             tostring(chatType)))
     end)
     ScheduleFlush()
-    if not ns.IsEra then ProbeLoop() end
+    if not ns.IsEra then
+        ProbeLoop()
+        WatchLoop()
+    end
 end, OWNER)
 
 -------------------------------------------------
@@ -1254,6 +1345,13 @@ ns.SlashCommands:Register("sync", function(args)
     end
     ns:Print(string.format(ns.L.SYNC_STATUS, channelState,
         #outbox, s.sent, s.records, s.received, s.dropped, s.failed))
+    local watch = Transport.watch
+    if watch.out and Transport:WatchActive() then
+        local wait = math.max(0, math.floor(watch.nextJoinAt - ns.Utils.Now()))
+        ns:Print(string.format(ns.L.SYNC_CHANNEL_REJOIN, watch.drops, wait))
+    elseif watch.drops > 0 then
+        ns:Print(string.format(ns.L.SYNC_CHANNEL_DROPS, watch.drops))
+    end
     local routes = {}
     for _, route in ipairs(Transport:AutoRoutes()) do routes[#routes + 1] = route.chatType end
     ns:Print(string.format(ns.L.SYNC_DIAG, tostring(ns.Utils.UnitFaction("player")),
