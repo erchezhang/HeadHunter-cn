@@ -342,7 +342,7 @@ end
 -- Passed on at login catch-up: counts only once a second source has it (step 0)
 function Witness:AddRelayed(record, sender)
     local w = Decode(record)
-    if not w then return nil end
+    if not w or ns.Transport:RecordOfOtherWorld(w.by) then return nil end
     local have = (Store() or {})[w.outlaw .. ":" .. w.t .. ":" .. w.by]
     if have then
         ns.Relay.Vouch(have, sender, have.by)

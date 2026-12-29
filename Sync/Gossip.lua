@@ -119,11 +119,10 @@ end
 -- The member list
 -------------------------------------------------
 
--- Our channel's place in the channel list (Blizzard's channel "ID" for the roster calls);
--- HH-177: or another channel's, by name
-function Gossip.ChannelIndex(channel)
+-- Our channel's place in the channel list (Blizzard's channel "ID" for the roster calls)
+function Gossip.ChannelIndex()
     local count = tonumber(ns.Utils.SafeCall(GetNumDisplayChannels)) or 30
-    local ours = (channel or ns.Transport.CHANNEL):lower()
+    local ours = ns.Transport.CHANNEL:lower()
     for i = 1, count do
         local name = ns.Utils.SafeCall(GetChannelDisplayInfo, i)
         if type(name) == "string" and (name:match("^%d+%. (.+)$") or name):lower() == ours then return i end

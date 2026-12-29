@@ -520,6 +520,7 @@ function Justice:AddRelayed(record, sender, hunter)
     end
     local now = U.ServerTime()
     if t > now + self.MAX_SKEW or t < now - ns.Reports.MAX_AGE then return nil end
+    if ns.Transport:RecordOfOtherWorld(outlaw) then return nil end
     killer = killer and U.PlayerKey(killer)
     local have = self:Get(outlaw .. ":" .. t)
     if have then

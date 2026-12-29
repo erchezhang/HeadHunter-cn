@@ -185,7 +185,7 @@ end
 -- (the popup) once a second source has it (Sync/Relay.lua).
 function Punishments:AddRelayed(record, sender)
     local p = Checked(ns.Protocol.DecodePunishment(record))
-    if not p then return nil end
+    if not p or ns.Transport:RecordOfOtherWorld(p.by) or ns.Transport:RecordOfOtherWorld(p.outlaw) then return nil end
     local store = Store()
     local have = store and store[Punishments.Id(p.outlaw, p.t, p.by)]
     if have then

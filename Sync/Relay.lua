@@ -69,3 +69,49 @@ function Relay.Confirm(record, origin, sender)
     record.relayers, record.confirmed = nil, nil
     return not before
 end
+
+-------------------------------------------------
+-- HH-184: what other HeadHunters passed on before 1.4.6
+-------------------------------------------------
+
+-- The tables whose peer and relay records may hold another realm type's
+Relay.PASSED_ON_TABLES = { "reports", "justice", "punishments", "witness", "pinned", "posters" }
+
+-- Drops a home's records other HeadHunters passed on (origin "peer" or "relay"), but a
+-- bounty with a claim (its payment still needs it). Ours, the website's and test records
+-- stay. Returns how many went.
+function Relay.ForgetPassedOn(home)
+    local dropped = 0
+    local payments = type(home.bountyPay) == "table" and home.bountyPay or {}
+    for _, name in ipairs(Relay.PASSED_ON_TABLES) do
+        local store = type(home[name]) == "table" and home[name] or {}
+        for id, record in pairs(store) do
+            local passed = type(record) == "table" and (record.origin == "peer" or record.origin == "relay")
+            if passed and not (name == "posters" and payments[id]) then
+                store[id] = nil
+                dropped = dropped + 1
+            end
+        end
+    end
+    return dropped
+end
+
+-- Before 1.4.6 a ruleset other than PvP also listened on the PvP world's channel, so its
+-- passed-on records may be of another realm type: dropped once per home when our ruleset
+-- is known and is not PvP; catch-up from newer HeadHunters and the website bring back
+-- what is ours (Transport:PasserRefused)
+function Relay:ForgetOtherWorldOnce()
+    local DB = ns.Database
+    if not ns.Features.RealmlessNames then return 0 end
+    local ruleset = ns.Transport.OurRuleset()
+    local root = DB.homeConfirmed and DB:Root()
+    local home = root and root.homes[DB:HomeKey()]
+    if not ruleset or ruleset == "pvp" or type(home) ~= "table" or home.passedOnChecked then return 0 end
+    local dropped = Relay.ForgetPassedOn(home)
+    home.passedOnChecked = true
+    ns.Log:Add("info", "Dropped " .. dropped .. " record(s) other HeadHunters passed on before 1.4.6 (HH-184)")
+    if dropped > 0 then ns.Events:Fire("HH_HOME_CHANGED", DB:HomeKey()) end
+    return dropped
+end
+
+ns.Events:Register("HH_RULESET_SETTLED", function() Relay:ForgetOtherWorldOnce() end, "Relay")

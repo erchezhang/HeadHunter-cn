@@ -105,7 +105,7 @@ function Evidence:AddRelayed(body, sender)
     if not record then return nil end
     local outlaw, mapID, t, x, y = ns.Protocol.DecodeSpotted(record)
     by = U.PlayerKey(by)
-    if not outlaw or not by then return nil end
+    if not outlaw or not by or ns.Transport:RecordOfOtherWorld(by) then return nil end
     if not outlaw:find("^guid:") then
         outlaw = U.PlayerKey(outlaw)
         if not outlaw then return nil end

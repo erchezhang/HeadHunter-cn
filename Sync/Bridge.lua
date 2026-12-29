@@ -369,6 +369,7 @@ function Bridge:OnEnvelope(record, carrier, carrierFaction, chatType)
     end
     if whispered then ns.Gossip:Heard(carrier, carrierFaction, env.world) end
     if U.SameCharacter(env.author, U.UnitKey("player")) then return end
+    if not fromAuthor and ns.Transport:PasserRefused(carrier) then return end
     if env.faction ~= U.UnitFaction("player") and not CROSS_FACTION[env.type] then return end
     local key = self.Key(env.author, env.type, env.record)
     if seen[key] then

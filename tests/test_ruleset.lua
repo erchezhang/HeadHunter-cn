@@ -201,11 +201,15 @@ return function(T, H)
 
     T.case("the game rules answer late: our ruleset's channel and world then", function()
         local ns = Boot({ siteData = SiteFile({ ["6842"] = "pvp" }) })
+        _G.LeaveChannelByName = function(name) H.channels[name] = nil end
         T.eq(ns.Transport.CHANNEL, "HeadHunterSync", "unknown at the first join")
         T.eq(#ns.Wanted:List(), 0, "no world yet")
         GameRules(false, true, true)
         for _ = 1, 40 do H.Advance(1) end
         T.eq(ns.Transport.CHANNEL, "HeadHunterSyncRPPvP", "our ruleset's channel once the rules answer")
+        T.eq(H.channels["HeadHunterSync"], nil, "HH-184: the PvP world's channel, joined first, is left")
+        T.eq(H.channels["HeadHunterSync2"], nil, "and its backup")
+        _G.LeaveChannelByName = nil
         T.ok(ns.Transport.rulesetSettled, "settled")
         T.eq(ns.Wanted:List()[1] and ns.Wanted:List()[1].key, "Rppvp Ganker", "our world's lists")
         T.eq(ns.Database:Root().homes["forever|" .. MY_SERVER].ruleset, "rppvp", "saved on the home")
@@ -513,7 +517,85 @@ return function(T, H)
         T.ok(ns.Reports:AddRelayed(Death("Fern Hollow"), "Ash Wren") ~= nil, "a player whose server nobody knows: taken")
         T.eq(ns.Bounties:AddRelayedPoster(Poster("Kestrel Vane"), "Ash Wren"), nil, "a PvP player's bounty: dropped")
         T.ok(ns.Bounties:AddRelayedPoster(Poster("Moss Walker"), "Ash Wren") ~= nil, "our realm type's bounty: taken")
-        T.eq(ns.Transport.stats.otherWorld, before + 2, "both drops counted")
+        local catch = ns.Protocol.EncodeJustice("guid:Player-6842-0000AAAA", H.serverTime - 300, 1436)
+        T.eq(ns.Justice:AddRelayed(catch, "Ash Wren"), nil, "a catch of an outlaw whose GUID names a PvP server: dropped")
+        T.eq(ns.Transport.stats.otherWorld, before + 3, "every drop counted")
+        NoRules()
+        T.noErrors()
+    end)
+    T.case("on a ruleset other than PvP, only HeadHunters of 1.4.6 or newer pass records on", function()
+        local ns = Boot({ siteData = SiteFile({ ["6842"] = "pvp" }) }, false, true, true)
+        Settle()
+        local faction = ns.Utils.UnitFaction("player")
+        ns.Presence:Heard("Old Timer", faction, "1.4.5")
+        ns.Presence:Heard("New Friend", faction, "1.4.6")
+        ns.Presence:Heard("Next Friend", faction, "1.5.0")
+        T.eq(ns.Transport:PasserRefused("Old Timer"), true, "1.4.5 may hold the PvP world's records: refused")
+        T.eq(ns.Transport:PasserRefused("Stranger Danger"), true, "a version nobody said: refused")
+        T.eq(ns.Transport:PasserRefused("New Friend"), false, "1.4.6: taken")
+        T.eq(ns.Transport:PasserRefused("Next Friend"), false, "newer: taken")
+        T.eq(ns.Transport.stats.otherWorld, 2, "the refusals counted")
+
+        local pvp = Boot({ siteData = SiteFile({ ["6842"] = "pvp" }) }, false, false, true)
+        Settle()
+        pvp.Presence:Heard("Old Timer", faction, "1.4.5")
+        T.eq(pvp.Transport:PasserRefused("Old Timer"), false, "on PvP nothing leaked in: taken")
+        NoRules()
+        T.noErrors()
+    end)
+
+    T.case("records passed on before 1.4.6 are dropped once on a ruleset other than PvP, ours and claimed bounties stay", function()
+        NoRules()
+        local first = Boot({ siteData = SiteFile({}) })
+        for _ = 1, 50 do H.Advance(1) end
+        local root = first.Database:Root()
+        local home = root.homes["forever|" .. MY_SERVER]
+        local t = H.serverTime - 600
+        home.reports = {
+            ["Kestrel Vane:" .. t] = { id = "Kestrel Vane:" .. t, t = t, victim = { key = "Kestrel Vane" }, origin = "relay" },
+            ["Moss Walker:" .. t] = { id = "Moss Walker:" .. t, t = t, victim = { key = "Moss Walker" }, origin = "peer" },
+            ["Vati Guda:" .. t] = { id = "Vati Guda:" .. t, t = t, victim = { key = "Vati Guda" }, origin = "local" },
+        }
+        home.posters = {
+            ["Kestrel Vane:" .. t] = { id = "Kestrel Vane:" .. t, owner = "Kestrel Vane", target = "Grim Tusk", t = t,
+                ["until"] = t + 86400, origin = "relay" },
+            ["Fern Hollow:" .. t] = { id = "Fern Hollow:" .. t, owner = "Fern Hollow", target = "Grim Tusk", t = t,
+                ["until"] = t + 86400, origin = "relay" },
+        }
+        home.bountyPay = { ["Fern Hollow:" .. t] = { posterId = "Fern Hollow:" .. t, hunter = "Vati Guda", status = "claimed",
+            claimedAt = t + 60, t = t + 60 } }
+
+        Boot({ savedDB = root, siteData = SiteFile({ [tostring(MY_SERVER)] = "rppvp" }) }, false, true, true)
+        Settle()
+        home = root.homes["forever|" .. MY_SERVER]
+        T.eq(home.reports["Kestrel Vane:" .. t], nil, "a relayed death: dropped")
+        T.eq(home.reports["Moss Walker:" .. t], nil, "a peer death: dropped")
+        T.ok(home.reports["Vati Guda:" .. t] ~= nil, "our own death stays")
+        T.eq(home.posters["Kestrel Vane:" .. t], nil, "a relayed bounty: dropped")
+        T.ok(home.posters["Fern Hollow:" .. t] ~= nil, "a relayed bounty with a claim stays")
+        T.eq(home.passedOnChecked, true, "done once on this home")
+
+        home.reports["Ash Wren:" .. t] = { id = "Ash Wren:" .. t, t = t, victim = { key = "Ash Wren" }, origin = "relay" }
+        Boot({ savedDB = root, siteData = SiteFile({ [tostring(MY_SERVER)] = "rppvp" }) }, false, true, true)
+        Settle()
+        T.ok(root.homes["forever|" .. MY_SERVER].reports["Ash Wren:" .. t] ~= nil, "a record taken after the cleanup stays at the next login")
+        NoRules()
+        T.noErrors()
+    end)
+
+    T.case("on PvP the passed-on records stay", function()
+        NoRules()
+        local first = Boot({ siteData = SiteFile({ [tostring(MY_SERVER)] = "pvp" }) })
+        for _ = 1, 50 do H.Advance(1) end
+        local root = first.Database:Root()
+        local home = root.homes["forever|" .. MY_SERVER]
+        local t = H.serverTime - 600
+        home.reports = { ["Kestrel Vane:" .. t] = { id = "Kestrel Vane:" .. t, t = t, victim = { key = "Kestrel Vane" }, origin = "relay" } }
+        Boot({ savedDB = root, siteData = SiteFile({ [tostring(MY_SERVER)] = "pvp" }) }, false, false, true)
+        Settle()
+        home = root.homes["forever|" .. MY_SERVER]
+        T.ok(home.reports["Kestrel Vane:" .. t] ~= nil, "nothing leaked into PvP: kept")
+        T.eq(home.passedOnChecked, nil, "and nothing marked")
         NoRules()
         T.noErrors()
     end)

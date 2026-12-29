@@ -195,6 +195,7 @@ end
 function Transport:SwitchChannel(old)
     ns.Log:Add("info", "Sync channel of our ruleset: " .. self.CHANNEL .. " (was " .. tostring(old) .. ")")
     pcall(LeaveChannelByName, old)
+    self:LeaveOtherSyncChannels()
     self.channelDeaf, self.silence, self.channelHeardAt = nil, nil, nil
     if self.joined then self:TryJoin(0) end
 end
@@ -232,13 +233,12 @@ end
 
 -- Hide our channels' join/leave/notice lines
 local function ChannelNoticeFilter(_, _, _, _, _, channelName, _, _, _, _, channelBaseName)
-    return IsOurChannel(channelBaseName, channelName) or IsAnySyncChannel(channelBaseName, channelName)
-        or IsOurPad(channelBaseName, channelName)
+    return IsAnySyncChannel(channelBaseName, channelName) or IsOurPad(channelBaseName, channelName)
 end
 
 -- Hide our marked chat-text lines, on any sync channel
 local function ChannelTextFilter(_, _, text, _, _, channelName, _, _, _, _, channelBaseName)
-    return (IsOurChannel(channelBaseName, channelName) or IsAnySyncChannel(channelBaseName, channelName)) and type(text) == "string"
+    return IsAnySyncChannel(channelBaseName, channelName) and type(text) == "string"
         and text:sub(1, #Transport.CHAT_MARK) == Transport.CHAT_MARK
 end
 
@@ -968,7 +968,7 @@ local loggedSenderShape = false
 -- another realm type's records in (catch-up and relays come by whisper)
 Transport.WORLD_CHECKED = { CHANNEL = true, CHANNELTEXT = true, WHISPER = true, PARTY = true, RAID = true }
 
--- HH-177: the realm type the website lists for a home server, when it is another than our
+-- HH-184: the realm type the website lists for a home server, when it is another than our
 -- ruleset (OurRuleset, the one our channel was picked by), else nil. Our own server, a
 -- server not on the list and an unknown ruleset of ours are never another.
 function Transport:OtherRealmType(server)
@@ -979,32 +979,51 @@ function Transport:OtherRealmType(server)
     return theirs
 end
 
--- A message from a player whose home server (their GUID: the chat event's, else the member
--- lists, else the group's) is of another realm type (OtherRealmType): true, counted and
--- logged. A server not on the website's list is still heard, so older versions are heard.
-function Transport:FromOtherWorld(sender, chatType, guid)
-    if not ns.Features.RealmlessNames or not self.WORLD_CHECKED[chatType] then return false end
-    local U = ns.Utils
-    local server = U.GUIDServer(U.AccessibleString(guid)) or ns.Presence:KnownServer(U.CompactName(sender))
-        or ((chatType == "PARTY" or chatType == "RAID") and ns.Bridge and ns.Bridge.GroupServer(sender)) or nil
-    local theirs = self:OtherRealmType(server)
-    if not theirs then return false end
+-- HH-184: something of another realm type was not taken: counted for /hh sync and logged
+function Transport:DroppedOtherWorld(reason)
     self.stats.otherWorld = self.stats.otherWorld + 1
-    self.diag.lastIgnored = "other realm type (" .. theirs .. ") from " .. tostring(sender)
-    ns:Debug("Sync: dropped a message from", tostring(sender), "of server", tostring(server), "(" .. theirs .. ")")
+    self.diag.lastIgnored = reason
+    ns:Debug("Sync: dropped", reason)
     return true
 end
 
--- HH-184: a record about a player (a relayed death's victim, a relayed bounty's owner, by
--- key) whose home server is known to be of another realm type: true, counted. A relay is
--- judged by its passer only, so a record of another world could come in through one.
+-- HH-177: a message from a player whose home server (their GUID: the chat event's, else
+-- the route's, ServerOf) is of another realm type (OtherRealmType): true. HH-184: on every
+-- route of WORLD_CHECKED. A server not on the website's list is still heard.
+function Transport:FromOtherWorld(sender, chatType, guid)
+    if not ns.Features.RealmlessNames or not self.WORLD_CHECKED[chatType] then return false end
+    local U = ns.Utils
+    local server = U.GUIDServer(U.AccessibleString(guid)) or self.ServerOf(sender, chatType)
+    local theirs = self:OtherRealmType(server)
+    return theirs ~= nil and self:DroppedOtherWorld("other realm type (" .. theirs .. ") from " .. tostring(sender))
+end
+
+-- HH-184: a record about a player whose home server is known to be of another realm type:
+-- true. key: a player key (the server from what we know of them, Presence) or a "guid:"
+-- id (the server in it). A relay is judged by its passer only, so a record of another world
+-- could come in through one.
 function Transport:RecordOfOtherWorld(key)
+    if not ns.Features.RealmlessNames or type(key) ~= "string" then return false end
+    local U = ns.Utils
+    local server = U.GUIDServer(key:match("^guid:(.+)$")) or ns.Presence:KnownServer(U.CompactName(key))
+    local theirs = self:OtherRealmType(server)
+    return theirs ~= nil and self:DroppedOtherWorld("a record about " .. key .. " of another realm type (" .. theirs .. ")")
+end
+
+-- HH-184: the first version that never passes on another realm type's records
+Transport.CLEAN_RELAY_VERSION = "1.4.6"
+
+-- HH-184: on WoW Forever, a ruleset other than PvP takes records passed on (catch-up,
+-- carried envelopes) only from a HeadHunter of CLEAN_RELAY_VERSION or newer: older ones
+-- listened on the PvP world's channel and may still hold its records. Their own records
+-- still count. True when refused.
+function Transport:PasserRefused(sender)
     if not ns.Features.RealmlessNames then return false end
-    local theirs = self:OtherRealmType(ns.Presence:KnownServer(ns.Utils.CompactName(key)))
-    if not theirs then return false end
-    self.stats.otherWorld = self.stats.otherWorld + 1
-    self.diag.lastIgnored = "a record about " .. tostring(key) .. " of another realm type (" .. theirs .. ")"
-    return true
+    local ours = self.OurRuleset()
+    if not ours or ours == "pvp" then return false end
+    local version = ns.Presence:VersionOf(ns.Utils.CompactName(sender))
+    if version and not ns.Presence.Newer(self.CLEAN_RELAY_VERSION, version) then return false end
+    return self:DroppedOtherWorld("records passed on by " .. tostring(sender) .. " (version " .. tostring(version or "?") .. ")")
 end
 
 -- Common receive path for addon messages and channel text. guid: the sender's, when the
@@ -1084,10 +1103,13 @@ function Transport:HeardBefore(sender, message)
 end
 
 -- HH-151: the home server of a sender, when the route tells it: a group member's comes
--- from their GUID; HH-177: the channel spans the region, so a member's from its member list
+-- from their GUID; HH-177: the channel spans the region, so a member's from its member list;
+-- HH-184: a whisperer's from what we know of them
 function Transport.ServerOf(sender, chatType)
-    if chatType == "CHANNEL" then return ns.Presence:KnownServer(ns.Utils.CompactName(sender)) end
-    if (chatType == "PARTY" or chatType == "RAID") and ns.Bridge then return ns.Bridge.GroupServer(sender) end
+    if (chatType == "PARTY" or chatType == "RAID") and ns.Bridge then
+        return ns.Bridge.GroupServer(sender) or ns.Presence:KnownServer(ns.Utils.CompactName(sender))
+    end
+    if chatType == "CHANNEL" or chatType == "WHISPER" then return ns.Presence:KnownServer(ns.Utils.CompactName(sender)) end
     return nil
 end
 

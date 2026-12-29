@@ -192,6 +192,13 @@ function Presence:Heard(sender, faction, version, server)
     Changed()
 end
 
+-- HH-184: the version a player said (presence or their first gossip whisper), or nil
+function Presence:VersionOf(name)
+    local peer = name and seen[name]
+    local version = peer and peer.version
+    return version ~= "?" and version or nil
+end
+
 -- "1.0.4" -> { 1, 0, 4 }; "1.1.0-rc.1" -> { 1, 1, 0, rc = true }; nil when it is no version
 function Presence.ParseVersion(text)
     if type(text) ~= "string" then return nil end
