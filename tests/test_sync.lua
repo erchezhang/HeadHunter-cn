@@ -132,7 +132,12 @@ return function(T, H)
         return sim
     end
 
-    local function Login(start, savedDB)
+    local function Wait(seconds)
+        for _ = 1, seconds do H.Advance(1) end
+    end
+
+    -- HH-185: keepSim leaves the game's channel functions simulated; the caller restores them
+    local function Login(start, savedDB, keepSim)
         H.Install({ client = "forever", savedDB = savedDB })
         local sim = ChannelSim(start)
         local ok, ns = pcall(function()
@@ -140,10 +145,10 @@ return function(T, H)
             H.Fire("ADDON_LOADED", "HeadHunter")
             H.Fire("PLAYER_LOGIN")
             H.Fire("PLAYER_ENTERING_WORLD", true, false)
-            for _ = 1, 30 do H.Advance(1) end
+            Wait(30)
             return loaded
         end)
-        sim.Restore()
+        if not (ok and keepSim) then sim.Restore() end
         assert(ok, ns)
         return ns, sim
     end
@@ -168,6 +173,106 @@ return function(T, H)
         T.eq(again.NumberOf("HHPad0abcd1"), nil, "a placeholder left by a reload is swept")
         local sync2 = again.NumberOf("HeadHunterSync")
         T.ok(sync2 ~= nil and sync2 > 3, "ours at the end at a clean login")
+        T.noErrors()
+    end)
+
+    -- HH-185: the test body with the channel functions simulated, restored whatever happens
+    local function WithChannels(start, body)
+        local ns, sim = Login(start, nil, true)
+        local ok, err = pcall(body, ns.Transport, sim, ns)
+        sim.Restore()
+        assert(ok, err)
+        T.noErrors()
+    end
+
+    local function Drop(sim, name)
+        sim.byNumber[sim.NumberOf(name or "HeadHunterSync")] = nil
+    end
+
+    T.case("dropped from our channel, we join it again by ourselves, slower while it keeps dropping us", function()
+        WithChannels({ [1] = "General - The Barrens", [2] = "Trade - City" }, function(transport, sim)
+            T.ok(sim.NumberOf("HeadHunterSync") ~= nil, "seated at login")
+
+            Drop(sim)
+            Wait(transport.WATCH_EVERY)
+            T.eq(transport.watch.drops, 1, "the drop is seen")
+            T.ok(sim.NumberOf("HeadHunterSync") ~= nil, "joined again within a minute")
+            Wait(transport.WATCH_EVERY)
+            T.eq(transport.watch.out, false, "back")
+
+            Drop(sim)
+            Wait(transport.WATCH_EVERY)
+            T.eq(transport.watch.drops, 2, "dropped again")
+            Wait(transport.WATCH_EVERY)
+            T.eq(sim.NumberOf("HeadHunterSync"), nil, "soon after coming back: the first join waits")
+            Wait(transport.WATCH_EVERY * 2)
+            T.ok(sim.NumberOf("HeadHunterSync") ~= nil, "joined again after the longer wait")
+
+            Wait(transport.WATCH_BACKOFF_MAX + transport.WATCH_EVERY)
+            Drop(sim)
+            Wait(transport.WATCH_EVERY)
+            T.ok(sim.NumberOf("HeadHunterSync") ~= nil, "a drop long after coming back is joined again at once")
+            T.eq(transport.watch.wait, transport.WATCH_EVERY * 2, "and the wait starts from a minute again")
+        end)
+    end)
+
+    T.case("back in the channel: heard as working again, and the member list and gang chat start over", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport, sim, ns)
+            local joined = 0
+            ns.Events:Register("HH_SYNC_CHANNEL_JOINED", function() joined = joined + 1 end, "test")
+            transport.channelDeaf = "NOT_MEMBER"
+            Drop(sim)
+            Wait(transport.WATCH_EVERY * 2)
+            T.eq(transport.channelDeaf, nil, "no longer deaf")
+            T.eq(transport.joined, true, "joined")
+            T.eq(joined, 1, "HH_SYNC_CHANNEL_JOINED once")
+        end)
+    end)
+
+    T.case("the watch also joins after a first join that missed", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport, sim)
+            Drop(sim)
+            transport.joined = false
+            Wait(transport.WATCH_EVERY)
+            T.ok(sim.NumberOf("HeadHunterSync") ~= nil, "joined")
+        end)
+    end)
+
+    T.case("the watch looks away in an instance and right after a join of ours", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport, sim, ns)
+            ns.Guards.InstanceSuspended = true
+            Drop(sim)
+            Wait(transport.WATCH_EVERY * 2)
+            T.eq(sim.NumberOf("HeadHunterSync"), nil, "no join in an instance")
+            T.eq(transport.watch.drops, 0, "no drop counted there")
+            ns.Guards.InstanceSuspended = false
+
+            transport:JoinOnce()
+            Drop(sim)
+            transport:WatchChannel()
+            T.eq(transport.watch.drops, 0, "a join of ours briefly out is no drop")
+        end)
+    end)
+
+    T.case("the watch never joins once a password closed the backup channel too", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport, sim)
+            transport:OnPasswordRequest("HeadHunterSync")
+            Wait(5)
+            T.ok(sim.NumberOf(transport.BACKUP_CHANNEL) ~= nil, "moved to the backup channel")
+            transport:OnPasswordRequest(transport.BACKUP_CHANNEL)
+            Drop(sim, transport.BACKUP_CHANNEL)
+            Wait(transport.WATCH_EVERY * 3)
+            T.eq(sim.NumberOf(transport.BACKUP_CHANNEL), nil, "no join that would open the password dialog")
+            T.eq(transport.watch.drops, 0, "not watched")
+        end)
+    end)
+
+    T.case("BANNED and NOT_MEMBER on our channel make it deaf", function()
+        for _, notice in ipairs({ "BANNED", "NOT_MEMBER" }) do
+            local ns = H.Boot({ client = "forever" })
+            ns.Transport:OnChannelNotice(notice, "6. HeadHunterSync", "HeadHunterSync")
+            T.eq(ns.Transport.channelDeaf, notice, notice)
+        end
         T.noErrors()
     end)
 
