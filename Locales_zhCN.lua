@@ -561,6 +561,7 @@ local CN = {
     SYNC_OTHER_WORLD = "同步：已丢弃 %d 条来自其他服务器类型玩家的消息。",
     SYNC_CHANNEL_DROPS = "同步频道：本次登录被服务器移出 %d 次，已自动重新加入。",
     SYNC_CHANNEL_REJOIN = "同步频道：本次登录被服务器移出 %d 次，%d 秒后重新加入。",
+    SYNC_LAST_NOTICE = "同步频道：最后通知 %s，%s。",
     SYNC_CHANNEL_DEAF = "被服务器拒绝：%s，改用密语共享",
     SYNC_GOSSIP = "传播：%s · 成员 %d · 可联系 %d · 本阵营 %d · 新传播 %d · 发出 %d · 转传 %d · 密语 %d · 失败 %d · 丢弃 %d · 无法联系 %d · 等待 %d",
     HELP_REPORT = "|cffffff00/hh report|r：把等待中的死亡报告发送给所有 HeadHunter（Classic Era）",

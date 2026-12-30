@@ -342,7 +342,7 @@ local function TryStart()
         C_Timer.After(CatchUp.RETRY, TryStart)
     else
         loginGaveUp = true
-        ns:Debug("Catch-up: no route (Classic Era: a guild, a group, or the Catch up click)")
+        ns:Debug("Catch-up: no route (no channel, member list, guild or group; the Catch up click still works)")
     end
 end
 

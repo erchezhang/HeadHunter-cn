@@ -88,6 +88,7 @@ local IT = {
     SYNC_OTHER_WORLD = "Sincronizzazione: %d messaggi di giocatori di un altro tipo di reame scartati.",
     SYNC_CHANNEL_DROPS = "Canale di sincronizzazione: rimosso dal server %d volta/e in questa sessione, rientrato da solo.",
     SYNC_CHANNEL_REJOIN = "Canale di sincronizzazione: rimosso dal server %d volta/e in questa sessione, rientro tra %d s.",
+    SYNC_LAST_NOTICE = "Canale di sincronizzazione: ultimo avviso %s, %s.",
     SYNC_CHANNEL_DEAF = "rifiutato dal server: %s, condivisione tramite sussurro",
     SYNC_GOSSIP = "Diffusione: %s · membri %d · raggiungibili %d · nostra fazione %d · con la nuova diffusione %d · diffusi %d · inoltrati %d · sussurri %d · falliti %d · scartati %d · irraggiungibili %d · in attesa %d",
     HELP_REPORT = "|cffffff00/hh report|r: invia i tuoi rapporti di morte in attesa a tutti gli HeadHunter (Classic Era)",

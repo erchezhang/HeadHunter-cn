@@ -87,6 +87,7 @@ local KR = {
     SYNC_OTHER_WORLD = "동기화: 다른 서버 유형 플레이어의 메시지 %d개 버림.",
     SYNC_CHANNEL_DROPS = "동기화 채널: 이번 접속에서 서버에 의해 %d번 퇴장됨, 자동으로 다시 참여함.",
     SYNC_CHANNEL_REJOIN = "동기화 채널: 이번 접속에서 서버에 의해 %d번 퇴장됨, %d초 후 다시 참여합니다.",
+    SYNC_LAST_NOTICE = "동기화 채널: 마지막 알림 %s, %s.",
     SYNC_CHANNEL_DEAF = "서버에서 거부됨: %s, 귓속말로 공유 중",
     SYNC_GOSSIP = "전파: %s · 멤버 %d · 연결 가능 %d · 우리 진영 %d · 새 전파 사용 %d · 퍼뜨림 %d · 전달 %d · 귓속말 %d · 실패 %d · 버림 %d · 연결 불가 %d · 대기 %d",
     HELP_REPORT = "|cffffff00/hh report|r: 대기 중인 죽음 보고를 모든 HeadHunter에게 전송 (Classic Era)",
