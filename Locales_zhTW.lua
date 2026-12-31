@@ -563,6 +563,7 @@ local TW = {
     SYNC_OTHER_WORLD = "同步：已丟棄 %d 條來自其他伺服器類型玩家的訊息。",
     SYNC_CHANNEL_DROPS = "同步頻道：本次登入被伺服器移出 %d 次，已自動重新加入。",
     SYNC_CHANNEL_REJOIN = "同步頻道：本次登入被伺服器移出 %d 次，%d 秒後重新加入。",
+    SYNC_LAST_NOTICE = "同步頻道：最後通知 %s，%s。",
     SYNC_CHANNEL_DEAF = "被伺服器拒絕：%s，改用密語分享",
     SYNC_GOSSIP = "傳播：%s · 成員 %d · 可聯繫 %d · 本陣營 %d · 新傳播 %d · 發出 %d · 轉傳 %d · 密語 %d · 失敗 %d · 丟棄 %d · 無法聯繫 %d · 等待 %d",
     HELP_REPORT = "|cffffff00/hh report|r：把等待中的死亡報告發送給所有 HeadHunter（Classic Era）",

@@ -131,6 +131,100 @@ return function(T, H)
         _G.ChannelFrame = nil
     end)
 
+    -- HH-186: our home's saved data
+    local function Home(ns)
+        return ns.Database:Root().homes[ns.Database:HomeKey()]
+    end
+
+    T.case("the member list read is kept with the home and whispered in a later session while no fresh one comes", function()
+        local ns = Boot()
+        ReadRoster(ns)
+        local kept = Home(ns).lastRoster
+        local count = 0
+        for _ in pairs(kept.members) do count = count + 1 end
+        T.eq(count, #MEMBERS - 1, "kept with the home, all but ourselves")
+
+        ns.Gossip:Reset()
+        Channels({})
+        H.sent = {}
+        ns.Transport:Queue("D", Death(ns), ns.Transport.PRIORITY.alert)
+        Wait(1)
+        T.ok(#Whispers("1HE:") > 0, "whispered to the kept members")
+        T.ok(table.concat(ns.Log:Lines(), "\n"):find("using the member list kept from", 1, true) ~= nil, "said in the log")
+        T.noErrors()
+    end)
+
+    T.case("players heard from while no member list was read are kept for later sessions", function()
+        local ns = Boot({})
+        ReadRoster(ns)
+        Whispered(ns, Envelope(ns), "Arisaka Hautelame")
+        local kept = Home(ns).lastRoster
+        local count = 0
+        for _ in pairs(kept and kept.members or {}) do count = count + 1 end
+        T.eq(count, 1, "the player heard from is kept")
+        T.noErrors()
+    end)
+
+    T.case("a kept member list older than three days is not used", function()
+        local ns = Boot()
+        ReadRoster(ns)
+        Home(ns).lastRoster.at = H.serverTime - ns.Gossip.SAVED_ROSTER_FOR - 60
+        ns.Gossip:Reset()
+        Channels({})
+        H.sent = {}
+        ns.Transport:Queue("D", Death(ns), ns.Transport.PRIORITY.alert)
+        Wait(1)
+        T.eq(#Whispers("1HE:"), 0, "nobody to whisper")
+        T.noErrors()
+    end)
+
+    T.case("a channel whose member list shows nobody but us gets no records", function()
+        local ns = Boot({ { "Vati Guda", MY_GUID } })
+        ReadRoster(ns)
+        T.eq(ns.Transport:UsableChannel(), nil, "nobody there")
+        for _, route in ipairs(ns.Transport:AutoRoutes()) do
+            T.ok(route.chatType ~= "CHANNEL", "no channel route")
+        end
+        T.noErrors()
+    end)
+
+    T.case("a member list showing nobody but us is not kept over the one kept before", function()
+        local ns = Boot()
+        ReadRoster(ns)
+        Channels({ { "Vati Guda", MY_GUID } })
+        ReadRoster(ns)
+        local count = 0
+        for _ in pairs(Home(ns).lastRoster.members) do count = count + 1 end
+        T.eq(count, #MEMBERS - 1, "the earlier list stays")
+        T.noErrors()
+    end)
+
+    T.case("one member list request waits at a time, however many joins ask", function()
+        local ns = Boot()
+        _G.GetNumDisplayChannels = function() return 1 end
+        _G.GetChannelDisplayInfo = function(i) if i == 1 then return "General", false, false, 1, 50 end end
+        local asked = 0
+        local index = ns.Gossip.ChannelIndex
+        ns.Gossip.ChannelIndex = function(...) asked = asked + 1 return index(...) end
+        for _ = 1, 3 do H.Fire("HH_SYNC_CHANNEL_JOINED") end
+        H.Advance(1)
+        asked = 0
+        H.Advance(ns.Gossip.ROSTER_RETRY)
+        ns.Gossip.ChannelIndex = index
+        T.eq(asked, 1, "one request after the wait")
+        T.noErrors()
+    end)
+
+    T.case("a member list the server sends empty goes to the log once", function()
+        local ns = Boot({})
+        ReadRoster(ns)
+        ReadRoster(ns)
+        local log = table.concat(ns.Log:Lines(), "\n")
+        local _, count = log:gsub("member list not read %(the server sent no members%)", "")
+        T.eq(count, 1, "once")
+        T.noErrors()
+    end)
+
     T.case("our record goes by whisper to five members while few run the new gossip, in an envelope we authored", function()
         local ns = Boot()
         ReadRoster(ns)

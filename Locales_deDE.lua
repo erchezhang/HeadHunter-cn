@@ -88,6 +88,7 @@ local DE = {
     SYNC_OTHER_WORLD = "Sync: %d Nachricht(en) von Spielern eines anderen Realmtyps verworfen.",
     SYNC_CHANNEL_DROPS = "Sync-Kanal: in dieser Sitzung %d Mal vom Server entfernt, von selbst wieder beigetreten.",
     SYNC_CHANNEL_REJOIN = "Sync-Kanal: in dieser Sitzung %d Mal vom Server entfernt, erneuter Beitritt in %d s.",
+    SYNC_LAST_NOTICE = "Sync-Kanal: letzte Meldung %s, %s.",
     SYNC_CHANNEL_DEAF = "vom Server abgelehnt: %s, Teilen per Flüstern",
     SYNC_GOSSIP = "Weitergabe: %s · Mitglieder %d · erreichbar %d · unsere Fraktion %d · mit neuer Weitergabe %d · verbreitet %d · weitergereicht %d · Flüsternachrichten %d · fehlgeschlagen %d · verworfen %d · nicht erreichbar %d · wartend %d",
     HELP_REPORT = "|cffffff00/hh report|r: sendet deine wartenden Todesmeldungen an alle HeadHunter (Classic Era)",

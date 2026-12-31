@@ -81,6 +81,7 @@ L.SYNC_RELAY = "Relay: %s · world %s · other servers in group %d · carried %d
 L.SYNC_OTHER_WORLD = "Sync: %d message(s) from players of another realm type dropped."
 L.SYNC_CHANNEL_DROPS = "Sync channel: dropped by the server %d time(s) this session, joined again by itself."
 L.SYNC_CHANNEL_REJOIN = "Sync channel: dropped by the server %d time(s) this session, joining again in %d s."
+L.SYNC_LAST_NOTICE = "Sync channel: last notice %s, %s."
 L.SYNC_CHANNEL_DEAF = "refused by the server: %s, sharing by whisper"
 L.SYNC_GOSSIP = "Gossip: %s · members %d · reachable %d · our faction %d · on the new gossip %d · spread %d · passed on %d · whispers %d · failed %d · dropped %d · unreachable %d · waiting %d"
 L.HELP_REPORT = "|cffffff00/hh report|r: Send your waiting death reports to all HeadHunters (Classic Era)"

@@ -88,6 +88,7 @@ local FR = {
     SYNC_OTHER_WORLD = "Synchro : %d message(s) de joueurs d'un autre type de royaume rejeté(s).",
     SYNC_CHANNEL_DROPS = "Canal de synchro : retiré par le serveur %d fois cette session, rejoint de nouveau tout seul.",
     SYNC_CHANNEL_REJOIN = "Canal de synchro : retiré par le serveur %d fois cette session, nouvel essai dans %d s.",
+    SYNC_LAST_NOTICE = "Canal de synchro : dernier avis %s, %s.",
     SYNC_CHANNEL_DEAF = "refusé par le serveur : %s, partage par chuchotement",
     SYNC_GOSSIP = "Diffusion : %s · membres %d · joignables %d · notre faction %d · avec la nouvelle diffusion %d · diffusés %d · relayés %d · chuchotements %d · échecs %d · abandonnés %d · injoignables %d · en attente %d",
     HELP_REPORT = "|cffffff00/hh report|r : envoie vos rapports de mort en attente à tous les HeadHunters (Classic Era)",

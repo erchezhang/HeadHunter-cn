@@ -51,6 +51,11 @@ Gossip.ROSTER_EVERY = 300
 Gossip.ROSTER_WAIT = 3
 Gossip.ROSTER_RETRY = 30
 Gossip.ROSTER_MAX = 500
+-- HH-186: the last member list read is kept with the home and whispered while no fresh one
+-- comes (seen in game 2026-12-31: the server refused us the channel all day, the list was
+-- never read and 197 records waited with nobody to send them to), up to SAVED_ROSTER_FOR
+-- seconds old; it never counts as online (Sync/Presence.lua)
+Gossip.SAVED_ROSTER_FOR = 3 * 24 * 3600
 Gossip.UNREACHABLE_FOR = 3600
 Gossip.QUIET_FOR = 30
 Gossip.PER_SECOND = 2
@@ -78,6 +83,10 @@ local peers = {}
 local rosterCount = 0
 local rosterAt
 local rosterPending = false
+local rosterOutcome
+local readCount
+local savedTried = false
+local retryWaiting = false
 local queue = {}
 local seq = 0
 local tokens = Gossip.BURST
@@ -130,6 +139,16 @@ function Gossip.ChannelIndex()
     return nil
 end
 
+-- HH-186: the Chat Channels list can be read and shows at least one channel, so ours
+-- missing from it means something
+local function DisplayListReadable()
+    local count = tonumber(ns.Utils.SafeCall(GetNumDisplayChannels)) or 0
+    for i = 1, count do
+        if type(ns.Utils.SafeCall(GetChannelDisplayInfo, i)) == "string" then return true end
+    end
+    return false
+end
+
 local function ChannelWindowOpen()
     local frame = _G.ChannelFrame
     return frame ~= nil and frame.IsShown ~= nil and frame:IsShown() == true
@@ -162,8 +181,91 @@ function Gossip:ApplyRoster(members)
     end
     peers, rosterCount, rosterAt = kept, count, ns.Utils.Now()
     self.stats.rosters = self.stats.rosters + 1
+    rosterOutcome, readCount = "read", count
     ns.Presence:SetRoster(kept)
+    ns.Transport:NoteMembersRead()
+    self:SaveRoster()
     ns:Debug("Gossip: member list read,", count, "members")
+end
+
+-- HH-186: the last member list read this session shows nobody but us: the channel reaches nobody
+function Gossip:ChannelEmpty()
+    return readCount ~= nil and readCount <= 1
+end
+
+-- HH-186: a member list that could not be read goes to the log once per kind of failure
+local function NoteRosterFailed(outcome)
+    if outcome == rosterOutcome then return end
+    rosterOutcome = outcome
+    ns.Log:Add("info", "Gossip: member list not read (" .. outcome .. ")")
+end
+
+-- HH-186: one member as the home keeps it
+local function Kept(peer)
+    return { key = peer.key, server = peer.server }
+end
+
+-- HH-186: the member list just read, kept with the home for later sessions; not one that
+-- shows nobody but us, which would wipe the one kept
+function Gossip:SaveRoster()
+    local home = ns.Transport.HomeTable()
+    if not home or (readCount or 0) <= 1 then return end
+    local members = {}
+    for name, peer in pairs(peers) do
+        if not peer.me then members[name] = Kept(peer) end
+    end
+    home.lastRoster = { at = ns.Utils.ServerTime(), members = members }
+end
+
+-- HH-186: a player newly heard from while no member list was read this session joins the
+-- kept list (up to ROSTER_MAX), so a home refused the channel from its first day still has
+-- players to whisper later; the list keeps the age of its first member
+function Gossip:KeepHeard(name, peer)
+    if readCount then return end
+    local home = ns.Transport.HomeTable()
+    if not home then return end
+    local kept = home.lastRoster
+    if type(kept) ~= "table" or type(kept.members) ~= "table" then
+        kept = { at = ns.Utils.ServerTime(), members = {} }
+        home.lastRoster = kept
+    end
+    if kept.members[name] then return end
+    local count = 0
+    for _ in pairs(kept.members) do count = count + 1 end
+    if count >= self.ROSTER_MAX then return end
+    kept.members[name] = Kept(peer)
+end
+
+-- HH-186: while no member list was read this session, the one kept from before, when it is
+-- recent enough; once a session
+function Gossip:UseSavedRoster()
+    if savedTried or readCount then return end
+    local home = ns.Transport.HomeTable()
+    if not home then return end
+    savedTried = true
+    local saved = home.lastRoster
+    local age = type(saved) == "table" and tonumber(saved.at) and ns.Utils.ServerTime() - saved.at
+    if not age or age < 0 or age > self.SAVED_ROSTER_FOR or type(saved.members) ~= "table" then return end
+    local count = 0
+    for name, member in pairs(saved.members) do
+        if type(name) == "string" and type(member) == "table" then
+            peers[name] = peers[name] or { key = member.key or name, server = member.server }
+            count = count + 1
+        end
+    end
+    rosterCount = count
+    ns.Log:Add("info", string.format("Gossip: using the member list kept from %s (%d members)", ns.Utils.Ago(age), count))
+end
+
+-- HH-186: one member list request waiting ROSTER_RETRY seconds at most, however many joins
+-- and failed reads ask for one
+local function RequestLater()
+    if retryWaiting then return end
+    retryWaiting = true
+    C_Timer.After(Gossip.ROSTER_RETRY, function()
+        retryWaiting = false
+        Gossip:RequestRoster()
+    end)
 end
 
 -- Asks the server for the member list (as selecting the channel in the Chat Channels window
@@ -172,7 +274,11 @@ function Gossip:RequestRoster()
     if rosterPending or not self.Enabled() then return end
     local index = self.ChannelIndex()
     if not index or ChannelWindowOpen() then
-        C_Timer.After(self.ROSTER_RETRY, function() self:RequestRoster() end)
+        if not index then
+            NoteRosterFailed("our channel is not in the list")
+            if DisplayListReadable() then ns.Transport:NoteGhost() end
+        end
+        RequestLater()
         return
     end
     rosterPending = true
@@ -181,7 +287,11 @@ function Gossip:RequestRoster()
         local now = self.ChannelIndex()
         local members = now and self:ReadRoster(now)
         rosterPending = false
-        if members and next(members) then self:ApplyRoster(members) end
+        if members and next(members) then
+            self:ApplyRoster(members)
+        else
+            NoteRosterFailed(now and "the server sent no members" or "our channel left the list")
+        end
     end)
 end
 
@@ -199,6 +309,7 @@ function Gossip:Heard(sender, faction, world, hello)
     if not peer then
         peer = { key = sender }
         peers[name] = peer
+        self:KeepHeard(name, peer)
     end
     peer.faction = faction or peer.faction
     peer.world = world or peer.world
@@ -236,8 +347,10 @@ local function Shuffle(list)
 end
 
 -- Up to `count` members known to run this gossip, at random, then unknown ones for the
--- rest and at least DISCOVER of them; none of `exclude` (compact names)
+-- rest and at least DISCOVER of them; none of `exclude` (compact names). HH-186: with no
+-- member list read yet, the one kept from before (UseSavedRoster)
 function Gossip:Pick(count, exclude)
+    self:UseSavedRoster()
     local now, mine = ns.Utils.Now(), ns.Utils.UnitFaction("player")
     local known, unknown = {}, {}
     for name, peer in pairs(peers) do
@@ -453,6 +566,7 @@ end
 -- Forget everything (tests)
 function Gossip:Reset()
     peers, rosterCount, rosterAt, rosterPending, queue, recent = {}, 0, nil, false, {}, {}
+    rosterOutcome, readCount, savedTried, retryWaiting = nil, nil, false, false
     tokens, refilledAt, seq = self.BURST, nil, 0
     for k in pairs(self.stats) do self.stats[k] = 0 end
 end
@@ -483,7 +597,10 @@ end
 ns.Events:Register("HH_INITIALIZED", function()
     if not Gossip.Enabled() then return end
     ns.Events:Register("CHAT_MSG_SYSTEM", function(_, text) Gossip:OnSystemMessage(text) end, OWNER)
-    ns.Events:Register("HH_SYNC_CHANNEL_JOINED", function() Gossip:RequestRoster() end, OWNER)
+    ns.Events:Register("HH_SYNC_CHANNEL_JOINED", function()
+        Gossip:RequestRoster()
+        RequestLater()
+    end, OWNER)
     FlushLoop()
     RosterLoop()
     HelloLoop()

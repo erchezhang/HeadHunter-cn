@@ -88,6 +88,7 @@ local BR = {
     SYNC_OTHER_WORLD = "Sincronização: %d mensagem(ns) de jogadores de outro tipo de reino descartada(s).",
     SYNC_CHANNEL_DROPS = "Canal de sincronização: removido pelo servidor %d vez(es) nesta sessão, entrou de novo sozinho.",
     SYNC_CHANNEL_REJOIN = "Canal de sincronização: removido pelo servidor %d vez(es) nesta sessão, entrando de novo em %d s.",
+    SYNC_LAST_NOTICE = "Canal de sincronização: último aviso %s, %s.",
     SYNC_CHANNEL_DEAF = "recusado pelo servidor: %s, compartilhando por sussurro",
     SYNC_GOSSIP = "Difusão: %s · membros %d · alcançáveis %d · nossa facção %d · com a nova difusão %d · difundidos %d · repassados %d · sussurros %d · falhas %d · descartados %d · inalcançáveis %d · aguardando %d",
     HELP_REPORT = "|cffffff00/hh report|r: envia seus relatos de morte pendentes para todos os HeadHunters (Classic Era)",

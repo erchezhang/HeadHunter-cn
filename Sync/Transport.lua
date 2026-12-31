@@ -72,15 +72,12 @@ Transport.JOIN_DEFER_MAX = 30 -- x JOIN_STEP s waiting for the player's channels
 Transport.JOIN_STEP = 1
 -- 1.0.6: the player's channel list must stay the same this many steps before we join
 Transport.JOIN_CALM_STEPS = 2
--- 1.0.6: placeholders in the free numbers below the player's last channel while ours join,
--- left PAD_HOLD seconds after (time for ours and the gang channel to be in); at most PAD_MAX
--- of them. Named HeadHunterWait plus a code of this session, so nobody else shares them;
--- OLD_PAD_PREFIX ones (the first 1.0.6 build) are swept too.
+-- 1.0.6 to 1.4.7 joined placeholders (HeadHunterWait, HHPad) in the free numbers below the
+-- player's last channel while ours joined. HH-186: no more, as up to ten channel joins and
+-- leaves at every login and /reload are what WoW Forever answers with "too fast" and may
+-- refuse a player's channels for; one left behind by an older version is still swept.
 Transport.PAD_PREFIX = "HeadHunterWait"
 Transport.OLD_PAD_PREFIX = "HHPad"
-Transport.PAD_MAX = 8
-Transport.PAD_WAIT = 2
-Transport.PAD_HOLD = 5
 Transport.MAX_OUTBOX = 200    -- records kept while no route is available
 Transport.MAX_TEXT_MESSAGES = 2 -- channel text lines sent per click
 Transport.DUPLICATE_WINDOW = 30 -- seconds a message heard on one route is not taken again
@@ -95,6 +92,21 @@ Transport.JOIN_RETRY_DELAY = 20
 Transport.WATCH_EVERY = 60
 Transport.WATCH_BACKOFF_MAX = 900
 Transport.WATCH_QUIET = 10
+-- HH-186: the server may refuse a player our channel (seen in game 2026-12-31: let in for 2
+-- to 6 minutes, taken out, rejoins refused for minutes; a WoW Forever server problem with
+-- player channels, reported since 2026-11-06 and never answered by Blizzard). The sign is
+-- GHOST_LOOKS looks in a row of Gossip finding us joined but our channel missing from the
+-- Chat Channels list. NOT_ALLOWED_IN_CHANNEL alone is no sign: the server also answers a
+-- refused send with it while joining works (2026-11, Sync/Gossip.lua), so it only makes the
+-- channel deaf. Refused, we stay off the channel (no rejoins: they only bounced us in and
+-- out) until it shows it works again (a member list read, someone heard there, another
+-- channel), and the home remembers it REFUSED_FOR seconds, so a /reload or login joins once
+-- without retries. Another channel does not help (the backup was empty: seen in game). A
+-- send answered 7 (InvalidChannel) only means we are out for now: OUT_OF_CHANNEL, cleared
+-- on coming back.
+Transport.GHOST_LOOKS = 2
+Transport.REFUSED_FOR = 6 * 3600
+Transport.OUT_OF_CHANNEL = "7 (InvalidChannel)"
 -- HH-151: records carried for HeadHunters of other servers use at most half the send
 -- budget, after our own (Sync/Bridge.lua); RELAY_TAKE records are packed per message
 Transport.RELAY_PER_SECOND = 0.5
@@ -173,14 +185,14 @@ end
 
 -- HH-177: the sync channels of other rulesets (another character's). HH-184: the plain
 -- HeadHunterSync too, when it is not ours: listening there brought the PvP world's records
--- to other rulesets
+-- to other rulesets. HH-186: and our backup channel while we do not use it (a channel
+-- outlives a /reload; seen in game 2026-12-31 after a move to it)
 function Transport:LeaveOtherSyncChannels()
     for _, channel in ipairs(self.Channels()) do
         local name = channel.name
-        local ours = SameChannel(name, self.CHANNEL) or SameChannel(name, self.BACKUP_CHANNEL)
-        if self.IsSyncChannel(name) and not ours then
+        if self.IsSyncChannel(name) and not SameChannel(name, self.CHANNEL) then
             pcall(LeaveChannelByName, name)
-            ns.Log:Add("info", "Left the sync channel of another ruleset: " .. name)
+            ns.Log:Add("info", "Left a sync channel we do not use: " .. name)
         end
     end
 end
@@ -208,6 +220,7 @@ function Transport:SwitchChannel(old)
     pcall(LeaveChannelByName, old)
     self:LeaveOtherSyncChannels()
     self:ForgetChannelState()
+    self:ReopenChannel()
     if self.joined then self:TryJoin(0) end
 end
 
@@ -339,26 +352,6 @@ function Transport.Channels()
     return channels
 end
 
--- The highest number of the player's channels (not ours), and of ours, or 0
-function Transport.HighestNumbers()
-    local others, ours = 0, 0
-    for _, channel in ipairs(Transport.Channels()) do
-        if Transport.IsOwnChannel(channel.name) then
-            if not Transport.IsPad(channel.name) then ours = math.max(ours, channel.number) end
-        else
-            others = math.max(others, channel.number)
-        end
-    end
-    return others, ours
-end
-
--- The game's or the player's own channels are in place: one joined channel that is not
--- ours (1.0.5: our gang channel in /1 used to count, so ours took /2 and General /3;
--- seen in game 2026-11-06). Without GetChannelList: anything in slot 1.
-function Transport.OthersJoined()
-    return Transport.OtherChannels() ~= ""
-end
-
 -- The player's channels that are not ours, as "number:name" in order ("" when none);
 -- without GetChannelList: what holds slot 1
 function Transport.OtherChannels()
@@ -375,9 +368,10 @@ function Transport.OtherChannels()
     return table.concat(parts, ",")
 end
 
--- Join after the player's channels (General, Trade, LocalDefense, their own...), so ours
--- never takes a number of theirs: once a channel not ours is there and the list stayed the
--- same JOIN_CALM_STEPS steps (1.0.6: joined as soon as General was back, ours could take
+-- Join after the player's channels (General, Trade, LocalDefense, their own...) are back, so
+-- ours does not take a number one of them comes back to (HH-186: a free number between them
+-- may still be ours): once a channel not ours is there and the list stayed the same
+-- JOIN_CALM_STEPS steps (1.0.6: joined as soon as General was back, ours could take
 -- /2 before LocalDefense or Trade; reported by a player 2026-11-07). A player who left
 -- every server channel has none, so the wait is capped at JOIN_DEFER_MAX steps.
 function Transport:JoinChannel(attempt, last, calm)
@@ -389,13 +383,9 @@ function Transport:JoinChannel(attempt, last, calm)
         self:SweepPads()
     end
     if self:ChannelID() then
-        if attempt == 1 and self:Misplaced() then
-            self:LeaveOwnChannels()
-        else
-            self.joined = true
-            ns.Events:Fire("HH_SYNC_CHANNEL_JOINED")
-            return
-        end
+        self.joined = true
+        ns.Events:Fire("HH_SYNC_CHANNEL_JOINED")
+        return
     end
     local others = self.OtherChannels()
     calm = (others ~= "" and others == last) and (calm or 0) + 1 or 0
@@ -404,78 +394,14 @@ function Transport:JoinChannel(attempt, last, calm)
         C_Timer.After(self.JOIN_STEP, function() self:JoinChannel(attempt + 1, others, calm) end)
         return
     end
-    self:Seat()
+    self:TryJoin(0)
 end
 
--- 1.0.6: one of ours sits below one of the player's channels (an older version took /1 and
--- /2, and the game saved its own channels behind them; seen in game 2026-11-07: gang /1,
--- ours /2, General /3, LocalDefense /5). Only our own channels move: the game's own (General,
--- Trade, LocalDefense...) are never left or joined by us, as an addon joining "General"
--- makes a custom channel of that name, not the zone channel (seen in game 2026-11-07).
-function Transport:Misplaced()
-    local others, ours = self.HighestNumbers()
-    local lowestOurs
-    for _, channel in ipairs(self.Channels()) do
-        if self.IsOwnChannel(channel.name) and not self.IsPad(channel.name) then
-            lowestOurs = math.min(lowestOurs or channel.number, channel.number)
-        end
-    end
-    return ours > 0 and lowestOurs ~= nil and lowestOurs < others
-end
-
--- Our sync and gang channels, left so they can join again at the end
-function Transport:LeaveOwnChannels()
-    for _, channel in ipairs(self.Channels()) do
-        if self.IsOwnChannel(channel.name) and not self.IsPad(channel.name) then
-            pcall(LeaveChannelByName, channel.name)
-        end
-    end
-    ns.Log:Add("info", "Sync channels were before the player's channels: joined again at the end")
-end
-
--- Placeholders in the free numbers below the player's last channel, so ours take numbers
--- after it; returns their names
-function Transport:FillHoles()
-    local others = self.HighestNumbers()
-    local taken = {}
-    for _, channel in ipairs(self.Channels()) do taken[channel.number] = true end
-    local pads = {}
-    self.padSalt = self.padSalt or string.format("%04x", math.random(0, 65535))
-    for number = 1, others do
-        if not taken[number] and #pads < self.PAD_MAX then
-            local name = self.PAD_PREFIX .. self.padSalt .. (#pads + 1)
-            pads[#pads + 1] = name
-            local join = type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel or JoinChannelByName
-            local call = securecall or function(fn, ...) return fn(...) end
-            pcall(call, join, name, nil, 0)
-        end
-    end
-    return pads
-end
-
-function Transport:LeavePads(pads)
-    for _, name in ipairs(pads or {}) do pcall(LeaveChannelByName, name) end
-end
-
--- Placeholders left by a /reload in the middle of seating (a temporary channel outlives a
--- /reload, not a logout)
+-- Placeholders an older version left (a temporary channel outlives a /reload, not a logout)
 function Transport:SweepPads()
-    local pads = {}
     for _, channel in ipairs(self.Channels()) do
-        if self.IsPad(channel.name) then pads[#pads + 1] = channel.name end
+        if self.IsPad(channel.name) then pcall(LeaveChannelByName, channel.name) end
     end
-    self:LeavePads(pads)
-end
-
--- The holes filled, then ours join at the end; the placeholders go PAD_HOLD seconds later
--- (the gang channel joins after ours, Sync/GangChat.lua)
-function Transport:Seat()
-    if type(GetChannelList) ~= "function" then return self:TryJoin(0) end
-    local pads = self:FillHoles()
-    C_Timer.After(#pads > 0 and self.PAD_WAIT or 0, function()
-        self:TryJoin(0)
-        C_Timer.After(self.PAD_HOLD, function() self:LeavePads(pads) end)
-    end)
 end
 
 -- frameID 0: the channel is not added to any chat window. Not joined after the retries
@@ -488,7 +414,7 @@ function Transport:TryJoin(retry)
         self.joined = self:ChannelID() ~= nil
         ns:Debug("Sync channel", self.joined and "joined" or "NOT joined", self:ChannelID())
         if self.joined then ns.Events:Fire("HH_SYNC_CHANNEL_JOINED") end
-        if self.joined or self.channelRefused then return end
+        if self.joined or self.channelRefused or self.channelClosed or self:RefusedLately() then return end
         if retry < self.JOIN_RETRIES then
             C_Timer.After(self.JOIN_RETRY_DELAY, function() self:TryJoin(retry + 1) end)
         else
@@ -520,6 +446,7 @@ function Transport:OnPasswordRequest(channelName)
     if self.CHANNEL ~= self.BACKUP_CHANNEL then
         ns.Log:Add("info", "Sync channel has a password: moving to " .. self.BACKUP_CHANNEL)
         self.CHANNEL = self.BACKUP_CHANNEL
+        self:ReopenChannel()
         self:TryJoin(0)
         return
     end
@@ -533,10 +460,11 @@ Transport.watch = { drops = 0, out = false, wait = Transport.WATCH_EVERY }
 
 -- HH-185: whether the watch looks now: after the first join was tried (seated or not),
 -- outside instances, not right after a join of ours, and not once a password closed the
--- backup channel too (each join would open the game's password dialog)
+-- backup channel too (each join would open the game's password dialog); HH-186: nor once
+-- the server refused our join this session
 function Transport:WatchActive()
-    return (self.joined or self.joinTried) and not self.channelLocked and ns.Guards:IsActive()
-        and ns.Utils.Now() >= (self.watch.quietUntil or 0)
+    return (self.joined or self.joinTried) and not self.channelLocked and not self.channelClosed
+        and ns.Guards:IsActive() and ns.Utils.Now() >= (self.watch.quietUntil or 0)
 end
 
 -- HH-185: one join by the watch; while we stay out each next one waits twice as long
@@ -548,15 +476,72 @@ function Transport:WatchJoin(now)
     watch.wait = math.min(watch.wait * 2, self.WATCH_BACKOFF_MAX)
 end
 
--- HH-185: back in the channel: heard as working again, and the member list and gang chat
--- start over as after any join
+-- HH-185: back in the channel: the member list and gang chat start over as after any
+-- join. HH-186: a refusal stays (sending at once was answered 7, seen in game 2026-12-31);
+-- only being out (OUT_OF_CHANNEL) is over
 function Transport:WatchBack(now)
     local watch = self.watch
     watch.out, watch.nextJoinAt, watch.backAt = false, nil, now
     self.joined = true
-    self:ForgetChannelState()
+    self.silence = nil
+    if self.channelDeaf == self.OUT_OF_CHANNEL then self.channelDeaf = nil end
     ns.Log:Add("info", "Sync channel back")
     ns.Events:Fire("HH_SYNC_CHANNEL_JOINED")
+end
+
+-- HH-186: the member list was read, so we are really in: earlier ghost looks, a refused join
+-- and the one the home remembered no longer count
+function Transport:NoteMembersRead()
+    self.ghostLooks = 0
+    local home = self.HomeTable()
+    if home then home.channelRefusedAt = nil end
+    self:ReopenChannel()
+end
+
+-- HH-186: a refused join is over (the channel works, or we use another one)
+function Transport:ReopenChannel()
+    self.ghostLooks = 0
+    if not self.channelClosed then return end
+    self.channelClosed = nil
+    ns.Log:Add("info", "Sync channel lets us in again")
+end
+
+-- The home's saved table, once the home is known
+function Transport.HomeTable()
+    local DB = ns.Database
+    DB:ConfirmHome()
+    local root = DB.homeConfirmed and DB:Root()
+    local home = root and root.homes and root.homes[DB:HomeKey()]
+    return type(home) == "table" and home or nil
+end
+
+-- HH-186: our join was refused within REFUSED_FOR, this session or an earlier one
+function Transport:RefusedLately()
+    local home = self.HomeTable()
+    local at = home and tonumber(home.channelRefusedAt)
+    local age = at and ns.Utils.ServerTime() - at
+    return age ~= nil and age >= 0 and age < self.REFUSED_FOR
+end
+
+-- HH-186: Gossip found us joined (a channel number) but our channel missing from the Chat
+-- Channels list, as a refused join leaves it (seen in game 2026-12-31); GHOST_LOOKS such
+-- looks in a row count as a refused join
+function Transport:NoteGhost()
+    if not self:ChannelID() then return end
+    self.ghostLooks = (self.ghostLooks or 0) + 1
+    if self.ghostLooks < self.GHOST_LOOKS then return end
+    ns.Log:Add("info", "Sync channel joined but not in the channel list: taken as a refused join")
+    self:JoinRefused()
+end
+
+-- HH-186: our join was refused: off the channel until it works again, remembered by the home
+function Transport:JoinRefused()
+    self.ghostLooks = 0
+    local home = self.HomeTable()
+    if home then home.channelRefusedAt = ns.Utils.ServerTime() end
+    if self.channelClosed then return end
+    self.channelClosed = true
+    ns.Log:Add("info", "Sync channel refuses our joins: off the channel, sharing by whisper and group")
 end
 
 -- HH-185: one look at our channel (WatchLoop, WoW Forever only)
@@ -605,6 +590,7 @@ end
 function Transport:HeardOnChannel()
     self.channelHeardAt = ns.Utils.Now()
     self.silence = nil
+    self:ReopenChannel()
     if self.channelDeaf then
         self.channelDeaf = nil
         ns.Log:Add("info", "Sync channel works again")
@@ -627,14 +613,27 @@ function Transport:NoteChannelSend()
     end
 end
 
--- CHAT_MSG_CHANNEL_NOTICE(_USER) on our channel: a refusal notice makes it deaf. The
--- arguments may be secret values, so every look at them is guarded.
-function Transport:OnChannelNotice(notice, channelName, channelBaseName)
-    local ok, ours = pcall(function()
-        return type(notice) == "string" and self.REFUSAL_NOTICES[notice] == true
-            and (IsOurChannel(channelBaseName, channelName))
+-- CHAT_MSG_CHANNEL_NOTICE(_USER) on a sync channel. HH-186: each goes to the log with the
+-- players it names (who kicked, who was kicked) and the last one to /hh sync, as the chat
+-- filter hides them. On our channel a refusal notice makes it deaf. The arguments may be
+-- secret values, so every look at them is guarded.
+function Transport:OnChannelNotice(notice, channelName, channelBaseName, player, other)
+    local ok, seen = pcall(function()
+        if type(notice) ~= "string" or not IsAnySyncChannel(channelBaseName, channelName) then return nil end
+        local names = {}
+        for _, name in ipairs({ player, other }) do
+            if type(name) == "string" and name ~= "" then names[#names + 1] = name end
+        end
+        return { notice = notice, ours = IsOurChannel(channelBaseName, channelName) == true,
+            channel = type(channelBaseName) == "string" and channelBaseName or tostring(channelName),
+            who = #names > 0 and table.concat(names, ", ") or nil }
     end)
-    if ok and ours then self:SetChannelDeaf(notice) end
+    if not (ok and seen) then return end
+    self.lastNotice = { notice = seen.notice, who = seen.who, at = ns.Utils.Now() }
+    ns.Log:Add("info", "Sync channel notice: " .. seen.notice .. " on " .. seen.channel
+        .. (seen.who and (" (" .. seen.who .. ")") or ""))
+    if not seen.ours then return end
+    if self.REFUSAL_NOTICES[seen.notice] then self:SetChannelDeaf(seen.notice) end
 end
 
 -------------------------------------------------
@@ -650,7 +649,8 @@ local RESULT = {
 Transport.RESULT = RESULT
 
 -- Results that will never succeed on retry for the CHANNEL route
-local PERMANENT = { [1] = true, [2] = true, [4] = true, [7] = true }
+local PERMANENT = { [1] = true, [2] = true, [4] = true }
+local INVALID_CHANNEL = 7
 
 local function Describe(result)
     if type(result) == "number" then
@@ -680,7 +680,9 @@ local function Send(message, route)
     if not ok then
         Transport.stats.failed = Transport.stats.failed + 1
         ns:Debug("Sync send failed:", route.chatType, Describe(result))
-        if route.chatType == "CHANNEL" and PERMANENT[result] then
+        if route.chatType == "CHANNEL" and result == INVALID_CHANNEL then
+            Transport:SetChannelDeaf(Transport.OUT_OF_CHANNEL)
+        elseif route.chatType == "CHANNEL" and PERMANENT[result] then
             Transport.channelRefused = Describe(result)
         end
         return false
@@ -702,16 +704,26 @@ end
 function Transport:Probe()
     local channelID = self:ChannelID()
     local faction = MyFactionCode()
-    if not (self.channelDeaf and channelID and faction and ns.Guards:IsActive()) then return end
+    if not (self.channelDeaf and not self.channelClosed and channelID and faction and ns.Guards:IsActive()) then return end
     local message = ns.Protocol.Pack(faction, ns.Protocol.TYPES.PRESENCE, { ns.version })[1]
     if message then RawSend(message, "CHANNEL", channelID) end
+end
+
+-- Our channel's number when records may go there: joined, not refused or deaf, our join not
+-- refused (HH-186), and not a channel whose member list showed nobody but us (HH-186: a
+-- record sent there reaches nobody and is never sent again)
+function Transport:UsableChannel()
+    local channelID = self:ChannelID()
+    if not channelID or self.channelRefused or self.channelDeaf or self.channelClosed then return nil end
+    if ns.Gossip and ns.Gossip:ChannelEmpty() then return nil end
+    return channelID
 end
 
 -- Addon-message routes usable right now, without any player action
 function Transport:AutoRoutes()
     local routes = {}
-    local channelID = self:ChannelID()
-    if channelID and not self.channelRefused and not self.channelDeaf then
+    local channelID = self:UsableChannel()
+    if channelID then
         routes[1] = { chatType = "CHANNEL", target = channelID }
         if ns.Utils.SafeCall(IsInRaid) then
             routes[2] = { chatType = "RAID" }
@@ -782,14 +794,14 @@ local function Refill(now)
 end
 
 -- HH-151: the routes carried records go out on: the group, and our channel
-local function RelayRoutes(channelID, refused)
+local function RelayRoutes(channelID)
     local routes = {}
     if ns.Utils.SafeCall(IsInRaid) then
         routes[#routes + 1] = { name = "GROUP", chatType = "RAID" }
     elseif ns.Utils.SafeCall(IsInGroup) then
         routes[#routes + 1] = { name = "GROUP", chatType = "PARTY" }
     end
-    if channelID and not refused and not Transport.channelDeaf then
+    if channelID then
         routes[#routes + 1] = { name = "CHANNEL", chatType = "CHANNEL", target = channelID }
     end
     return routes
@@ -803,7 +815,7 @@ local function FlushRelay(faction)
     relayRefill = relayRefill or now
     relayTokens = math.min(Transport.RELAY_BURST, relayTokens + (now - relayRefill) * Transport.RELAY_PER_SECOND)
     relayRefill = now
-    for _, route in ipairs(RelayRoutes(Transport:ChannelID(), Transport.channelRefused)) do
+    for _, route in ipairs(RelayRoutes(Transport:UsableChannel())) do
         while tokens >= 1 and relayTokens >= 1 do
             local records = Bridge:Take(route.name, Transport.RELAY_TAKE)
             if #records == 0 then break end
@@ -1251,8 +1263,8 @@ ns.Events:Register("HH_INITIALIZED", function()
     Events:Register("CHAT_MSG_CHANNEL", function(_, ...) Transport:OnChannelText(...) end, OWNER)
     pcall(Events.Register, Events, "CHANNEL_PASSWORD_REQUEST", function(_, name) Transport:OnPasswordRequest(name) end, OWNER)
     for _, event in ipairs({ "CHAT_MSG_CHANNEL_NOTICE", "CHAT_MSG_CHANNEL_NOTICE_USER" }) do
-        pcall(Events.Register, Events, event, function(_, notice, _, _, channelName, _, _, _, _, channelBaseName)
-            Transport:OnChannelNotice(notice, channelName, channelBaseName)
+        pcall(Events.Register, Events, event, function(_, notice, player, _, channelName, other, _, _, _, channelBaseName)
+            Transport:OnChannelNotice(notice, channelName, channelBaseName, player, other)
         end, OWNER .. event)
     end
     Events:Register("PLAYER_ENTERING_WORLD", function()
@@ -1351,6 +1363,11 @@ ns.SlashCommands:Register("sync", function(args)
         ns:Print(string.format(ns.L.SYNC_CHANNEL_REJOIN, watch.drops, wait))
     elseif watch.drops > 0 then
         ns:Print(string.format(ns.L.SYNC_CHANNEL_DROPS, watch.drops))
+    end
+    local notice = Transport.lastNotice
+    if notice then
+        ns:Print(string.format(ns.L.SYNC_LAST_NOTICE, notice.notice .. (notice.who and (" (" .. notice.who .. ")") or ""),
+            ns.Utils.Ago(ns.Utils.Now() - notice.at)))
     end
     local routes = {}
     for _, route in ipairs(Transport:AutoRoutes()) do routes[#routes + 1] = route.chatType end

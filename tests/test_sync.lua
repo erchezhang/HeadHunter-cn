@@ -153,7 +153,7 @@ return function(T, H)
         return ns, sim
     end
 
-    T.case("channels an older version left in front: ours move behind all the player's channels, theirs never move", function()
+    T.case("channels an older version left in front stay where they are: no leaves, no placeholders, theirs never move", function()
         local ns, sim = Login({ [1] = "GangHHabcdefghijkl", [2] = "HeadHunterSync", [3] = "General - The Barrens",
             [4] = "Trade - City", [5] = "LocalDefense - The Barrens", [7] = "LookingForGroup", [8] = "MyFriends" })
         local sync = sim.NumberOf("HeadHunterSync")
@@ -165,8 +165,8 @@ return function(T, H)
         T.eq(sim.NumberOf("General"), nil, "no custom channel named General")
         T.eq(sim.NumberOf("Trade - City"), 4, "Trade where it was")
         T.eq(sim.NumberOf("LookingForGroup"), 7, "LookingForGroup where it was")
-        T.ok(sync ~= nil and sync > 8, "our channel after the player's last one, their own MyFriends too")
-        T.eq(pads, 0, "the placeholders are gone")
+        T.eq(sync, 2, "ours stays where it is: already joined, never left and joined again (HH-186)")
+        T.eq(pads, 0, "no placeholders joined")
 
         local _, again = Login({ [1] = "General - The Barrens", [2] = "Trade - City", [3] = "LocalDefense - The Barrens",
             [4] = "HHPad0abcd1" })
@@ -216,17 +216,131 @@ return function(T, H)
         end)
     end)
 
-    T.case("back in the channel: heard as working again, and the member list and gang chat start over", function()
+    T.case("back in the channel: being out is over, a refusal stays, and the member list and gang chat start over", function()
         WithChannels({ [1] = "General - The Barrens" }, function(transport, sim, ns)
             local joined = 0
             ns.Events:Register("HH_SYNC_CHANNEL_JOINED", function() joined = joined + 1 end, "test")
-            transport.channelDeaf = "NOT_MEMBER"
+            transport.channelDeaf = transport.OUT_OF_CHANNEL
             Drop(sim)
             Wait(transport.WATCH_EVERY * 2)
-            T.eq(transport.channelDeaf, nil, "no longer deaf")
+            T.eq(transport.channelDeaf, nil, "no longer out")
             T.eq(transport.joined, true, "joined")
             T.eq(joined, 1, "HH_SYNC_CHANNEL_JOINED once")
+
+            Wait(transport.WATCH_BACKOFF_MAX + transport.WATCH_EVERY)
+            transport.channelDeaf = "NOT_ALLOWED_IN_CHANNEL"
+            Drop(sim)
+            Wait(transport.WATCH_EVERY * 2)
+            T.eq(transport.channelDeaf, "NOT_ALLOWED_IN_CHANNEL", "a refusal stays: nothing is sent there at once")
+            T.eq(joined, 2, "the member list asked for again")
         end)
+    end)
+
+    T.case("a channel send answered 7 means out for now, never refused for the session", function()
+        local ns = H.Boot({ client = "forever" })
+        H.channels.HeadHunterSync = 5
+        ns.Transport.joined = true
+        H.sendResults.CHANNEL = 7
+        ns.Transport:Queue(ns.Protocol.TYPES.PING, "x", ns.Transport.PRIORITY.alert, "ping")
+        H.Advance(ns.Transport.FLUSH_INTERVAL + 1)
+        T.eq(ns.Transport.channelRefused, nil, "not refused for good")
+        T.eq(ns.Transport.channelDeaf, ns.Transport.OUT_OF_CHANNEL, "out for now")
+        T.noErrors()
+    end)
+
+    -- HH-186: Gossip finds us joined but missing from the channel list, twice
+    local function RefuseJoin(transport)
+        transport:NoteGhost()
+        transport:NoteGhost()
+    end
+
+    T.case("a refused join keeps us off the channel until it works again", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport, sim)
+            RefuseJoin(transport)
+            T.eq(transport.channelClosed, true, "off the channel")
+            T.eq(transport.CHANNEL, "HeadHunterSync", "no other channel")
+            T.eq(transport:UsableChannel(), nil, "nothing sent there")
+            T.eq(transport:RefusedLately(), true, "the home remembers it")
+            Drop(sim)
+            Wait(transport.WATCH_EVERY * 3)
+            T.eq(sim.NumberOf("HeadHunterSync"), nil, "no rejoins bouncing us in and out")
+            transport:NoteMembersRead()
+            T.eq(transport.channelClosed, nil, "a member list read: we are in again")
+            T.eq(transport:RefusedLately(), false, "and the home forgets it")
+
+            RefuseJoin(transport)
+            transport:HeardOnChannel()
+            T.eq(transport.channelClosed, nil, "someone heard on the channel: we are in again")
+
+            RefuseJoin(transport)
+            transport:OnPasswordRequest("HeadHunterSync")
+            T.eq(transport.channelClosed, nil, "another channel starts over")
+        end)
+    end)
+
+    T.case("NOT_ALLOWED_IN_CHANNEL right after a join only makes the channel deaf: the server answers refused sends with it too", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport)
+            transport:JoinOnce()
+            H.Fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", "6. HeadHunterSync", "", "", 0, 6, "HeadHunterSync")
+            T.eq(transport.channelClosed, nil, "not a refused join")
+            T.eq(transport.channelDeaf, "NOT_ALLOWED_IN_CHANNEL", "deaf, which a probe or someone heard ends")
+        end)
+    end)
+
+    T.case("after a reload a remembered refusal still joins once, without retries or a warning", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport, sim, ns)
+            transport.HomeTable().channelRefusedAt = H.serverTime
+            Drop(sim)
+            transport.joined = false
+            local joins = 0
+            _G.JoinChannelByName = function() joins = joins + 1 end
+            H.printed = {}
+            transport:TryJoin(0)
+            Wait(3 + transport.JOIN_RETRY_DELAY + 1)
+            T.eq(joins, 1, "the first join goes, no retry after it")
+            T.eq(transport.channelRefused, nil, "not blocked for the session")
+            local warned = false
+            for _, line in ipairs(H.printed) do
+                if tostring(line):find(ns.L.SYNC_CHANNEL_BLOCKED, 1, true) then warned = true end
+            end
+            T.eq(warned, false, "nothing said in chat")
+        end)
+    end)
+
+    T.case("joined but missing from the channel list, looked at twice, counts as a refused join", function()
+        WithChannels({ [1] = "General - The Barrens" }, function(transport)
+            transport:NoteGhost()
+            T.eq(transport.channelClosed, nil, "one look is not enough: the list may still be filling")
+            transport:NoteMembersRead()
+            transport:NoteGhost()
+            T.eq(transport.channelClosed, nil, "a member list read in between starts over")
+            transport:NoteGhost()
+            T.eq(transport.channelClosed, true, "two looks in a row: a refused join")
+        end)
+    end)
+
+    T.case("an unused backup channel is left at login", function()
+        local ns, sim = Login({ [1] = "General - The Barrens", [2] = "HeadHunterSync2" }, nil, true)
+        local ok, err = pcall(function()
+            T.eq(sim.NumberOf("HeadHunterSync2"), nil, "left")
+            T.ok(sim.NumberOf("HeadHunterSync") ~= nil, "ours joined")
+        end)
+        sim.Restore()
+        assert(ok, err)
+        T.noErrors()
+    end)
+
+    T.case("every notice on a sync channel goes to the log with the players it names, the last one to /hh sync", function()
+        local ns = H.Boot({ client = "forever" })
+        H.Fire("CHAT_MSG_CHANNEL_NOTICE_USER", "KICKED", "Vati Guda", "", "6. HeadHunterSync", "Bad Owner", "", 0, 6, "HeadHunterSync")
+        H.Fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_CHANGED", "", "", "1. General", "", "", 0, 1, "General")
+        local log = table.concat(ns.Log:Lines(), "\n")
+        T.ok(log:find("Sync channel notice: KICKED on HeadHunterSync (Vati Guda, Bad Owner)", 1, true) ~= nil, "logged with both names")
+        T.eq(log:find("General", 1, true), nil, "another channel's notice is not ours to log")
+        H.printed = {}
+        H.Slash("sync")
+        T.ok(H.Printed("last notice KICKED %(Vati Guda, Bad Owner%)") ~= nil, "the last notice in /hh sync")
+        T.noErrors()
     end)
 
     T.case("the watch also joins after a first join that missed", function()
