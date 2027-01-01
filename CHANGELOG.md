@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Level on the bounty board, and sort by it.** The WANTED tab now has a Level column, for the players' bounties on top too, and both WANTED and Bullies sort by level: click Level for the highest first, again for the lowest, to find the ones who do not outlevel you. A skull or a level never seen counts as the highest. (Thanks to the player who asked.)
+
 - **Sharing goes on when the server keeps you out of the channel.** Some days WoW Forever stops letting a character into HeadHunter's channel (a server problem with player channels that players have reported since November): you were let in for a few minutes, taken out again, and shared with nobody outside your group. HeadHunter now stays out of the channel while the server refuses it, instead of trying again and again, and uses it again as soon as it works, and keeps sharing with the players it last saw there (up to 3 days back). It no longer stops using the channel for the session after being out for a moment, no longer joins and leaves placeholder channels at every login, leaves its backup channel when it is not using it, and `/hh sync` shows the last thing the server said about the channel.
 
 - **Back in the sync channel by itself.** WoW Forever's server sometimes takes you out of HeadHunter's channel, and until now you stayed out until your next /reload or login, sharing with fewer players. HeadHunter now looks every minute and joins again at once, waiting longer between tries (up to 15 minutes) when the server keeps taking you out. `/hh sync` says how often it happened.
