@@ -11,7 +11,7 @@ return function(T, H)
             local victim = "Victim" .. serial .. "-Firemaw"
             local t = H.serverTime - (opts.ago or 0) - (n - i + 1) * 30
             ns.Reports:Add({ id = victim .. ":" .. t, t = t, victim = { key = victim, level = opts.victimLevel or 58 },
-                killer = { key = killer, name = killer, level = 60, class = opts.class or "ROGUE", race = opts.race ~= false and (opts.race or "Orc") or nil },
+                killer = { key = killer, name = killer, level = opts.level or 60, class = opts.class or "ROGUE", race = opts.race ~= false and (opts.race or "Orc") or nil },
                 assists = {}, mapID = opts.mapID or 1436, x = 0.5, y = 0.5, confidence = "exact" }, "peer", victim)
         end
     end
@@ -64,6 +64,19 @@ return function(T, H)
         T.ok(rows[1].status:find("WANTED", 1, true) ~= nil, "WANTED now")
         T.eq(rows[2].status, "|cffaaaaaaNot WANTED|r", "past status: no counts")
         T.eq(rows[2].level, "60", "the level only: race and class are the name's icons")
+    end)
+
+    T.case("HH-187: WANTED and Bullies show the level and sort by it, the highest first, turned around the lowest", function()
+        local ns = H.Boot({ client = "era" })
+        Spree(ns, "Bully-Stonespine", 5, { victimLevel = 20 })
+        Spree(ns, "Sneak-Stonespine", 5, { victimLevel = 20, level = 35 })
+        Settle()
+        local rows = ns.MainWindow.Rows("wanted", "level")
+        T.eq(Names(rows), "Bully,Sneak", "WANTED: the highest level first")
+        T.eq(rows[2].level, "35", "the level shown")
+        T.eq(Names(ns.MainWindow.Rows("wanted", "level", nil, nil, nil, true)), "Sneak,Bully", "turned around: the lowest first")
+        T.eq(Names(ns.MainWindow.Rows("bullies", "level")), "Bully,Sneak", "Bullies: the highest level first")
+        T.eq(Names(ns.MainWindow.Rows("bullies", "level", nil, nil, nil, true)), "Sneak,Bully", "turned around: the lowest first")
     end)
 
     T.case("HH-174: Bullies sort by most bully kills or by the newest bully kill, shown as how long ago", function()

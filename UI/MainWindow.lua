@@ -102,7 +102,7 @@ MainWindow.SEARCH_TABS = { wanted = true, bullies = true, deadbeats = true, bust
 MainWindow.TAB_TIPS = { wanted = "TIP_TAB_WANTED", bullies = "TIP_TAB_BULLIES", deadbeats = "TIP_TAB_DEADBEATS",
     punished = "TIP_TAB_PUNISHED" }
 -- HH-174: the orders a tab's headers choose from, its default first
-MainWindow.SORTS_BY_TAB = { wanted = { "rank", "kills", "last" }, bullies = { "coward", "last" } }
+MainWindow.SORTS_BY_TAB = { wanted = { "rank", "kills", "last", "level" }, bullies = { "coward", "last", "level" } }
 -- After the name of each column that sorts: down for most, or newest, first (the first
 -- click), up once clicked again; dim on the columns the list is not sorted by
 MainWindow.SORT_ARROW = "Interface\\Buttons\\Arrow-Down-Up"
@@ -117,14 +117,15 @@ MainWindow.SEARCH_WIDTH = 140
 MainWindow.COLUMNS = {
     wanted = {
         { key = "rank", header = "COL_RANK", width = 125, sort = "rank" },
-        { key = "name", header = "COL_NAME", width = 215, font = "name" },
+        { key = "name", header = "COL_NAME", width = 200, font = "name" },
+        { key = "level", header = "COL_LEVEL", width = 50, sort = "level" },
         { key = "kills", header = "COL_KILLS", width = 70, sort = "kills" },
-        { key = "lastKill", header = "COL_LAST_KILL", width = 245, sort = "last" },
-        { key = "badges", header = "COL_BADGES", width = 135 },
+        { key = "lastKill", header = "COL_LAST_KILL", width = 215, sort = "last" },
+        { key = "badges", header = "COL_BADGES", width = 130 },
     },
     bullies = {
         { key = "name", header = "COL_NAME", width = 275, font = "name" },
-        { key = "level", header = "COL_LEVEL", width = 60 },
+        { key = "level", header = "COL_LEVEL", width = 60, sort = "level" },
         { key = "coward", header = "COL_COWARD_KILLS", width = 115, sort = "coward" },
         { key = "kills", header = "COL_KILLS", width = 70 },
         { key = "lastBully", header = "COL_LAST_BULLY_KILL", width = 120, sort = "last" },
@@ -286,6 +287,15 @@ local function Kills(entry)
     return entry.kills or 0
 end
 
+-- A player's level for the Level order: a skull (-1) or a level never seen is taken as the
+-- highest, as nobody can be sure to beat them (a player report, 2026-12-30: find the ones
+-- who do not outlevel you)
+local function LevelOrder(entry)
+    local level = tonumber(entry.level)
+    if not level or level < 0 then return math.huge end
+    return level
+end
+
 local SORTS = {
     rank = function(a, b)
         if RankOrder(a) ~= RankOrder(b) then return RankOrder(a) > RankOrder(b) end
@@ -297,6 +307,11 @@ local SORTS = {
         return LastKillTime(a) > LastKillTime(b)
     end,
     last = function(a, b)
+        return LastKillTime(a) > LastKillTime(b)
+    end,
+    level = function(a, b)
+        if LevelOrder(a) ~= LevelOrder(b) then return LevelOrder(a) > LevelOrder(b) end
+        if RankOrder(a) ~= RankOrder(b) then return RankOrder(a) > RankOrder(b) end
         return LastKillTime(a) > LastKillTime(b)
     end,
 }
@@ -328,6 +343,7 @@ local function WantedRow(entry, now)
         rank = entry.wanted and ns.Wanted.RankName(entry.rank) or L.AT_LARGE,
         plain = OutlawName(entry),
         name = Named(OutlawName(entry), entry),
+        level = ns.Utils.LevelText(entry.level),
         kills = entry.wanted and tostring(math.floor(entry.kills)) or ("|cff999999" .. (entry.killCount or 0) .. "|r"),
         lastKill = lastKill,
         badges = ns.Wanted.BadgeNames(entry),
@@ -405,6 +421,7 @@ function MainWindow.BountyRow(entry, summary, now)
         rank = string.format(L.BOUNTY_RANK, Bounties.Gold(summary.gold)),
         plain = OutlawName(entry),
         name = Named(OutlawName(entry), entry),
+        level = ns.Utils.LevelText(entry.level),
         kills = entry.killsUnknown and "-" or tostring(entry.killCount or 0),
         lastKill = detail .. " · " .. string.format(L.BOUNTY_LEFT, ns.Wanted.TimeLeft({ wantedUntil = poster["until"] }, now)),
         badges = ns.Wanted.BadgeNames(entry),
@@ -432,12 +449,17 @@ BullyRow.__index = function(row, field)
 end
 
 -- HH-174: the Bullies' orders: most bully kills (Wanted.BullyBefore), or the newest bully
--- kill first, to see who is at it right now
+-- kill first, to see who is at it right now; HH-187: or the highest level first, turned
+-- around to find the ones who do not outlevel you
 local BULLY_SORTS = {
     coward = function(a, b) return ns.Wanted.BullyBefore(a, b) end,
     last = function(a, b)
         local ta, tb = a.lastCowardKill or 0, b.lastCowardKill or 0
         if ta ~= tb then return ta > tb end
+        return ns.Wanted.BullyBefore(a, b)
+    end,
+    level = function(a, b)
+        if LevelOrder(a) ~= LevelOrder(b) then return LevelOrder(a) > LevelOrder(b) end
         return ns.Wanted.BullyBefore(a, b)
     end,
 }
@@ -986,7 +1008,7 @@ function MainWindow.MatchRows(t, roundNumber, now)
     return rows
 end
 
--- tab: one of TABS; sortKey: WANTED "rank" | "kills" | "last", Bullies "coward" | "last"; faction (WANTED, Bullies,
+-- tab: one of TABS; sortKey: WANTED "rank" | "kills" | "last" | "level", Bullies "coward" | "last" | "level"; faction (WANTED, Bullies,
 -- Deadbeats, High Noon): "Alliance" | "Horde", nil for both (not High Noon)
 -- Rows keep their place (the Duels # column) and are only left out, so a search by
 -- part of a name, any case, finds players far down the list too
